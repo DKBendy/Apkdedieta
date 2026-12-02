@@ -1,0 +1,14 @@
+{
+	"appId": "com.nutriflow.app",
+	"appName": "NutriFlow",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"plugins": {
+		"LocalNotifications": {
+			"iconColor": "#10b981",
+			"sound": "default"
+		}
+	}
+}

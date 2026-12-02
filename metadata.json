@@ -1,0 +1,6 @@
+{
+  "name": "NutriFlow",
+  "description": "Controle de calorias, refeições, hidratação, IMC e evolução de peso pronto para web e Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

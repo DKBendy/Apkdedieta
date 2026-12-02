@@ -1,0 +1,2398 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#020617">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="NutriFlow">
+    <title>NutriFlow - Calorias, Refeições, IMC & Água</title>
+
+    <!-- Manifesto PWA embutido -->
+    <link rel="manifest" id="pwa-manifest">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Tone.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- html2canvas -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- jsPDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        };
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 pb-24 md:pb-10 overflow-x-hidden">
+
+    <!-- Alerta Visual Flutuante (Lembrete de Hidratação / Notificação) -->
+    <div id="inAppAlert" class="fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 transform -translate-y-48 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-slate-900 border border-slate-700 border-l-4 border-l-sky-500 shadow-2xl rounded-2xl p-4 flex items-start gap-3">
+            <div class="bg-sky-500/15 text-sky-400 p-2.5 rounded-xl shrink-0">
+                <i data-lucide="droplets" class="w-6 h-6"></i>
+            </div>
+            <div class="flex-1">
+                <h4 id="alertTitle" class="font-bold text-slate-100 text-sm">Hora de se hidratar! 💧</h4>
+                <p id="alertMessage" class="text-xs text-slate-400 mt-0.5">Beba um copo de água agora para manter seu metabolismo ativo e atingir sua meta diária.</p>
+                <div class="mt-2.5 flex gap-2">
+                    <button type="button" onclick="quickAddWaterFromAlert(200)" class="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition shadow-sm">
+                        +200ml agora
+                    </button>
+                    <button type="button" onclick="dismissAlert()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-3 py-1.5 rounded-lg transition">
+                        Dispensar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cabeçalho Superior -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 p-2 rounded-xl shadow-sm">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg tracking-tight text-white leading-none">Nutri<span class="text-emerald-400">Flow</span></h1>
+                    <p class="text-[11px] text-slate-400 font-medium">Calorias, Refeições, IMC & Água</p>
+                </div>
+            </div>
+
+            <!-- Navegação Desktop -->
+            <nav class="hidden md:flex items-center gap-1 bg-slate-950/80 border border-slate-800 p-1 rounded-xl">
+                <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Painel Diário
+                </button>
+                <button type="button" onclick="switchTab('bmi')" data-tab="bmi" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Calculadora IMC & Ficha
+                </button>
+                <button type="button" onclick="switchTab('weight')" data-tab="weight" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2">
+                    <i data-lucide="trending-down" class="w-4 h-4"></i> Evolução de Peso
+                </button>
+                <button type="button" onclick="switchTab('profile')" data-tab="profile" class="tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2">
+                    <i data-lucide="user-cog" class="w-4 h-4"></i> Perfil & Metas
+                </button>
+            </nav>
+
+            <!-- Botão Instalar App + Objetivo + Data -->
+            <div class="flex items-center gap-2">
+                <button type="button" id="installAppBtn" onclick="triggerInstallApp()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/25 transition">
+                    <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Instalar App</span>
+                </button>
+                <span id="headerGoalBadge" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-emerald-400 border border-slate-700">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span id="headerGoalText">Emagrecimento</span>
+                </span>
+                <input type="date" id="currentDateInput" class="text-xs sm:text-sm font-medium bg-slate-800 border border-slate-700 rounded-xl px-2.5 py-1.5 text-slate-200 focus:ring-2 focus:ring-emerald-500 outline-none cursor-pointer">
+            </div>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+        <!-- ABA 1: PAINEL DIÁRIO -->
+        <section id="tab-dashboard" class="space-y-6">
+
+            <!-- Cards de Resumo Superior: Calorias + Hidratação -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Card Calorias e Macros (7 colunas) -->
+                <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h2 class="text-base font-bold text-white flex items-center gap-2">
+                                    <i data-lucide="flame" class="w-5 h-5 text-orange-400"></i> Balanço Calórico Diário
+                                </h2>
+                                <p class="text-xs text-slate-400 mt-0.5">Cálculo automático com base na sua TMB e objetivo</p>
+                            </div>
+                            <button type="button" onclick="switchTab('profile')" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1.5 rounded-xl transition">
+                                Ajustar Meta
+                            </button>
+                        </div>
+
+                        <!-- Números Principais -->
+                        <div class="grid grid-cols-3 gap-3 my-4 text-center">
+                            <div class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+                                <span class="text-xs text-slate-400 block font-medium">Meta Diária</span>
+                                <span id="calTargetDisplay" class="text-xl sm:text-2xl font-extrabold text-white">2000</span>
+                                <span class="text-[11px] text-slate-500">kcal</span>
+                            </div>
+                            <div class="bg-emerald-500/10 rounded-2xl p-3 border border-emerald-500/25">
+                                <span class="text-xs text-emerald-400 block font-medium">Consumidas</span>
+                                <span id="calConsumedDisplay" class="text-xl sm:text-2xl font-extrabold text-emerald-400">0</span>
+                                <span class="text-[11px] text-emerald-500">kcal</span>
+                            </div>
+                            <div id="calRemainingBox" class="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
+                                <span id="calRemainingLabel" class="text-xs text-slate-400 block font-medium">Restantes</span>
+                                <span id="calRemainingDisplay" class="text-xl sm:text-2xl font-extrabold text-white">2000</span>
+                                <span class="text-[11px] text-slate-500">kcal</span>
+                            </div>
+                        </div>
+
+                        <!-- Barra de Progresso de Calorias -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between text-xs font-semibold">
+                                <span class="text-slate-400">Progresso da meta</span>
+                                <span id="calPercentText" class="text-emerald-400">0%</span>
+                            </div>
+                            <div class="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                                <div id="calProgressBar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Distribuição de Macronutrientes (Consumido / Meta) -->
+                    <div class="mt-6 pt-5 border-t border-slate-800">
+                        <div class="flex items-center justify-between mb-3">
+                            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Macros Consumidos / Meta</span>
+                            <span id="tmbInfoPill" class="text-[11px] font-medium text-slate-300 bg-slate-800 px-2.5 py-0.5 rounded-full">TMB: -- kcal</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-3">
+                            <div class="flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/20 p-2.5 rounded-2xl">
+                                <div class="w-2 h-8 rounded-full bg-rose-500 shrink-0"></div>
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-medium text-slate-400">Proteínas</p>
+                                    <p class="text-xs sm:text-sm font-bold text-white truncate">
+                                        <span id="consumedProteinDisplay" class="text-rose-400">0</span>/<span id="macroProteinDisplay">150</span>g
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2.5 bg-amber-500/10 border border-amber-500/20 p-2.5 rounded-2xl">
+                                <div class="w-2 h-8 rounded-full bg-amber-500 shrink-0"></div>
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-medium text-slate-400">Carboidratos</p>
+                                    <p class="text-xs sm:text-sm font-bold text-white truncate">
+                                        <span id="consumedCarbsDisplay" class="text-amber-400">0</span>/<span id="macroCarbsDisplay">200</span>g
+                                    </p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2.5 bg-indigo-500/10 border border-indigo-500/20 p-2.5 rounded-2xl">
+                                <div class="w-2 h-8 rounded-full bg-indigo-500 shrink-0"></div>
+                                <div class="min-w-0">
+                                    <p class="text-[11px] font-medium text-slate-400">Gorduras</p>
+                                    <p class="text-xs sm:text-sm font-bold text-white truncate">
+                                        <span id="consumedFatDisplay" class="text-indigo-400">0</span>/<span id="macroFatDisplay">65</span>g
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card Hidratação e Notificações (5 colunas) -->
+                <div class="lg:col-span-5 bg-gradient-to-br from-sky-900 via-sky-950 to-slate-900 border border-sky-500/30 text-white rounded-3xl p-6 shadow-lg flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-8 -top-8 w-36 h-36 bg-sky-400/10 rounded-full pointer-events-none"></div>
+
+                    <div class="relative z-10">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-base font-bold flex items-center gap-2">
+                                <i data-lucide="droplets" class="w-5 h-5 text-sky-400"></i> Hidratação Diária
+                            </h2>
+                            <span id="waterPercentBadge" class="bg-sky-500/20 border border-sky-400/30 text-sky-300 text-xs font-bold px-2.5 py-1 rounded-full">
+                                0%
+                            </span>
+                        </div>
+
+                        <!-- Progresso Água -->
+                        <div class="my-4 flex items-end justify-between">
+                            <div>
+                                <div class="flex items-baseline gap-1.5">
+                                    <span id="waterConsumedDisplay" class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">0</span>
+                                    <span class="text-sky-300 text-sm font-medium">/ <span id="waterTargetDisplay">2500</span> ml</span>
+                                </div>
+                                <p id="waterRemainingText" class="text-xs text-sky-200/80 mt-1">Faltam 2500 ml para sua meta diária</p>
+                            </div>
+                            <button type="button" onclick="resetTodayWater()" title="Zerar água de hoje" class="p-2 bg-slate-900/60 hover:bg-slate-800 border border-sky-500/20 rounded-xl transition text-sky-300">
+                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+
+                        <!-- Barra de Água -->
+                        <div class="w-full h-3 bg-slate-950/70 rounded-full overflow-hidden p-0.5 mb-5 border border-sky-500/20">
+                            <div id="waterProgressBar" class="h-full bg-gradient-to-r from-sky-400 to-cyan-300 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+
+                        <!-- Botões Rápidos de Água -->
+                        <div class="grid grid-cols-3 gap-2 mb-3">
+                            <button type="button" onclick="addWater(200)" class="bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-400/25 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center transition">
+                                <span class="text-xs font-bold text-white">+200 ml</span>
+                                <span class="text-[10px] text-sky-300">Copo</span>
+                            </button>
+                            <button type="button" onclick="addWater(300)" class="bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-400/25 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center transition">
+                                <span class="text-xs font-bold text-white">+300 ml</span>
+                                <span class="text-[10px] text-sky-300">Caneca</span>
+                            </button>
+                            <button type="button" onclick="addWater(500)" class="bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-400/25 rounded-2xl py-2.5 px-2 flex flex-col items-center justify-center transition">
+                                <span class="text-xs font-bold text-white">+500 ml</span>
+                                <span class="text-[10px] text-sky-300">Garrafa</span>
+                            </button>
+                        </div>
+
+                        <!-- Valor Personalizado de Água -->
+                        <form onsubmit="handleCustomWater(event)" class="flex gap-2">
+                            <input type="number" id="customWaterInput" min="10" max="3000" placeholder="Outro valor (ml)..." class="w-full bg-slate-950/60 placeholder-sky-200/40 text-white text-xs rounded-xl px-3 py-2 border border-sky-500/25 focus:outline-none focus:border-sky-400">
+                            <button type="submit" class="bg-sky-400 text-slate-950 hover:bg-sky-300 font-bold text-xs px-3.5 py-2 rounded-xl transition shrink-0 shadow-sm">
+                                Adicionar
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Painel de Notificações & Lembretes -->
+                    <div class="relative z-10 mt-5 pt-4 border-t border-sky-500/20">
+                        <div class="flex items-center justify-between gap-2 mb-2.5">
+                            <div class="flex items-center gap-1.5">
+                                <i data-lucide="bell-ring" class="w-4 h-4 text-sky-400"></i>
+                                <span class="text-xs font-bold text-white">Notificações & Lembretes de Água</span>
+                            </div>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="checkbox" id="waterReminderToggle" onchange="toggleWaterReminder()" class="sr-only peer">
+                                <div class="w-9 h-5 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all relative peer-checked:bg-emerald-500"></div>
+                            </label>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <select id="reminderIntervalSelect" onchange="updateReminderInterval()" class="bg-slate-900/80 text-white text-xs rounded-xl px-2.5 py-1.5 border border-sky-500/25 focus:outline-none cursor-pointer">
+                                <option value="15">A cada 15 min</option>
+                                <option value="30">A cada 30 min</option>
+                                <option value="45">A cada 45 min</option>
+                                <option value="60" selected>A cada 1 hora</option>
+                                <option value="90">A cada 1h 30min</option>
+                                <option value="120">A cada 2 horas</option>
+                            </select>
+
+                            <button type="button" onclick="requestSystemNotificationPermission()" class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-semibold px-2.5 py-1.5 rounded-xl transition flex items-center gap-1">
+                                <i data-lucide="bell" class="w-3.5 h-3.5"></i> Ativar Push
+                            </button>
+
+                            <button type="button" onclick="triggerWaterReminder(true)" class="bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25 text-sky-200 text-xs font-semibold px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 ml-auto">
+                                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Testar
+                            </button>
+                        </div>
+                        <p id="reminderStatusText" class="text-[11px] text-sky-200/70 mt-1.5">Lembretes desativados no momento.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Diário Alimentar Específico (Alimento por Alimento com Cálculo Automático) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Formulário de Registro Específico por Alimento (5 colunas) -->
+                <div class="lg:col-span-5 space-y-6">
+                    <div class="bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <i data-lucide="calculator" class="w-5 h-5 text-emerald-400"></i> Registrar Alimento Específico
+                            </h3>
+                            <span class="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">
+                                Cálculo Auto
+                            </span>
+                        </div>
+
+                        <form id="addFoodForm" onsubmit="handleAddFood(event)" class="space-y-3.5">
+                            <!-- 1. Refeição -->
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1">1. Qual refeição?</label>
+                                <select id="mealCategoryInput" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                    <option value="Café da Manhã">☕ Café da Manhã</option>
+                                    <option value="Almoço">🍽️ Almoço</option>
+                                    <option value="Jantar">🌙 Jantar</option>
+                                    <option value="Lanches">🍎 Lanches / Ceia</option>
+                                </select>
+                            </div>
+
+                            <!-- 2. Busca e Seleção do Alimento -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-xs font-semibold text-slate-300">2. Escolha o alimento</label>
+                                    <button type="button" onclick="toggleCustomFoodMode()" id="toggleCustomModeBtn" class="text-[11px] font-semibold text-sky-400 hover:text-sky-300">
+                                        + Alimento manual
+                                    </button>
+                                </div>
+
+                                <!-- Modo Banco de Alimentos (Padrão) -->
+                                <div id="databaseFoodSelector" class="space-y-2">
+                                    <div class="relative">
+                                        <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-2.5"></i>
+                                        <input type="text" id="foodSearchFilter" oninput="filterFoodCatalog()" placeholder="Filtrar alimento (ex: arroz, frango, ovo, pão)..." class="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                    </div>
+                                    <select id="foodCatalogSelect" onchange="onFoodCatalogChange()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                        <!-- Preenchido via JS -->
+                                    </select>
+                                </div>
+
+                                <!-- IA Ativa com Pesquisa Real na Web (OpenFoodFacts + Base Expandida) -->
+                                <div class="mt-3 bg-gradient-to-br from-emerald-950/50 via-slate-950 to-sky-950/40 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> IA Nutricional Ativa (Web Search)
+                                        </span>
+                                        <span class="text-[10px] font-semibold text-sky-300 bg-sky-500/15 border border-sky-400/25 px-2 py-0.5 rounded-full">
+                                            Alimento / Marca
+                                        </span>
+                                    </div>
+                                    <p class="text-[11px] text-slate-400 leading-snug">
+                                        Digite um alimento ou marca específica para consultar dados reais na internet (OpenFoodFacts) ou estimativa inteligente.
+                                    </p>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="aiFoodQueryInput" onkeydown="if(event.key==='Enter'){event.preventDefault();lookupFoodWithAI();}" placeholder="Ex: Pão de queijo Forno de Minas, Yakult, Bis..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                        <button type="button" id="aiSearchFoodBtn" onclick="lookupFoodWithAI()" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-extrabold text-xs px-3.5 py-2 rounded-xl transition shrink-0 flex items-center gap-1.5 shadow-sm">
+                                            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+                                            <span>Buscar IA</span>
+                                        </button>
+                                    </div>
+                                    <div id="aiFoodStatusBox" class="hidden text-[11px] rounded-xl px-3 py-2 border"></div>
+                                </div>
+
+                                <!-- Modo Alimento Manual (Oculto por padrão) -->
+                                <div id="customFoodInputs" class="hidden space-y-2.5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800 mt-2">
+                                    <input type="text" id="customFoodNameInput" placeholder="Nome do alimento (ex: Bolo de cenoura)" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 outline-none">
+                                    <div class="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label class="block text-[10px] text-slate-400 mb-0.5">Kcal a cada 100g/un</label>
+                                            <input type="number" id="customFoodBaseCal" oninput="recalculateFoodPreview()" min="1" max="1000" value="150" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white outline-none">
+                                        </div>
+                                        <div>
+                                            <label class="block text-[10px] text-slate-400 mb-0.5">Medida base</label>
+                                            <select id="customFoodUnitType" onchange="recalculateFoodPreview()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white outline-none">
+                                                <option value="g">Por 100 gramas (g)</option>
+                                                <option value="un">Por 1 unidade</option>
+                                                <option value="ml">Por 100 ml</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 3. Quantidade Exata -->
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label id="foodQtyLabel" class="block text-xs font-semibold text-slate-300">3. Quantidade (gramas)</label>
+                                    <div id="quickPortionChips" class="flex gap-1">
+                                        <!-- Botões rápidos de gramatura -->
+                                    </div>
+                                </div>
+                                <input type="number" id="foodQuantityInput" oninput="recalculateFoodPreview()" required min="1" max="3000" step="any" value="100" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+
+                            <!-- Preview Automático de Calorias e Macros do Item -->
+                            <div class="bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between">
+                                <div>
+                                    <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Cálculo Automático do Item</span>
+                                    <div class="flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300">
+                                        <span class="text-rose-400">Prot: <strong id="itemPreviewProt">0</strong>g</span>
+                                        <span class="text-slate-600">•</span>
+                                        <span class="text-amber-400">Carb: <strong id="itemPreviewCarb">0</strong>g</span>
+                                        <span class="text-slate-600">•</span>
+                                        <span class="text-indigo-400">Gord: <strong id="itemPreviewFat">0</strong>g</span>
+                                    </div>
+                                </div>
+                                <div class="text-right">
+                                    <span id="itemPreviewKcal" class="text-2xl font-black text-emerald-400">0</span>
+                                    <span class="text-xs font-bold text-emerald-500 block leading-none">kcal</span>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                                <i data-lucide="plus-circle" class="w-4 h-4"></i> Adicionar Alimento à Refeição
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Lista Separada de Alimentos por Refeição (7 colunas) -->
+                <div class="lg:col-span-7 bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
+                        <div>
+                            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                                <i data-lucide="utensils" class="w-5 h-5 text-emerald-400"></i> Alimentos Registrados Hoje
+                            </h3>
+                            <p id="foodCountSubtitle" class="text-xs text-slate-400 mt-0.5">0 alimentos registrados neste dia</p>
+                        </div>
+                        <button type="button" onclick="clearTodayFoods()" id="clearFoodsBtn" class="hidden text-xs text-rose-400 hover:text-rose-300 font-semibold bg-rose-500/10 border border-rose-500/20 px-3 py-1.5 rounded-xl transition">
+                            Limpar Dia
+                        </button>
+                    </div>
+
+                    <div id="mealsContainer" class="space-y-4">
+                        <!-- Renderizado dinamicamente -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 2: CALCULADORA IMC & RELATÓRIO EXPORTÁVEL -->
+        <section id="tab-bmi" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+                <!-- Formulário Interativo (5 colunas) -->
+                <div class="lg:col-span-5 bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800 h-fit space-y-4">
+                    <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
+                        <div class="bg-emerald-500/15 text-emerald-400 p-2.5 rounded-2xl">
+                            <i data-lucide="calculator" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-base font-extrabold text-white">Simulador IMC & Plano</h2>
+                            <p class="text-xs text-slate-400">Calcule IMC, calorias, macros, água e baixe a ficha</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3.5">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1">Seu Nome (para constar na ficha)</label>
+                            <input type="text" id="bmiName" oninput="updateBmiCalculator()" placeholder="Ex: João Silva" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1">Peso (kg)</label>
+                                <input type="number" step="0.1" min="25" max="350" id="bmiWeight" oninput="updateBmiCalculator()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1">Altura (cm)</label>
+                                <input type="number" min="100" max="240" id="bmiHeight" oninput="updateBmiCalculator()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1">Idade (anos)</label>
+                                <input type="number" min="14" max="100" id="bmiAge" oninput="updateBmiCalculator()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1">Sexo Biológico</label>
+                                <select id="bmiSex" onchange="updateBmiCalculator()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                    <option value="male">Masculino</option>
+                                    <option value="female">Feminino</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1">Nível de Atividade Física</label>
+                            <select id="bmiActivity" onchange="updateBmiCalculator()" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="1.2">Sedentário (pouco ou nenhum exercício)</option>
+                                <option value="1.375">Levemente Ativo (1 a 3 dias/semana)</option>
+                                <option value="1.55">Moderadamente Ativo (3 a 5 dias/semana)</option>
+                                <option value="1.725">Muito Ativo (6 a 7 dias/semana)</option>
+                                <option value="1.9">Extremamente Ativo (atleta / trabalho pesado)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1">Objetivo Nutricional</label>
+                            <select id="bmiGoal" onchange="updateBmiCalculator()" class="w-full bg-emerald-950/60 border border-emerald-500/40 rounded-xl px-3.5 py-2.5 text-sm font-bold text-emerald-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="lose_light">🔥 Emagrecimento Leve (-300 kcal)</option>
+                                <option value="lose_intense">⚡ Emagrecimento Intenso (-550 kcal)</option>
+                                <option value="maintain">⚖️ Manutenção de Peso (Equilíbrio)</option>
+                                <option value="recomp">🔄 Recomposição Corporal (-150 kcal / Alta Prot.)</option>
+                                <option value="gain">💪 Ganho de Massa Muscular (+350 kcal)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Cartão Visual "Ficha Nutricional & IMC" + Exportação (7 colunas) -->
+                <div class="lg:col-span-7 space-y-4">
+
+                    <!-- Barra de Ações de Download -->
+                    <div class="bg-slate-900 rounded-2xl p-4 shadow-lg border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                            <i data-lucide="download" class="w-4 h-4 text-emerald-400"></i> Exportar Ficha Completa:
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" onclick="downloadNutritionCardImage()" id="btnDownloadPng" class="bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="image" class="w-3.5 h-3.5"></i> Baixar Foto (PNG)
+                            </button>
+                            <button type="button" onclick="downloadNutritionPdf()" class="bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 text-xs font-extrabold px-3.5 py-2 rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                                <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Baixar Documento (PDF)
+                            </button>
+                            <button type="button" onclick="downloadNutritionTxt()" class="bg-slate-800 hover:bg-slate-700 active:scale-95 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl transition flex items-center gap-1.5">
+                                <i data-lucide="file-code" class="w-3.5 h-3.5"></i> .TXT
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- CARTÃO VISUAL EXPORTÁVEL (Dark Mode Elegante) -->
+                    <div id="nutritionReportCard" class="bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-xl border border-slate-800 space-y-6 relative overflow-hidden">
+                        <div class="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 absolute top-0 left-0"></div>
+
+                        <!-- Cabeçalho da Ficha -->
+                        <div class="flex flex-wrap items-start justify-between gap-4 pt-1 border-b border-slate-800 pb-4">
+                            <div class="flex items-center gap-3">
+                                <div class="bg-emerald-500 text-slate-950 p-2.5 rounded-2xl">
+                                    <i data-lucide="activity" class="w-6 h-6"></i>
+                                </div>
+                                <div>
+                                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block">Plano Nutricional & IMC • NutriFlow</span>
+                                    <h3 id="cardClientNameTitle" class="text-lg sm:text-xl font-extrabold text-white tracking-tight">Avaliação Personalizada</h3>
+                                    <p id="cardClientSubtitle" class="text-xs font-medium text-slate-400">Relatório individual de composição e metas</p>
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span id="cardGoalPill" class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    Emagrecimento Leve
+                                </span>
+                                <p id="cardDateSubtitle" class="text-[11px] text-slate-400 mt-1">Emitido em --/--/----</p>
+                            </div>
+                        </div>
+
+                        <!-- Dados Antropométricos -->
+                        <div class="grid grid-cols-4 gap-2 sm:gap-3 bg-slate-950/80 p-3.5 rounded-2xl text-center border border-slate-800">
+                            <div>
+                                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Peso</span>
+                                <span id="cardStatWeight" class="text-sm sm:text-base font-extrabold text-white">78.0 kg</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Altura</span>
+                                <span id="cardStatHeight" class="text-sm sm:text-base font-extrabold text-white">175 cm</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Idade</span>
+                                <span id="cardStatAge" class="text-sm sm:text-base font-extrabold text-white">30 anos</span>
+                            </div>
+                            <div>
+                                <span class="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">Peso Ideal</span>
+                                <span id="cardStatIdealWeight" class="text-xs sm:text-sm font-extrabold text-emerald-400">56.7 - 76.3 kg</span>
+                            </div>
+                        </div>
+
+                        <!-- Seção IMC -->
+                        <div class="bg-slate-950/70 rounded-2xl p-4 sm:p-5 border border-slate-800 space-y-3">
+                            <div class="flex items-center justify-between">
+                                <div>
+                                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400 block">Índice de Massa Corporal (IMC)</span>
+                                    <div class="flex items-baseline gap-2.5 mt-0.5">
+                                        <span id="cardBmiValue" class="text-3xl font-black text-white">25.5</span>
+                                        <span id="cardBmiBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300">Sobrepeso</span>
+                                    </div>
+                                </div>
+                                <div class="text-right hidden sm:block">
+                                    <span class="text-[11px] text-slate-400 block">Faixa Saudável OMS</span>
+                                    <span class="text-xs font-bold text-slate-200">18,5 a 24,9 kg/m²</span>
+                                </div>
+                            </div>
+
+                            <!-- Escala Visual de IMC -->
+                            <div class="relative pt-2 pb-1">
+                                <div class="h-3 w-full rounded-full flex overflow-hidden">
+                                    <div class="bg-sky-400 h-full" style="width: 18.5%"></div>
+                                    <div class="bg-emerald-500 h-full" style="width: 26.5%"></div>
+                                    <div class="bg-amber-400 h-full" style="width: 20%"></div>
+                                    <div class="bg-orange-500 h-full" style="width: 17.5%"></div>
+                                    <div class="bg-rose-600 h-full" style="width: 17.5%"></div>
+                                </div>
+                                <div id="bmiPointerMarker" class="absolute top-0.5 -ml-2 transition-all duration-300" style="left: 48%">
+                                    <div class="w-4 h-6 bg-white border-2 border-slate-950 rounded-md shadow-md"></div>
+                                </div>
+                                <div class="flex justify-between text-[10px] font-semibold text-slate-400 mt-1.5">
+                                    <span>&lt;18.5 Abaixo</span>
+                                    <span>18.5 Normal</span>
+                                    <span>25 Sobrepeso</span>
+                                    <span>30+ Obesidade</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Calorias & Hidratação -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div class="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 flex flex-col justify-between">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-bold text-emerald-400 uppercase tracking-wide">Meta Calórica Diária</span>
+                                    <i data-lucide="flame" class="w-4 h-4 text-orange-400"></i>
+                                </div>
+                                <div class="my-1">
+                                    <span id="cardTargetCalories" class="text-3xl font-black text-white">2150</span>
+                                    <span class="text-xs font-bold text-emerald-400">kcal / dia</span>
+                                </div>
+                                <p id="cardMetabolicDetails" class="text-[11px] text-slate-300 font-medium">
+                                    TMB Basal: 1750 kcal • Gasto Total: 2450 kcal
+                                </p>
+                            </div>
+
+                            <div class="bg-sky-950/40 border border-sky-500/30 rounded-2xl p-4 flex flex-col justify-between">
+                                <div class="flex items-center justify-between mb-1">
+                                    <span class="text-xs font-bold text-sky-400 uppercase tracking-wide">Ingestão de Água</span>
+                                    <i data-lucide="droplets" class="w-4 h-4 text-sky-400"></i>
+                                </div>
+                                <div class="my-1">
+                                    <span id="cardWaterLiters" class="text-3xl font-black text-white">2,75 L</span>
+                                    <span id="cardWaterMl" class="text-xs font-bold text-sky-400">(2750 ml)</span>
+                                </div>
+                                <p id="cardWaterCups" class="text-[11px] text-slate-300 font-medium">
+                                    Equivale a ~11 copos de 250 ml ao longo do dia
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Distribuição de Macronutrientes -->
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Distribuição Diária de Macronutrientes</h4>
+                            <div class="grid grid-cols-3 gap-3">
+                                <div class="bg-rose-950/30 border border-rose-500/25 rounded-2xl p-3.5 text-center">
+                                    <span class="text-xs font-bold text-rose-400 block">Proteínas</span>
+                                    <span id="cardMacroProtG" class="text-xl sm:text-2xl font-black text-white block mt-0.5">156g</span>
+                                    <span id="cardMacroProtKcal" class="text-[11px] font-medium text-rose-300">624 kcal (29%)</span>
+                                </div>
+                                <div class="bg-amber-950/30 border border-amber-500/25 rounded-2xl p-3.5 text-center">
+                                    <span class="text-xs font-bold text-amber-400 block">Carboidratos</span>
+                                    <span id="cardMacroCarbG" class="text-xl sm:text-2xl font-black text-white block mt-0.5">225g</span>
+                                    <span id="cardMacroCarbKcal" class="text-[11px] font-medium text-amber-300">900 kcal (42%)</span>
+                                </div>
+                                <div class="bg-indigo-950/30 border border-indigo-500/25 rounded-2xl p-3.5 text-center">
+                                    <span class="text-xs font-bold text-indigo-400 block">Gorduras</span>
+                                    <span id="cardMacroFatG" class="text-xl sm:text-2xl font-black text-white block mt-0.5">66g</span>
+                                    <span id="cardMacroFatKcal" class="text-[11px] font-medium text-indigo-300">594 kcal (29%)</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Recomendações Práticas Personalizadas -->
+                        <div class="bg-slate-950 border border-slate-800 text-slate-100 rounded-2xl p-4 sm:p-5 space-y-3">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Estratégia & Porções Práticas
+                            </span>
+                            <p id="cardGoalAdvice" class="text-xs text-slate-300 leading-relaxed"></p>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                                <div class="bg-emerald-950/50 border border-emerald-500/25 rounded-xl p-3">
+                                    <span class="text-[11px] font-bold text-emerald-400 block mb-1">✅ Priorizar no dia a dia:</span>
+                                    <p id="cardGoalEatMore" class="text-[11px] text-slate-200 leading-relaxed"></p>
+                                </div>
+                                <div class="bg-rose-950/40 border border-rose-500/25 rounded-xl p-3">
+                                    <span class="text-[11px] font-bold text-rose-400 block mb-1">🚫 Evitar ou reduzir:</span>
+                                    <p id="cardGoalAvoid" class="text-[11px] text-slate-200 leading-relaxed"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 3: EVOLUÇÃO DE PESO -->
+        <section id="tab-weight" class="hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div class="lg:col-span-4 bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800 h-fit">
+                    <h2 class="text-base font-bold text-white mb-1 flex items-center gap-2">
+                        <i data-lucide="scale" class="w-5 h-5 text-emerald-400"></i> Registrar Peso
+                    </h2>
+                    <p class="text-xs text-slate-400 mb-5">Acompanhe sua evolução e atualize suas metas automaticamente.</p>
+
+                    <form onsubmit="handleAddWeightLog(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Data da Pesagem</label>
+                            <input type="date" id="weightDateInput" required class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Peso Atual (kg)</label>
+                            <input type="number" step="0.1" min="25" max="350" id="weightValueInput" required placeholder="Ex: 74.5" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Observação (opcional)</label>
+                            <input type="text" id="weightNoteInput" placeholder="Ex: Em jejum pela manhã" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Salvar Peso
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-8 space-y-6">
+                    <div class="bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800">
+                        <div class="flex items-center justify-between mb-4">
+                            <div>
+                                <h3 class="text-base font-bold text-white">Gráfico de Peso (kg)</h3>
+                                <p id="weightDeltaSummary" class="text-xs text-slate-400 mt-0.5">Registre pesagens para visualizar a tendência</p>
+                            </div>
+                            <span id="currentWeightBadge" class="text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full">
+                                Atual: -- kg
+                            </span>
+                        </div>
+                        <div class="h-64 w-full">
+                            <canvas id="weightChartCanvas"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 rounded-3xl p-6 shadow-lg border border-slate-800">
+                        <h3 class="text-base font-bold text-white mb-4">Histórico de Pesagens</h3>
+                        <div id="weightHistoryList" class="divide-y divide-slate-800">
+                            <!-- Preenchido via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ABA 4: PERFIL & METAS -->
+        <section id="tab-profile" class="hidden space-y-6">
+            <div class="max-w-3xl mx-auto bg-slate-900 rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-800">
+                <div class="flex items-center gap-3 pb-5 border-b border-slate-800 mb-6">
+                    <div class="bg-emerald-500/15 text-emerald-400 p-3 rounded-2xl">
+                        <i data-lucide="user-cog" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">Seu Perfil e Metas Nutricionais</h2>
+                        <p class="text-xs text-slate-400">Seus dados calculam automaticamente sua TMB, calorias, macros e meta de água.</p>
+                    </div>
+                </div>
+
+                <form id="profileForm" onsubmit="handleSaveProfile(event)" class="space-y-5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Nome</label>
+                            <input type="text" id="profileName" required placeholder="Seu nome" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Sexo Biológico</label>
+                            <select id="profileSex" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="male">Masculino</option>
+                                <option value="female">Feminino</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Idade (anos)</label>
+                            <input type="number" id="profileAge" required min="14" max="100" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Peso Atual (kg)</label>
+                            <input type="number" step="0.1" id="profileWeight" required min="25" max="350" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Altura (cm)</label>
+                            <input type="number" id="profileHeight" required min="100" max="240" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Nível de Atividade Física</label>
+                            <select id="profileActivity" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="1.2">Sedentário (pouco ou nenhum exercício)</option>
+                                <option value="1.375">Levemente Ativo (1 a 3 dias/semana)</option>
+                                <option value="1.55">Moderadamente Ativo (3 a 5 dias/semana)</option>
+                                <option value="1.725">Muito Ativo (6 a 7 dias/semana)</option>
+                                <option value="1.9">Extremamente Ativo (atleta / trabalho pesado)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-300 mb-1.5">Objetivo</label>
+                            <select id="profileGoal" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="lose_light">Emagrecimento Leve (-300 kcal)</option>
+                                <option value="lose_intense">Emagrecimento Intenso (-550 kcal)</option>
+                                <option value="maintain">Manutenção de Peso</option>
+                                <option value="recomp">Recomposição Corporal (-150 kcal / Alta Prot.)</option>
+                                <option value="gain">Ganho de Massa Muscular (+350 kcal)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Meta de Água Personalizada -->
+                    <div class="bg-sky-950/40 border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h4 class="text-xs font-bold text-sky-300 uppercase tracking-wider">Meta Diária de Água</h4>
+                                <p id="recommendedWaterHint" class="text-xs text-slate-400 mt-0.5">Recomendado: ~35 ml por kg de peso corporal</p>
+                            </div>
+                            <button type="button" onclick="applyRecommendedWater()" class="text-xs font-bold text-sky-300 hover:text-sky-200 bg-sky-500/15 border border-sky-400/25 px-3 py-1.5 rounded-xl transition">
+                                Usar Recomendada
+                            </button>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Meta de Água (ml por dia)</label>
+                            <input type="number" id="profileWaterTarget" required min="500" max="8000" step="50" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm font-bold text-white focus:ring-2 focus:ring-sky-500 outline-none">
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                        <button type="button" onclick="requestResetAllData()" class="text-xs font-semibold text-rose-400 hover:text-rose-300 px-3 py-2 rounded-xl hover:bg-rose-500/10 transition">
+                            Resetar todos os dados
+                        </button>
+                        <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-3 rounded-xl shadow-md transition flex items-center gap-2">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Salvar Perfil e Metas
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </section>
+    </main>
+
+    <!-- Modal de Confirmação Explícita -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-rose-500/15 text-rose-400 p-2.5 rounded-2xl">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirmModalTitle" class="text-base font-extrabold text-white">Confirmar ação</h3>
+            </div>
+            <p id="confirmModalMessage" class="text-xs text-slate-300 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition">
+                    Cancelar
+                </button>
+                <button type="button" id="confirmModalActionBtn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-rose-500 hover:bg-rose-400 text-white transition">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Navegação Inferior Mobile -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-slate-900/95 backdrop-blur-md border-t border-slate-800 z-30 px-2 py-1.5">
+        <div class="grid grid-cols-4 gap-1">
+            <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition">
+                <i data-lucide="layout-dashboard" class="w-4 h-4 mb-0.5"></i>
+                Painel
+            </button>
+            <button type="button" onclick="switchTab('bmi')" data-tab="bmi" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 transition">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4 mb-0.5"></i>
+                IMC/Ficha
+            </button>
+            <button type="button" onclick="switchTab('weight')" data-tab="weight" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 transition">
+                <i data-lucide="trending-down" class="w-4 h-4 mb-0.5"></i>
+                Peso
+            </button>
+            <button type="button" onclick="switchTab('profile')" data-tab="profile" class="mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 transition">
+                <i data-lucide="user-cog" class="w-4 h-4 mb-0.5"></i>
+                Perfil
+            </button>
+        </div>
+    </nav>
+
+    <script>
+        const STORAGE_KEY = 'nutriflow_data_v1';
+
+        const FOOD_CATALOG = [
+            { id: 'arroz_branco', name: 'Arroz branco cozido', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 128, protPer100: 2.5, carbPer100: 28.1, fatPer100: 0.2 },
+            { id: 'arroz_integral', name: 'Arroz integral cozido', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 124, protPer100: 2.6, carbPer100: 25.8, fatPer100: 1.0 },
+            { id: 'feijao_carioca', name: 'Feijão carioca cozido', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 76, protPer100: 4.8, carbPer100: 13.6, fatPer100: 0.5 },
+            { id: 'feijao_preto', name: 'Feijão preto cozido', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 77, protPer100: 4.5, carbPer100: 14.0, fatPer100: 0.5 },
+            { id: 'frango_peito_grelhado', name: 'Peito de frango grelhado', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 159, protPer100: 32.0, carbPer100: 0.0, fatPer100: 2.5 },
+            { id: 'patinho_moido', name: 'Carne bovina (patinho) refogada', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 219, protPer100: 35.9, carbPer100: 0.0, fatPer100: 7.3 },
+            { id: 'tilapia_grelhada', name: 'Filé de tilápia grelhado', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 128, protPer100: 26.2, carbPer100: 0.0, fatPer100: 1.7 },
+            { id: 'ovo_cozido_un', name: 'Ovo de galinha cozido', unit: 'un', step: 1, quick: [1, 2, 3, 4], calPer100: 72, protPer100: 6.3, carbPer100: 0.4, fatPer100: 4.8 },
+            { id: 'ovo_mexido_un', name: 'Ovo mexido (unidade)', unit: 'un', step: 1, quick: [1, 2, 3, 4], calPer100: 90, protPer100: 6.5, carbPer100: 0.8, fatPer100: 6.5 },
+            { id: 'pao_frances_un', name: 'Pão francês (unidade ~50g)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 150, protPer100: 4.0, carbPer100: 29.3, fatPer100: 1.6 },
+            { id: 'pao_forma_integral_fatia', name: 'Pão de forma integral (fatia ~25g)', unit: 'un', step: 1, quick: [1, 2, 3, 4], calPer100: 69, protPer100: 3.1, carbPer100: 11.5, fatPer100: 1.1 },
+            { id: 'batata_inglesa_cozida', name: 'Batata inglesa cozida', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 52, protPer100: 1.2, carbPer100: 11.9, fatPer100: 0.1 },
+            { id: 'batata_doce_cozida', name: 'Batata doce cozida', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 77, protPer100: 0.6, carbPer100: 18.4, fatPer100: 0.1 },
+            { id: 'macarrao_cozido', name: 'Macarrão cozido', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 102, protPer100: 3.4, carbPer100: 20.5, fatPer100: 0.5 },
+            { id: 'aveia_flocos', name: 'Aveia em flocos', unit: 'g', step: 15, quick: [15, 30, 45, 60], calPer100: 394, protPer100: 13.9, carbPer100: 66.6, fatPer100: 8.5 },
+            { id: 'banana_prata_un', name: 'Banana prata (unidade ~65g)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 63, protPer100: 0.8, carbPer100: 16.0, fatPer100: 0.1 },
+            { id: 'maca_un', name: 'Maçã (unidade ~130g)', unit: 'un', step: 1, quick: [1, 2], calPer100: 82, protPer100: 0.4, carbPer100: 21.8, fatPer100: 0.2 },
+            { id: 'iogurte_natural', name: 'Iogurte natural integral', unit: 'g', step: 50, quick: [100, 170, 200], calPer100: 61, protPer100: 3.5, carbPer100: 4.7, fatPer100: 3.3 },
+            { id: 'leite_integral_ml', name: 'Leite integral (ml)', unit: 'ml', step: 100, quick: [100, 200, 250, 300], calPer100: 61, protPer100: 3.2, carbPer100: 4.6, fatPer100: 3.3 },
+            { id: 'queijo_minas_frescal', name: 'Queijo minas frescal', unit: 'g', step: 30, quick: [30, 50, 100], calPer100: 264, protPer100: 17.4, carbPer100: 3.0, fatPer100: 20.2 },
+            { id: 'requeijao_light', name: 'Requeijão culinário light', unit: 'g', step: 15, quick: [15, 30, 45], calPer100: 180, protPer100: 9.5, carbPer100: 3.5, fatPer100: 14.0 },
+            { id: 'whey_protein_dose', name: 'Whey protein (dose ~30g)', unit: 'un', step: 1, quick: [1, 2], calPer100: 120, protPer100: 24.0, carbPer100: 3.0, fatPer100: 1.5 },
+            { id: 'pasta_amendoim', name: 'Pasta de amendoim integral', unit: 'g', step: 15, quick: [15, 30, 45], calPer100: 589, protPer100: 25.0, carbPer100: 16.0, fatPer100: 50.0 },
+            { id: 'azeite_oliva', name: 'Azeite de oliva extra virgem (ml/g)', unit: 'g', step: 5, quick: [5, 10, 15], calPer100: 884, protPer100: 0.0, carbPer100: 0.0, fatPer100: 100.0 },
+            { id: 'brocolis_cozido', name: 'Brócolis cozido', unit: 'g', step: 50, quick: [50, 100, 150], calPer100: 25, protPer100: 2.1, carbPer100: 4.4, fatPer100: 0.5 },
+            { id: 'alface_tomate', name: 'Salada de alface e tomate', unit: 'g', step: 50, quick: [50, 100, 150], calPer100: 18, protPer100: 1.0, carbPer100: 3.3, fatPer100: 0.2 }
+        ];
+
+        const LOCAL_AI_FOOD_FALLBACK = [
+            { keywords: ['panco', 'farinha panco', 'farinha de rosca'], name: 'Farinha panco', unit: 'g', step: 50, quick: [30, 50, 100, 150], calPer100: 375, protPer100: 11.5, carbPer100: 76.0, fatPer100: 2.5 },
+            { keywords: ['pao de queijo', 'forno de minas'], name: 'Pão de queijo (Forno de Minas)', unit: 'un', step: 1, quick: [1, 2, 3, 4], calPer100: 82, protPer100: 1.8, carbPer100: 11.2, fatPer100: 3.3 },
+            { keywords: ['yakult', 'leite fermentado'], name: 'Leite fermentado tipo Yakult (80g)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 54, protPer100: 1.1, carbPer100: 12.1, fatPer100: 0.1 },
+            { keywords: ['bis', 'lacta'], name: 'Chocolate tipo Bis (unidade ~6g)', unit: 'un', step: 1, quick: [2, 4, 6, 8], calPer100: 31, protPer100: 0.4, carbPer100: 4.1, fatPer100: 1.5 },
+            { keywords: ['cuscuz'], name: 'Cuscuz de milho cozido', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 113, protPer100: 2.2, carbPer100: 25.3, fatPer100: 0.7 },
+            { keywords: ['tapioca'], name: 'Tapioca (goma hidratada)', unit: 'g', step: 50, quick: [50, 100, 150], calPer100: 240, protPer100: 0.4, carbPer100: 59.0, fatPer100: 0.0 },
+            { keywords: ['acai', 'açaí'], name: 'Açaí puro / sem xarope', unit: 'g', step: 50, quick: [100, 150, 200, 300], calPer100: 58, protPer100: 0.8, carbPer100: 6.2, fatPer100: 3.9 },
+            { keywords: ['acai com granola', 'açaí com granola'], name: 'Açaí com granola e banana', unit: 'g', step: 100, quick: [150, 200, 300], calPer100: 145, protPer100: 2.4, carbPer100: 22.0, fatPer100: 5.2 },
+            { keywords: ['hamburguer', 'x-burguer'], name: 'Hambúrguer simples', unit: 'un', step: 1, quick: [1, 2], calPer100: 295, protPer100: 15.0, carbPer100: 28.0, fatPer100: 13.5 },
+            { keywords: ['pizza'], name: 'Fatia de pizza (média ~100g)', unit: 'g', step: 100, quick: [100, 200, 300], calPer100: 266, protPer100: 11.0, carbPer100: 33.0, fatPer100: 10.0 }
+        ];
+
+        const GOAL_CONFIG = {
+            lose_light: {
+                label: 'Emagrecimento Leve',
+                badge: 'Emagrecimento Leve (-300 kcal)',
+                calDelta: -300,
+                proteinPerKg: 2.0,
+                fatPerKg: 0.8,
+                advice: 'Déficit calórico moderado (-300 kcal) para perder gordura de forma sustentável preservando massa magra e energia.',
+                eatMore: 'Proteínas magras (frango, ovos, peixe, carnes magras), vegetais fibrosos e frutas de baixa densidade calórica.',
+                avoid: 'Açúcares líquidos (refrigerantes/sucos adoçados), frituras frequentes e excesso de molhos calóricos.'
+            },
+            lose_intense: {
+                label: 'Emagrecimento Intenso',
+                badge: 'Emagrecimento Intenso (-550 kcal)',
+                calDelta: -550,
+                proteinPerKg: 2.1,
+                fatPerKg: 0.8,
+                advice: 'Déficit calórico mais acentuado (-550 kcal). Mantenha alta ingestão proteica e água para controlar a fome.',
+                eatMore: 'Alimentos volumosos e ricos em fibras (saladas, legumes, aveia) e fontes magras de proteína.',
+                avoid: 'Ultraprocessados calóricos, bebidas alcoólicas e beliscos fora de hora.'
+            },
+            maintain: {
+                label: 'Manutenção de Peso',
+                badge: 'Manutenção de Peso',
+                calDelta: 0,
+                proteinPerKg: 1.8,
+                fatPerKg: 0.9,
+                advice: 'Ingestão alinhada ao seu gasto energético diário total (GET) para manter o peso estável com boa performance.',
+                eatMore: 'Variedade de grãos integrais, proteínas de qualidade, gorduras boas e vegetais coloridos.',
+                avoid: 'Oscilações extremas entre dias de restrição e exageros.'
+            },
+            recomp: {
+                label: 'Recomposição Corporal',
+                badge: 'Recomposição (-150 kcal)',
+                calDelta: -150,
+                proteinPerKg: 2.2,
+                fatPerKg: 0.85,
+                advice: 'Leve déficit calórico (-150 kcal) combinado com treino resistido e proteína elevada para reduzir gordura e ganhar tônus.',
+                eatMore: 'Proteínas em todas as refeições (25–35g por refeição), carboidratos bem distribuídos e água.',
+                avoid: 'Cortar proteínas ou carboidratos de forma drástica a ponto de cair o rendimento nos treinos.'
+            },
+            gain: {
+                label: 'Ganho de Massa Muscular',
+                badge: 'Ganho de Massa (+350 kcal)',
+                calDelta: 350,
+                proteinPerKg: 2.0,
+                fatPerKg: 0.9,
+                advice: 'Superávit calórico controlado (+350 kcal) para apoiar a hipertrofia muscular minimizando acúmulo excessivo de gordura.',
+                eatMore: 'Arroz, batatas, massas, aveia, frutas, carnes, ovos, leite/iogurte e pasta de amendoim.',
+                avoid: 'Ficar sem comer por longas horas ou depender apenas de doces/fast-food para bater calorias.'
+            }
+        };
+
+        let appState = loadAppState();
+        let isCustomFoodMode = false;
+        let activeAiFoodItem = null;
+        let weightChartInstance = null;
+        let reminderIntervalId = null;
+        let deferredInstallPrompt = null;
+        let pendingConfirmCallback = null;
+
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            const local = new Date(now.getTime() - offset * 60000);
+            return local.toISOString().split('T')[0];
+        }
+
+        function formatDateBR(isoDate) {
+            if (!isoDate) return '--/--/----';
+            const [y, m, d] = isoDate.split('-');
+            return `${d}/${m}/${y}`;
+        }
+
+        function getDefaultState() {
+            const today = getTodayISO();
+            return {
+                profile: {
+                    name: 'Luiz Otávio',
+                    sex: 'male',
+                    age: 18,
+                    weight: 82,
+                    height: 175,
+                    activity: 1.55,
+                    goal: 'gain',
+                    waterTarget: 2870
+                },
+                reminder: {
+                    enabled: false,
+                    intervalMinutes: 60
+                },
+                selectedDate: today,
+                days: {
+                    [today]: {
+                        water: 0,
+                        foods: []
+                    }
+                },
+                weightLogs: [
+                    { date: today, weight: 82, note: 'Registro inicial' }
+                ]
+            };
+        }
+
+        function loadAppState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (!raw) return getDefaultState();
+                const parsed = JSON.parse(raw);
+                const def = getDefaultState();
+                return {
+                    ...def,
+                    ...parsed,
+                    profile: { ...def.profile, ...(parsed.profile || {}) },
+                    reminder: { ...def.reminder, ...(parsed.reminder || {}) },
+                    days: parsed.days || def.days,
+                    weightLogs: Array.isArray(parsed.weightLogs) && parsed.weightLogs.length ? parsed.weightLogs : def.weightLogs
+                };
+            } catch (e) {
+                return getDefaultState();
+            }
+        }
+
+        function saveAppState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Erro ao salvar estado:', e);
+            }
+        }
+
+        function ensureDayExists(dateStr) {
+            if (!appState.days[dateStr]) {
+                appState.days[dateStr] = { water: 0, foods: [] };
+            }
+            return appState.days[dateStr];
+        }
+
+        // PWA Manifest & Service Worker (para notificações push locais via SW quando disponível)
+        function setupPWA() {
+            try {
+                const manifest = {
+                    name: 'NutriFlow - Calorias, Refeições, IMC & Água',
+                    short_name: 'NutriFlow',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#020617',
+                    theme_color: '#020617',
+                    icons: [
+                        {
+                            src: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%2310b981'/%3E%3Cpath d='M25 55 L42 72 L76 32' stroke='%23020617' stroke-width='10' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E",
+                            sizes: '192x192',
+                            type: 'image/svg+xml'
+                        }
+                    ]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+                const manifestLink = document.getElementById('pwa-manifest');
+                if (manifestLink) manifestLink.href = URL.createObjectURL(blob);
+
+                if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+                    const swCode = `
+                        self.addEventListener('install', (e) => self.skipWaiting());
+                        self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+                        self.addEventListener('notificationclick', (e) => {
+                            e.notification.close();
+                            e.waitUntil(
+                                self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+                                    if (list.length > 0) return list[0].focus();
+                                    return self.clients.openWindow('./');
+                                })
+                            );
+                        });
+                    `;
+                    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+                    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+        });
+
+        async function triggerInstallApp() {
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+            } else {
+                showInAppBanner(
+                    'Instalar NutriFlow',
+                    'No Android/Chrome, toque nos três pontos (⋮) e escolha "Adicionar à tela inicial" ou "Instalar aplicativo".',
+                    'info'
+                );
+            }
+        }
+
+        // Navegação entre Abas
+        function switchTab(tabName) {
+            ['dashboard', 'bmi', 'weight', 'profile'].forEach((t) => {
+                const sec = document.getElementById(`tab-${t}`);
+                if (sec) sec.classList.toggle('hidden', t !== tabName);
+            });
+
+            document.querySelectorAll('.tab-btn').forEach((btn) => {
+                const active = btn.dataset.tab === tabName;
+                btn.className = active
+                    ? 'tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold transition flex items-center gap-2 bg-emerald-500 text-slate-950 shadow-sm'
+                    : 'tab-btn px-3.5 py-1.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-white transition flex items-center gap-2';
+            });
+
+            document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+                const active = btn.dataset.tab === tabName;
+                btn.className = active
+                    ? 'mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition text-emerald-400 bg-emerald-500/10'
+                    : 'mobile-tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 transition';
+            });
+
+            if (tabName === 'weight') {
+                renderWeightSection();
+            } else if (tabName === 'bmi') {
+                syncBmiInputsFromProfile();
+                updateBmiCalculator();
+            } else if (tabName === 'profile') {
+                syncProfileInputs();
+            }
+            lucide.createIcons();
+        }
+
+        // Cálculos Metabólicos e de Macros
+        function calculateNutritionTargets(profile) {
+            const weight = Number(profile.weight) || 70;
+            const height = Number(profile.height) || 170;
+            const age = Number(profile.age) || 25;
+            const activity = Number(profile.activity) || 1.375;
+            const goalKey = GOAL_CONFIG[profile.goal] ? profile.goal : 'maintain';
+            const goalCfg = GOAL_CONFIG[goalKey];
+
+            // Mifflin-St Jeor
+            const baseTmb = profile.sex === 'female'
+                ? (10 * weight) + (6.25 * height) - (5 * age) - 161
+                : (10 * weight) + (6.25 * height) - (5 * age) + 5;
+
+            const tmb = Math.round(Math.max(1100, baseTmb));
+            const tdee = Math.round(tmb * activity);
+            const targetCalories = Math.max(1200, Math.round(tdee + goalCfg.calDelta));
+
+            let proteinGrams = Math.round(weight * goalCfg.proteinPerKg);
+            let fatGrams = Math.round(weight * goalCfg.fatPerKg);
+
+            // Garante que proteína + gordura não ultrapassem 85% das calorias totais
+            const maxProtFatKcal = targetCalories * 0.85;
+            if ((proteinGrams * 4) + (fatGrams * 9) > maxProtFatKcal) {
+                proteinGrams = Math.round((targetCalories * 0.30) / 4);
+                fatGrams = Math.round((targetCalories * 0.25) / 9);
+            }
+
+            const carbKcal = Math.max(200, targetCalories - (proteinGrams * 4) - (fatGrams * 9));
+            const carbGrams = Math.round(carbKcal / 4);
+
+            const recommendedWater = Math.round((weight * 35) / 50) * 50;
+            const waterTarget = Number(profile.waterTarget) || recommendedWater;
+
+            return {
+                tmb,
+                tdee,
+                targetCalories,
+                proteinGrams,
+                carbGrams,
+                fatGrams,
+                recommendedWater,
+                waterTarget,
+                goalCfg
+            };
+        }
+
+        // Catálogo de Alimentos & Busca IA
+        function filterFoodCatalog() {
+            activeAiFoodItem = null;
+            const filterText = (document.getElementById('foodSearchFilter').value || '').toLowerCase().trim();
+            const selectEl = document.getElementById('foodCatalogSelect');
+            const matches = FOOD_CATALOG.filter((item) => item.name.toLowerCase().includes(filterText));
+
+            selectEl.innerHTML = '';
+            if (matches.length === 0) {
+                const opt = document.createElement('option');
+                opt.value = '';
+                opt.textContent = 'Nenhum alimento encontrado no filtro';
+                selectEl.appendChild(opt);
+            } else {
+                matches.forEach((item) => {
+                    const opt = document.createElement('option');
+                    opt.value = item.id;
+                    const unitSuffix = item.unit === 'un' ? 'por un.' : item.unit === 'ml' ? 'a cada 100ml' : 'a cada 100g';
+                    opt.textContent = `${item.name} (${item.calPer100} kcal ${unitSuffix})`;
+                    selectEl.appendChild(opt);
+                });
+            }
+            onFoodCatalogChange();
+        }
+
+        function getSelectedFoodTemplate() {
+            if (isCustomFoodMode) {
+                const name = (document.getElementById('customFoodNameInput').value || '').trim() || 'Alimento manual';
+                const baseCal = Math.max(1, Number(document.getElementById('customFoodBaseCal').value) || 100);
+                const unitType = document.getElementById('customFoodUnitType').value || 'g';
+                const estProt = Math.round((baseCal * 0.15) / 4);
+                const estCarb = Math.round((baseCal * 0.55) / 4);
+                const estFat = Math.max(0, Math.round((baseCal - (estProt * 4) - (estCarb * 4)) / 9));
+                return {
+                    id: 'custom_manual',
+                    name,
+                    unit: unitType,
+                    step: unitType === 'un' ? 1 : 50,
+                    quick: unitType === 'un' ? [1, 2, 3] : [50, 100, 150, 200],
+                    calPer100: baseCal,
+                    protPer100: estProt,
+                    carbPer100: estCarb,
+                    fatPer100: estFat
+                };
+            }
+
+            if (activeAiFoodItem) {
+                return activeAiFoodItem;
+            }
+
+            const selectedId = document.getElementById('foodCatalogSelect').value;
+            return FOOD_CATALOG.find((i) => i.id === selectedId) || FOOD_CATALOG[0];
+        }
+
+        function onFoodCatalogChange() {
+            activeAiFoodItem = null;
+            const tpl = getSelectedFoodTemplate();
+            const qtyLabel = document.getElementById('foodQtyLabel');
+            const qtyInput = document.getElementById('foodQuantityInput');
+            const chipsBox = document.getElementById('quickPortionChips');
+
+            if (tpl.unit === 'un') {
+                qtyLabel.textContent = '3. Quantidade (unidades)';
+                qtyInput.value = tpl.quick[0] || 1;
+            } else if (tpl.unit === 'ml') {
+                qtyLabel.textContent = '3. Quantidade (ml)';
+                qtyInput.value = tpl.quick[1] || 100;
+            } else {
+                qtyLabel.textContent = '3. Quantidade (gramas)';
+                qtyInput.value = tpl.quick[1] || 100;
+            }
+
+            chipsBox.innerHTML = '';
+            (tpl.quick || [50, 100, 150]).forEach((val) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = tpl.unit === 'un' ? `${val}un` : `${val}${tpl.unit}`;
+                btn.className = 'text-[10px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-1.5 py-0.5 rounded-md transition';
+                btn.onclick = () => {
+                    qtyInput.value = val;
+                    recalculateFoodPreview();
+                };
+                chipsBox.appendChild(btn);
+            });
+
+            recalculateFoodPreview();
+        }
+
+        function toggleCustomFoodMode() {
+            isCustomFoodMode = !isCustomFoodMode;
+            activeAiFoodItem = null;
+            document.getElementById('databaseFoodSelector').classList.toggle('hidden', isCustomFoodMode);
+            document.getElementById('customFoodInputs').classList.toggle('hidden', !isCustomFoodMode);
+            document.getElementById('toggleCustomModeBtn').textContent = isCustomFoodMode ? '← Banco de alimentos' : '+ Alimento manual';
+            onFoodCatalogChange();
+        }
+
+        function recalculateFoodPreview() {
+            const tpl = getSelectedFoodTemplate();
+            const qty = Math.max(0, Number(document.getElementById('foodQuantityInput').value) || 0);
+            const factor = tpl.unit === 'un' ? qty : (qty / 100);
+
+            const kcal = Math.round(tpl.calPer100 * factor);
+            const prot = Math.round((tpl.protPer100 * factor) * 10) / 10;
+            const carb = Math.round((tpl.carbPer100 * factor) * 10) / 10;
+            const fat = Math.round((tpl.fatPer100 * factor) * 10) / 10;
+
+            document.getElementById('itemPreviewKcal').textContent = kcal;
+            document.getElementById('itemPreviewProt').textContent = prot;
+            document.getElementById('itemPreviewCarb').textContent = carb;
+            document.getElementById('itemPreviewFat').textContent = fat;
+        }
+
+        function setAiFoodStatus(message, type = 'info') {
+            const box = document.getElementById('aiFoodStatusBox');
+            box.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-200', 'bg-rose-950/60', 'border-rose-500/40', 'text-rose-200', 'bg-sky-950/60', 'border-sky-500/40', 'text-sky-200');
+            if (type === 'success') {
+                box.classList.add('bg-emerald-950/60', 'border-emerald-500/40', 'text-emerald-200');
+            } else if (type === 'error') {
+                box.classList.add('bg-rose-950/60', 'border-rose-500/40', 'text-rose-200');
+            } else {
+                box.classList.add('bg-sky-950/60', 'border-sky-500/40', 'text-sky-200');
+            }
+            box.textContent = message;
+        }
+
+        const GENERIC_FOOD_AVERAGES = [
+            { keywords: ['peito de frango', 'file de frango', 'frango'], name: 'Peito de frango (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 160, protPer100: 31.5, carbPer100: 0.0, fatPer100: 3.0 },
+            { keywords: ['frango desfiado'], name: 'Frango desfiado (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 165, protPer100: 31.0, carbPer100: 0.0, fatPer100: 3.6 },
+            { keywords: ['carne moida', 'patinho', 'acem', 'contra file', 'contrafile', 'carne bovina'], name: 'Carne bovina (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 215, protPer100: 27.5, carbPer100: 0.0, fatPer100: 11.0 },
+            { keywords: ['tilapia', 'peixe', 'salmao', 'atum'], name: 'Peixe (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 145, protPer100: 24.0, carbPer100: 0.0, fatPer100: 4.8 },
+            { keywords: ['ovo', 'ovos'], name: 'Ovo (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3, 4], calPer100: 75, protPer100: 6.3, carbPer100: 0.6, fatPer100: 5.0 },
+            { keywords: ['arroz'], name: 'Arroz cozido (média por 100g)', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 126, protPer100: 2.5, carbPer100: 27.0, fatPer100: 0.5 },
+            { keywords: ['feijao'], name: 'Feijão cozido (média por 100g)', unit: 'g', step: 50, quick: [50, 100, 150, 200], calPer100: 77, protPer100: 4.7, carbPer100: 13.8, fatPer100: 0.5 },
+            { keywords: ['batata doce'], name: 'Batata doce cozida (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 77, protPer100: 0.6, carbPer100: 18.4, fatPer100: 0.1 },
+            { keywords: ['batata'], name: 'Batata cozida (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 65, protPer100: 1.0, carbPer100: 15.0, fatPer100: 0.1 },
+            { keywords: ['macarrao', 'massa'], name: 'Macarrão cozido (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 115, protPer100: 3.8, carbPer100: 22.5, fatPer100: 0.8 },
+            { keywords: ['pao'], name: 'Pão (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 135, protPer100: 4.2, carbPer100: 26.0, fatPer100: 1.5 },
+            { keywords: ['banana'], name: 'Banana (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 68, protPer100: 0.9, carbPer100: 17.5, fatPer100: 0.1 },
+            { keywords: ['aveia'], name: 'Aveia em flocos (média por 100g)', unit: 'g', step: 15, quick: [15, 30, 45, 60], calPer100: 394, protPer100: 13.9, carbPer100: 66.6, fatPer100: 8.5 },
+            { keywords: ['leite'], name: 'Leite (média por 100ml)', unit: 'ml', step: 100, quick: [100, 200, 250, 300], calPer100: 60, protPer100: 3.2, carbPer100: 4.6, fatPer100: 3.2 },
+            { keywords: ['iogurte'], name: 'Iogurte natural (média por 100g)', unit: 'g', step: 50, quick: [100, 170, 200], calPer100: 62, protPer100: 3.6, carbPer100: 5.0, fatPer100: 3.0 },
+            { keywords: ['queijo'], name: 'Queijo (média por 100g)', unit: 'g', step: 30, quick: [30, 50, 100], calPer100: 295, protPer100: 20.0, carbPer100: 2.5, fatPer100: 22.5 }
+        ];
+
+        function normalizeSearchText(text) {
+            return String(text || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim();
+        }
+
+        function isBrazilProduct(product) {
+            const countriesTags = Array.isArray(product.countries_tags) ? product.countries_tags.join(' ') : '';
+            const countriesText = normalizeSearchText(product.countries || countriesTags);
+            const lc = normalizeSearchText(product.lc || '');
+            const code = String(product.code || '');
+            return (
+                countriesText.includes('brazil') ||
+                countriesText.includes('brasil') ||
+                lc === 'pt' ||
+                code.startsWith('789') ||
+                code.startsWith('790')
+            );
+        }
+
+        async function fetchOpenFoodFactsBRFirst(query, qWords) {
+            const endpoints = [
+                `https://br.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=12&fields=code,product_name,product_name_pt,brands,countries,countries_tags,lc,nutriments`,
+                `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(query)}&search_simple=1&action=process&json=1&page_size=15&fields=code,product_name,product_name_pt,brands,countries,countries_tags,lc,nutriments`
+            ];
+
+            for (let idx = 0; idx < endpoints.length; idx++) {
+                const isDedicatedBrEndpoint = idx === 0;
+                try {
+                    const controller = new AbortController();
+                    const timeoutId = setTimeout(() => controller.abort(), 4500);
+                    const res = await fetch(endpoints[idx], { signal: controller.signal });
+                    clearTimeout(timeoutId);
+                    if (!res.ok) continue;
+
+                    const data = await res.json();
+                    const products = Array.isArray(data.products) ? data.products : [];
+
+                    const candidates = products
+                        .map((p) => {
+                            const n = p.nutriments || {};
+                            const kcal = Number(n['energy-kcal_100g'] || n['energy-kcal'] || 0);
+                            const rawName = ((p.product_name_pt || p.product_name || '') + ' ' + (p.brands || ''));
+                            const normName = normalizeSearchText(rawName);
+                            const matchesQuery = qWords.length === 0 || qWords.some((w) => normName.includes(w));
+                            const brMatch = isDedicatedBrEndpoint || isBrazilProduct(p);
+                            return { p, n, kcal, matchesQuery, brMatch };
+                        })
+                        .filter((item) => item.kcal > 0 && item.kcal <= 900 && (item.p.product_name_pt || item.p.product_name) && item.matchesQuery);
+
+                    const chosen = candidates.find((c) => c.brMatch) || (isDedicatedBrEndpoint ? null : candidates[0]);
+                    if (chosen) {
+                        const { p, n, kcal, brMatch } = chosen;
+                        const kcal100 = Math.round(kcal);
+                        const prot100 = Math.round(Number(n.proteins_100g || 0) * 10) / 10;
+                        const carb100 = Math.round(Number(n.carbohydrates_100g || 0) * 10) / 10;
+                        const fat100 = Math.round(Number(n.fat_100g || 0) * 10) / 10;
+                        const prodName = (p.product_name_pt || p.product_name).trim();
+                        const brandPrefix = p.brands ? `${p.brands.split(',')[0].trim()} - ` : '';
+
+                        return {
+                            sourceLabel: brMatch ? 'OpenFoodFacts Brasil' : 'OpenFoodFacts Global',
+                            item: {
+                                id: 'ai_br_' + Date.now(),
+                                name: `${brandPrefix}${prodName}`,
+                                unit: 'g',
+                                step: 50,
+                                quick: [50, 100, 150, 200],
+                                calPer100: kcal100,
+                                protPer100: prot100,
+                                carbPer100: carb100,
+                                fatPer100: fat100
+                            }
+                        };
+                    }
+                } catch (err) {}
+            }
+            return null;
+        }
+
+        function findGenericAverageMatch(qNorm) {
+            return (
+                GENERIC_FOOD_AVERAGES.find((item) => item.keywords.some((kw) => qNorm.includes(normalizeSearchText(kw)))) ||
+                LOCAL_AI_FOOD_FALLBACK.find((item) => item.keywords.some((kw) => qNorm.includes(normalizeSearchText(kw)))) ||
+                null
+            );
+        }
+
+        async function lookupFoodWithAI() {
+            const inputEl = document.getElementById('aiFoodQueryInput');
+            const btnEl = document.getElementById('aiSearchFoodBtn');
+            const query = (inputEl ? inputEl.value : '').trim();
+
+            if (!query) {
+                setAiFoodStatus('Digite um alimento (ex: peito de frango) ou marca para pesquisar.', 'error');
+                return;
+            }
+
+            isCustomFoodMode = false;
+            document.getElementById('databaseFoodSelector').classList.remove('hidden');
+            document.getElementById('customFoodInputs').classList.add('hidden');
+            document.getElementById('toggleCustomModeBtn').textContent = '+ Alimento manual';
+
+            btnEl.disabled = true;
+            btnEl.classList.add('opacity-70');
+            setAiFoodStatus(`Buscando "${query}" (prioridade Brasil) e médias nutricionais...`, 'info');
+
+            const qNorm = normalizeSearchText(query);
+            const qWords = qNorm.split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+            const genericWords = ['de', 'da', 'do', 'das', 'dos', 'com', 'sem', 'peito', 'frango', 'carne', 'arroz', 'feijao', 'ovo', 'pao', 'leite', 'batata', 'peixe', 'file', 'cozido', 'grelhado', 'moida', 'desfiado', 'natural', 'integral'];
+            const hasExplicitBrand = qWords.some((w) => !genericWords.includes(w)) && qWords.length >= 2;
+
+            const genericAvg = findGenericAverageMatch(qNorm);
+            if (genericAvg && !hasExplicitBrand) {
+                activeAiFoodItem = { ...genericAvg, id: 'ai_avg_' + Date.now() };
+                document.getElementById('foodQtyLabel').textContent = genericAvg.unit === 'un'
+                    ? '3. Quantidade (unidades)'
+                    : genericAvg.unit === 'ml'
+                        ? '3. Quantidade (ml)'
+                        : '3. Quantidade (gramas)';
+                document.getElementById('foodQuantityInput').value = genericAvg.quick[1] || genericAvg.quick[0] || 100;
+                recalculateFoodPreview();
+                setAiFoodStatus(
+                    `Média nutricional aplicada: ${activeAiFoodItem.name} (${activeAiFoodItem.calPer100} kcal • P: ${activeAiFoodItem.protPer100}g • C: ${activeAiFoodItem.carbPer100}g • G: ${activeAiFoodItem.fatPer100}g).`,
+                    'success'
+                );
+                btnEl.disabled = false;
+                btnEl.classList.remove('opacity-70');
+                return;
+            }
+
+            const webResult = await fetchOpenFoodFactsBRFirst(query, qWords);
+            if (webResult && webResult.item) {
+                activeAiFoodItem = webResult.item;
+                document.getElementById('foodQtyLabel').textContent = '3. Quantidade (gramas)';
+                document.getElementById('foodQuantityInput').value = 100;
+                recalculateFoodPreview();
+                setAiFoodStatus(
+                    `${webResult.sourceLabel}: ${activeAiFoodItem.name} (${activeAiFoodItem.calPer100} kcal/100g • P: ${activeAiFoodItem.protPer100}g • C: ${activeAiFoodItem.carbPer100}g • G: ${activeAiFoodItem.fatPer100}g).`,
+                    'success'
+                );
+                btnEl.disabled = false;
+                btnEl.classList.remove('opacity-70');
+                return;
+            }
+
+            if (genericAvg) {
+                activeAiFoodItem = { ...genericAvg, id: 'ai_local_' + Date.now() };
+                document.getElementById('foodQtyLabel').textContent = genericAvg.unit === 'un'
+                    ? '3. Quantidade (unidades)'
+                    : '3. Quantidade (gramas)';
+                document.getElementById('foodQuantityInput').value = genericAvg.quick[0] || 100;
+                recalculateFoodPreview();
+                setAiFoodStatus(
+                    `Média encontrada: ${activeAiFoodItem.name} (${activeAiFoodItem.calPer100} kcal por ${activeAiFoodItem.unit === 'un' ? 'un.' : '100g'}). Ajuste a quantidade e adicione!`,
+                    'success'
+                );
+            } else {
+                activeAiFoodItem = {
+                    id: 'ai_est_' + Date.now(),
+                    name: `${query} (média estimada)`,
+                    unit: 'g',
+                    step: 50,
+                    quick: [50, 100, 150, 200],
+                    calPer100: 180,
+                    protPer100: 6,
+                    carbPer100: 22,
+                    fatPer100: 7
+                };
+                document.getElementById('foodQtyLabel').textContent = '3. Quantidade (gramas)';
+                document.getElementById('foodQuantityInput').value = 100;
+                recalculateFoodPreview();
+                setAiFoodStatus(
+                    `Sem cadastro exato na base BR para "${query}". Aplicada média estimada de 180 kcal/100g — ajuste a quantidade ou use "+ Alimento manual".`,
+                    'error'
+                );
+            }
+
+            btnEl.disabled = false;
+            btnEl.classList.remove('opacity-70');
+        }
+
+        function handleAddFood(event) {
+            event.preventDefault();
+            const meal = document.getElementById('mealCategoryInput').value;
+            const qty = Number(document.getElementById('foodQuantityInput').value);
+            if (!qty || qty <= 0) return;
+
+            const tpl = getSelectedFoodTemplate();
+            const factor = tpl.unit === 'un' ? qty : (qty / 100);
+            const calories = Math.round(tpl.calPer100 * factor);
+            const protein = Math.round((tpl.protPer100 * factor) * 10) / 10;
+            const carbs = Math.round((tpl.carbPer100 * factor) * 10) / 10;
+            const fat = Math.round((tpl.fatPer100 * factor) * 10) / 10;
+
+            const day = ensureDayExists(appState.selectedDate);
+            day.foods.push({
+                id: 'food_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                meal,
+                name: tpl.name,
+                quantity: qty,
+                unit: tpl.unit,
+                calories,
+                protein,
+                carbs,
+                fat
+            });
+
+            saveAppState();
+            renderDashboard();
+
+            if (activeAiFoodItem) {
+                activeAiFoodItem = null;
+                document.getElementById('aiFoodQueryInput').value = '';
+                document.getElementById('aiFoodStatusBox').classList.add('hidden');
+            }
+        }
+
+        function removeFoodItem(foodId) {
+            const day = ensureDayExists(appState.selectedDate);
+            day.foods = day.foods.filter((f) => f.id !== foodId);
+            saveAppState();
+            renderDashboard();
+        }
+
+        function clearTodayFoods() {
+            openConfirmModal(
+                'Limpar refeições do dia',
+                `Deseja remover todos os alimentos registrados em ${formatDateBR(appState.selectedDate)}?`,
+                () => {
+                    const day = ensureDayExists(appState.selectedDate);
+                    day.foods = [];
+                    saveAppState();
+                    renderDashboard();
+                }
+            );
+        }
+
+        // Água
+        function addWater(ml) {
+            const amount = Math.round(Number(ml) || 0);
+            if (amount <= 0) return;
+            const day = ensureDayExists(appState.selectedDate);
+            day.water = Math.max(0, (Number(day.water) || 0) + amount);
+            saveAppState();
+            renderDashboard();
+            playNotificationTone('water');
+        }
+
+        function handleCustomWater(event) {
+            event.preventDefault();
+            const input = document.getElementById('customWaterInput');
+            const val = Number(input.value);
+            if (val > 0) {
+                addWater(val);
+                input.value = '';
+            }
+        }
+
+        function resetTodayWater() {
+            const day = ensureDayExists(appState.selectedDate);
+            day.water = 0;
+            saveAppState();
+            renderDashboard();
+        }
+
+        function quickAddWaterFromAlert(ml) {
+            addWater(ml);
+            dismissAlert();
+        }
+
+
+        // Ponte nativa para Capacitor LocalNotifications (quando rodando dentro do APK Android)
+        async function ensureCapacitorNotificationPermission() {
+            try {
+                const cap = window.Capacitor;
+                const localNotif = cap && cap.Plugins && cap.Plugins.LocalNotifications;
+                if (localNotif) {
+                    const perm = await localNotif.requestPermissions();
+                    return perm && perm.display === 'granted';
+                }
+            } catch (e) {}
+            return false;
+        }
+
+        async function scheduleCapacitorWaterReminders(enabled, intervalMinutes) {
+            try {
+                const cap = window.Capacitor;
+                const localNotif = cap && cap.Plugins && cap.Plugins.LocalNotifications;
+                if (!localNotif) return false;
+
+                const pending = await localNotif.getPending();
+                if (pending && Array.isArray(pending.notifications) && pending.notifications.length > 0) {
+                    await localNotif.cancel({ notifications: pending.notifications });
+                }
+
+                if (!enabled) return true;
+
+                const granted = await ensureCapacitorNotificationPermission();
+                if (!granted) return false;
+
+                const targets = calculateNutritionTargets(appState.profile);
+                const day = ensureDayExists(getTodayISO());
+                const remaining = Math.max(0, targets.waterTarget - (Number(day.water) || 0));
+                const bodyText = remaining > 0
+                    ? `Faltam ${remaining} ml para sua meta de ${targets.waterTarget} ml hoje.`
+                    : `Meta diária de ${targets.waterTarget} ml atingida!`;
+
+                if (typeof localNotif.createChannel === 'function') {
+                    try {
+                        await localNotif.createChannel({
+                            id: 'nutriflow_water_channel',
+                            name: 'Lembretes de Água',
+                            description: 'Notificações periódicas de hidratação do NutriFlow',
+                            importance: 5,
+                            visibility: 1,
+                            vibration: true
+                        });
+                    } catch (chErr) {}
+                }
+
+                const mins = Math.max(1, Number(intervalMinutes) || 60);
+                const firstTrigger = new Date(Date.now() + mins * 60 * 1000);
+                await localNotif.schedule({
+                    notifications: [{
+                        id: 1001,
+                        title: 'Hora de beber água! 💧',
+                        body: bodyText,
+                        channelId: 'nutriflow_water_channel',
+                        schedule: { at: firstTrigger, every: 'minute', count: mins },
+                        sound: 'default'
+                    }]
+                });
+                return true;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Notificações do Sistema + Banner In-App + Som
+        async function requestSystemNotificationPermission() {
+            const capGranted = await ensureCapacitorNotificationPermission();
+            if (capGranted) {
+                showInAppBanner('Notificações Nativas Ativas 🔔', 'Permissão de notificação do Android concedida para o APK NutriFlow.', 'water');
+                return;
+            }
+            if (!('Notification' in window)) {
+                showInAppBanner(
+                    'Notificações do Dispositivo',
+                    'Este navegador/webview não expõe notificações nativas, mas os alertas visuais e sonoros dentro do app estão ativos!',
+                    'info'
+                );
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                await sendSystemNotification('NutriFlow Ativo 🔔', 'As notificações do sistema já estão liberadas para seus lembretes.');
+                return;
+            }
+            const perm = await Notification.requestPermission();
+            if (perm === 'granted') {
+                await sendSystemNotification('Notificações Ativadas! 💧', 'Você receberá avisos para beber água e acompanhar suas metas.');
+            } else {
+                showInAppBanner(
+                    'Permissão Pendente',
+                    'Se o Android bloquear notificações do app, você ainda verá os alertas visuais na tela e ouvirá o som de aviso.',
+                    'info'
+                );
+            }
+        }
+
+        async function sendSystemNotification(title, body) {
+            try {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+                        const reg = await navigator.serviceWorker.getRegistration();
+                        if (reg && typeof reg.showNotification === 'function') {
+                            await reg.showNotification(title, {
+                                body,
+                                icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%230ea5e9'/%3E%3Cpath d='M50 20 C50 20 25 50 25 65 C25 79 36 90 50 90 C64 90 75 79 75 65 C75 50 50 20 50 20 Z' fill='white'/%3E%3C/svg%3E",
+                                vibrate: [200, 100, 200]
+                            });
+                            return;
+                        }
+                    }
+                    new Notification(title, { body });
+                }
+            } catch (e) {}
+        }
+
+        function playNotificationTone(kind = 'water') {
+            try {
+                if (typeof Tone !== 'undefined') {
+                    if (Tone.context.state !== 'running') {
+                        Tone.start().catch(() => {});
+                    }
+                    const synth = new Tone.Synth().toDestination();
+                    const now = Tone.now();
+                    if (kind === 'water') {
+                        synth.triggerAttackRelease('C5', '0.12', now);
+                        synth.triggerAttackRelease('E5', '0.16', now + 0.14);
+                    } else {
+                        synth.triggerAttackRelease('G4', '0.12', now);
+                        synth.triggerAttackRelease('C5', '0.18', now + 0.14);
+                    }
+                }
+            } catch (e) {}
+        }
+
+        function showInAppBanner(title, message, mode = 'water') {
+            const banner = document.getElementById('inAppAlert');
+            document.getElementById('alertTitle').textContent = title;
+            document.getElementById('alertMessage').textContent = message;
+            banner.classList.remove('-translate-y-48', 'opacity-0', 'pointer-events-none');
+            banner.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+
+            clearTimeout(window._alertDismissTimer);
+            window._alertDismissTimer = setTimeout(() => {
+                dismissAlert();
+            }, 8000);
+        }
+
+        function dismissAlert() {
+            const banner = document.getElementById('inAppAlert');
+            banner.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+            banner.classList.add('-translate-y-48', 'opacity-0', 'pointer-events-none');
+        }
+
+        function triggerWaterReminder(isTest = false) {
+            const targets = calculateNutritionTargets(appState.profile);
+            const day = ensureDayExists(getTodayISO());
+            const remaining = Math.max(0, targets.waterTarget - (Number(day.water) || 0));
+            const title = isTest ? 'Teste de Lembrete • NutriFlow 💧' : 'Hora de beber água! 💧';
+            const msg = remaining > 0
+                ? `Faltam ${remaining} ml para sua meta de ${targets.waterTarget} ml hoje.`
+                : `Parabéns! Você já atingiu sua meta de ${targets.waterTarget} ml de água hoje.`;
+
+            showInAppBanner(title, msg, 'water');
+            sendSystemNotification(title, msg);
+            playNotificationTone('water');
+        }
+
+        function syncReminderControls() {
+            const toggle = document.getElementById('waterReminderToggle');
+            const select = document.getElementById('reminderIntervalSelect');
+            const status = document.getElementById('reminderStatusText');
+
+            toggle.checked = Boolean(appState.reminder.enabled);
+            select.value = String(appState.reminder.intervalMinutes || 60);
+
+            if (appState.reminder.enabled) {
+                status.textContent = `Lembretes ativos a cada ${appState.reminder.intervalMinutes} min.`;
+                restartReminderTimer();
+                scheduleCapacitorWaterReminders(true, appState.reminder.intervalMinutes);
+            } else {
+                status.textContent = 'Lembretes desativados no momento.';
+                stopReminderTimer();
+                scheduleCapacitorWaterReminders(false, appState.reminder.intervalMinutes);
+            }
+        }
+
+        function toggleWaterReminder() {
+            appState.reminder.enabled = document.getElementById('waterReminderToggle').checked;
+            if (appState.reminder.enabled && 'Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission().catch(() => {});
+            }
+            saveAppState();
+            syncReminderControls();
+        }
+
+        function updateReminderInterval() {
+            appState.reminder.intervalMinutes = Number(document.getElementById('reminderIntervalSelect').value) || 60;
+            saveAppState();
+            syncReminderControls();
+        }
+
+        function stopReminderTimer() {
+            if (reminderIntervalId) {
+                clearInterval(reminderIntervalId);
+                reminderIntervalId = null;
+            }
+        }
+
+        function restartReminderTimer() {
+            stopReminderTimer();
+            const mins = Number(appState.reminder.intervalMinutes) || 60;
+            reminderIntervalId = setInterval(() => {
+                triggerWaterReminder(false);
+            }, mins * 60 * 1000);
+        }
+
+        // Renderização do Painel Diário
+        function renderDashboard() {
+            const targets = calculateNutritionTargets(appState.profile);
+            const day = ensureDayExists(appState.selectedDate);
+
+            document.getElementById('headerGoalText').textContent = targets.goalCfg.label;
+            document.getElementById('calTargetDisplay').textContent = targets.targetCalories;
+            document.getElementById('tmbInfoPill').textContent = `TMB: ${targets.tmb} kcal • GET: ${targets.tdee} kcal`;
+
+            let totalKcal = 0;
+            let totalProt = 0;
+            let totalCarb = 0;
+            let totalFat = 0;
+
+            (day.foods || []).forEach((f) => {
+                totalKcal += Number(f.calories) || 0;
+                totalProt += Number(f.protein) || 0;
+                totalCarb += Number(f.carbs) || 0;
+                totalFat += Number(f.fat) || 0;
+            });
+
+            totalKcal = Math.round(totalKcal);
+            totalProt = Math.round(totalProt * 10) / 10;
+            totalCarb = Math.round(totalCarb * 10) / 10;
+            totalFat = Math.round(totalFat * 10) / 10;
+
+            const diff = targets.targetCalories - totalKcal;
+            const pct = Math.min(100, Math.round((totalKcal / Math.max(1, targets.targetCalories)) * 100));
+
+            document.getElementById('calConsumedDisplay').textContent = totalKcal;
+            document.getElementById('calRemainingDisplay').textContent = Math.abs(diff);
+            document.getElementById('calRemainingLabel').textContent = diff >= 0 ? 'Restantes' : 'Excedente';
+            document.getElementById('calRemainingBox').className = diff >= 0
+                ? 'bg-slate-950/70 border border-slate-800 rounded-2xl p-3'
+                : 'bg-amber-500/10 border border-amber-500/30 rounded-2xl p-3';
+
+            document.getElementById('calPercentText').textContent = `${pct}%`;
+            document.getElementById('calProgressBar').style.width = `${pct}%`;
+
+            document.getElementById('consumedProteinDisplay').textContent = totalProt;
+            document.getElementById('macroProteinDisplay').textContent = targets.proteinGrams;
+            document.getElementById('consumedCarbsDisplay').textContent = totalCarb;
+            document.getElementById('macroCarbsDisplay').textContent = targets.carbGrams;
+            document.getElementById('consumedFatDisplay').textContent = totalFat;
+            document.getElementById('macroFatDisplay').textContent = targets.fatGrams;
+
+            // Hidratação
+            const water = Number(day.water) || 0;
+            const waterTarget = targets.waterTarget;
+            const waterPct = Math.min(100, Math.round((water / Math.max(1, waterTarget)) * 100));
+            const waterRem = Math.max(0, waterTarget - water);
+
+            document.getElementById('waterConsumedDisplay').textContent = water;
+            document.getElementById('waterTargetDisplay').textContent = waterTarget;
+            document.getElementById('waterPercentBadge').textContent = `${waterPct}%`;
+            document.getElementById('waterProgressBar').style.width = `${waterPct}%`;
+            document.getElementById('waterRemainingText').textContent = waterRem > 0
+                ? `Faltam ${waterRem} ml para sua meta diária`
+                : `Meta diária de ${waterTarget} ml concluída! 🎉`;
+
+            // Refeições
+            const mealsOrder = ['Café da Manhã', 'Almoço', 'Jantar', 'Lanches'];
+            const mealsContainer = document.getElementById('mealsContainer');
+            const countSub = document.getElementById('foodCountSubtitle');
+            const clearBtn = document.getElementById('clearFoodsBtn');
+
+            countSub.textContent = `${day.foods.length} ${day.foods.length === 1 ? 'alimento registrado' : 'alimentos registrados'} em ${formatDateBR(appState.selectedDate)}`;
+            clearBtn.classList.toggle('hidden', day.foods.length === 0);
+
+            if (day.foods.length === 0) {
+                mealsContainer.innerHTML = `
+                    <div class="text-center py-10 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl">
+                        <p class="text-sm font-semibold text-slate-300">Nenhum alimento registrado neste dia</p>
+                        <p class="text-xs text-slate-500 mt-1">Use o formulário ao lado ou a Busca IA para adicionar alimentos.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            mealsContainer.innerHTML = mealsOrder.map((mealName) => {
+                const items = day.foods.filter((f) => f.meal === mealName);
+                if (!items.length) return '';
+                const mealKcal = Math.round(items.reduce((acc, i) => acc + (Number(i.calories) || 0), 0));
+                return `
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+                        <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                            <span class="text-xs font-extrabold uppercase tracking-wider text-emerald-400">${mealName}</span>
+                            <span class="text-xs font-bold text-slate-300">${mealKcal} kcal</span>
+                        </div>
+                        <div class="space-y-2">
+                            ${items.map((item) => {
+                                const qtyLabel = item.unit === 'un' ? `${item.quantity} un.` : `${item.quantity}${item.unit}`;
+                                return `
+                                    <div class="flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800/80 rounded-xl px-3 py-2">
+                                        <div class="min-w-0">
+                                            <p class="text-xs font-bold text-white truncate">${escapeHtml(item.name)}</p>
+                                            <p class="text-[11px] text-slate-400">
+                                                ${qtyLabel} • P: ${item.protein}g • C: ${item.carbs}g • G: ${item.fat}g
+                                            </p>
+                                        </div>
+                                        <div class="flex items-center gap-3 shrink-0">
+                                            <span class="text-xs font-extrabold text-emerald-400">${item.calories} kcal</span>
+                                            <button type="button" onclick="removeFoodItem('${item.id}')" title="Remover item" class="text-slate-500 hover:text-rose-400 transition p-1">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Calculadora IMC & Exportação
+        function syncBmiInputsFromProfile() {
+            const p = appState.profile;
+            document.getElementById('bmiName').value = p.name || '';
+            document.getElementById('bmiWeight').value = p.weight || 78;
+            document.getElementById('bmiHeight').value = p.height || 175;
+            document.getElementById('bmiAge').value = p.age || 30;
+            document.getElementById('bmiSex').value = p.sex || 'male';
+            document.getElementById('bmiActivity').value = String(p.activity || 1.375);
+            document.getElementById('bmiGoal').value = p.goal || 'lose_light';
+        }
+
+        function getBmiClassification(bmi) {
+            if (bmi < 18.5) return { label: 'Abaixo do peso', cls: 'bg-sky-500/20 text-sky-300' };
+            if (bmi < 25) return { label: 'Peso normal', cls: 'bg-emerald-500/20 text-emerald-300' };
+            if (bmi < 30) return { label: 'Sobrepeso', cls: 'bg-amber-500/20 text-amber-300' };
+            if (bmi < 35) return { label: 'Obesidade Grau I', cls: 'bg-orange-500/20 text-orange-300' };
+            return { label: 'Obesidade Grau II+', cls: 'bg-rose-500/20 text-rose-300' };
+        }
+
+        function updateBmiCalculator() {
+            const name = (document.getElementById('bmiName').value || 'Paciente').trim();
+            const weight = Math.max(25, Number(document.getElementById('bmiWeight').value) || 70);
+            const heightCm = Math.max(100, Number(document.getElementById('bmiHeight').value) || 170);
+            const age = Math.max(14, Number(document.getElementById('bmiAge').value) || 25);
+            const sex = document.getElementById('bmiSex').value || 'male';
+            const activity = Number(document.getElementById('bmiActivity').value) || 1.375;
+            const goal = document.getElementById('bmiGoal').value || 'maintain';
+
+            const heightM = heightCm / 100;
+            const bmi = Math.round((weight / (heightM * heightM)) * 10) / 10;
+            const cls = getBmiClassification(bmi);
+
+            const minIdeal = (18.5 * heightM * heightM).toFixed(1);
+            const maxIdeal = (24.9 * heightM * heightM).toFixed(1);
+
+            const calc = calculateNutritionTargets({
+                name, weight, height: heightCm, age, sex, activity, goal, waterTarget: 0
+            });
+
+            const waterMl = calc.recommendedWater;
+            const waterL = (waterMl / 1000).toFixed(2).replace('.', ',');
+            const cups = Math.round(waterMl / 250);
+
+            document.getElementById('cardClientNameTitle').textContent = name;
+            document.getElementById('cardGoalPill').textContent = calc.goalCfg.badge;
+            document.getElementById('cardDateSubtitle').textContent = `Emitido em ${formatDateBR(getTodayISO())}`;
+
+            document.getElementById('cardStatWeight').textContent = `${weight.toFixed(1)} kg`;
+            document.getElementById('cardStatHeight').textContent = `${heightCm} cm`;
+            document.getElementById('cardStatAge').textContent = `${age} anos`;
+            document.getElementById('cardStatIdealWeight').textContent = `${minIdeal} - ${maxIdeal} kg`;
+
+            document.getElementById('cardBmiValue').textContent = bmi.toFixed(1);
+            const bmiBadge = document.getElementById('cardBmiBadge');
+            bmiBadge.textContent = cls.label;
+            bmiBadge.className = `text-xs font-bold px-2.5 py-0.5 rounded-full ${cls.cls}`;
+
+            const pointerPct = Math.min(96, Math.max(4, ((bmi - 12) / (40 - 12)) * 100));
+            document.getElementById('bmiPointerMarker').style.left = `${pointerPct}%`;
+
+            document.getElementById('cardTargetCalories').textContent = calc.targetCalories;
+            document.getElementById('cardMetabolicDetails').textContent = `TMB Basal: ${calc.tmb} kcal • Gasto Total: ${calc.tdee} kcal`;
+
+            document.getElementById('cardWaterLiters').textContent = `${waterL} L`;
+            document.getElementById('cardWaterMl').textContent = `(${waterMl} ml)`;
+            document.getElementById('cardWaterCups').textContent = `Equivale a ~${cups} copos de 250 ml ao longo do dia`;
+
+            const pKcal = calc.proteinGrams * 4;
+            const cKcal = calc.carbGrams * 4;
+            const fKcal = calc.fatGrams * 9;
+            const totKcal = Math.max(1, calc.targetCalories);
+
+            document.getElementById('cardMacroProtG').textContent = `${calc.proteinGrams}g`;
+            document.getElementById('cardMacroProtKcal').textContent = `${pKcal} kcal (${Math.round((pKcal / totKcal) * 100)}%)`;
+
+            document.getElementById('cardMacroCarbG').textContent = `${calc.carbGrams}g`;
+            document.getElementById('cardMacroCarbKcal').textContent = `${cKcal} kcal (${Math.round((cKcal / totKcal) * 100)}%)`;
+
+            document.getElementById('cardMacroFatG').textContent = `${calc.fatGrams}g`;
+            document.getElementById('cardMacroFatKcal').textContent = `${fKcal} kcal (${Math.round((fKcal / totKcal) * 100)}%)`;
+
+            document.getElementById('cardGoalAdvice').textContent = calc.goalCfg.advice;
+            document.getElementById('cardGoalEatMore').textContent = calc.goalCfg.eatMore;
+            document.getElementById('cardGoalAvoid').textContent = calc.goalCfg.avoid;
+        }
+
+        // Helper compatível com WebView Android (APK Capacitor) + Navegador Mobile/Desktop
+        async function triggerMobileFileDownload(blob, filename, mimeType) {
+            try {
+                // 1. Web Share API com arquivos (funciona nativamente no Android WebView para salvar/compartilhar direto na galeria ou pasta Downloads)
+                const file = new File([blob], filename, { type: mimeType });
+                if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+                    await navigator.share({
+                        files: [file],
+                        title: filename
+                    });
+                    showInAppBanner('Arquivo Pronto 📲', `Escolha "Salvar no dispositivo" ou onde deseja guardar ${filename}.`, 'water');
+                    return;
+                }
+            } catch (err) {
+                if (err && err.name === 'AbortError') return;
+            }
+
+            // 2. Download tradicional via Blob URL (Chrome/Android moderno)
+            try {
+                const url = URL.createObjectURL(blob);
+                const link = document.createElement('a');
+                link.style.display = 'none';
+                link.href = url;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                setTimeout(() => {
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                }, 2000);
+                showInAppBanner('Download Iniciado 📥', `Verifique a pasta Downloads ou notificações do celular (${filename}).`, 'water');
+                return;
+            } catch (err) {}
+
+            // 3. Fallback via Data URI para WebViews antigos que bloqueiam blob:
+            const reader = new FileReader();
+            reader.onloadend = () => {
+                const link = document.createElement('a');
+                link.href = reader.result;
+                link.download = filename;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            };
+            reader.readAsDataURL(blob);
+        }
+
+        async function downloadNutritionCardImage() {
+            const card = document.getElementById('nutritionReportCard');
+            const btn = document.getElementById('btnDownloadPng');
+            if (!card || typeof html2canvas === 'undefined') {
+                showInAppBanner('Aviso', 'Aguarde o carregamento dos recursos para gerar a imagem.', 'info');
+                return;
+            }
+            if (btn) btn.disabled = true;
+            try {
+                const canvas = await html2canvas(card, {
+                    backgroundColor: '#0f172a',
+                    scale: 2,
+                    useCORS: true,
+                    logging: false
+                });
+                const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+                if (blob) {
+                    await triggerMobileFileDownload(blob, `nutriflow-ficha-${getTodayISO()}.png`, 'image/png');
+                }
+            } catch (e) {
+                showInAppBanner('Erro ao gerar PNG', 'Não foi possível capturar a imagem da ficha.', 'info');
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function downloadNutritionPdf() {
+            if (!window.jspdf || !window.jspdf.jsPDF) {
+                showInAppBanner('Aviso', 'Biblioteca de PDF indisponível offline.', 'info');
+                return;
+            }
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const name = document.getElementById('cardClientNameTitle').textContent;
+            const bmi = document.getElementById('cardBmiValue').textContent;
+            const badge = document.getElementById('cardBmiBadge').textContent;
+            const weight = document.getElementById('cardStatWeight').textContent;
+            const height = document.getElementById('cardStatHeight').textContent;
+            const ideal = document.getElementById('cardStatIdealWeight').textContent;
+            const kcal = document.getElementById('cardTargetCalories').textContent;
+            const metabolic = document.getElementById('cardMetabolicDetails').textContent;
+            const water = `${document.getElementById('cardWaterLiters').textContent} ${document.getElementById('cardWaterMl').textContent}`;
+            const prot = `${document.getElementById('cardMacroProtG').textContent} (${document.getElementById('cardMacroProtKcal').textContent})`;
+            const carb = `${document.getElementById('cardMacroCarbG').textContent} (${document.getElementById('cardMacroCarbKcal').textContent})`;
+            const fat = `${document.getElementById('cardMacroFatG').textContent} (${document.getElementById('cardMacroFatKcal').textContent})`;
+            const advice = document.getElementById('cardGoalAdvice').textContent;
+
+            doc.setFontSize(18);
+            doc.text('NutriFlow - Ficha Nutricional & IMC', 14, 20);
+            doc.setFontSize(11);
+            doc.text(`Nome: ${name} | Emitido em: ${formatDateBR(getTodayISO())}`, 14, 30);
+            doc.text(`Peso: ${weight} | Altura: ${height} | Peso Ideal: ${ideal}`, 14, 38);
+            doc.text(`IMC: ${bmi} (${badge})`, 14, 48);
+            doc.text(`Meta Calórica: ${kcal} kcal/dia (${metabolic})`, 14, 58);
+            doc.text(`Ingestão de Água: ${water}`, 14, 68);
+            doc.text(`Proteínas: ${prot}`, 14, 78);
+            doc.text(`Carboidratos: ${carb}`, 14, 86);
+            doc.text(`Gorduras: ${fat}`, 14, 94);
+            const splitAdvice = doc.splitTextToSize(`Estratégia: ${advice}`, 180);
+            doc.text(splitAdvice, 14, 106);
+
+            const pdfBlob = doc.output('blob');
+            await triggerMobileFileDownload(pdfBlob, `nutriflow-ficha-${getTodayISO()}.pdf`, 'application/pdf');
+        }
+
+        async function downloadNutritionTxt() {
+            const lines = [
+                'NUTRIFLOW - FICHA NUTRICIONAL & IMC',
+                `Emitido em: ${formatDateBR(getTodayISO())}`,
+                `Nome: ${document.getElementById('cardClientNameTitle').textContent}`,
+                `Peso: ${document.getElementById('cardStatWeight').textContent} | Altura: ${document.getElementById('cardStatHeight').textContent}`,
+                `Faixa de Peso Ideal: ${document.getElementById('cardStatIdealWeight').textContent}`,
+                `IMC: ${document.getElementById('cardBmiValue').textContent} (${document.getElementById('cardBmiBadge').textContent})`,
+                `Meta Calórica: ${document.getElementById('cardTargetCalories').textContent} kcal/dia`,
+                `Metabolismo: ${document.getElementById('cardMetabolicDetails').textContent}`,
+                `Água Diária: ${document.getElementById('cardWaterLiters').textContent} ${document.getElementById('cardWaterMl').textContent}`,
+                `Proteínas: ${document.getElementById('cardMacroProtG').textContent} (${document.getElementById('cardMacroProtKcal').textContent})`,
+                `Carboidratos: ${document.getElementById('cardMacroCarbG').textContent} (${document.getElementById('cardMacroCarbKcal').textContent})`,
+                `Gorduras: ${document.getElementById('cardMacroFatG').textContent} (${document.getElementById('cardMacroFatKcal').textContent})`,
+                '',
+                `Estratégia: ${document.getElementById('cardGoalAdvice').textContent}`,
+                `Priorizar: ${document.getElementById('cardGoalEatMore').textContent}`,
+                `Evitar/Reduzir: ${document.getElementById('cardGoalAvoid').textContent}`
+            ];
+            const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+            await triggerMobileFileDownload(blob, `nutriflow-ficha-${getTodayISO()}.txt`, 'text/plain');
+        }
+
+        // Evolução de Peso
+        function handleAddWeightLog(event) {
+            event.preventDefault();
+            const date = document.getElementById('weightDateInput').value || getTodayISO();
+            const weight = Number(document.getElementById('weightValueInput').value);
+            const note = (document.getElementById('weightNoteInput').value || '').trim();
+            if (!weight || weight <= 0) return;
+
+            appState.weightLogs.push({ date, weight, note });
+            appState.weightLogs.sort((a, b) => a.date.localeCompare(b.date));
+            appState.profile.weight = weight;
+
+            const targets = calculateNutritionTargets(appState.profile);
+            appState.profile.waterTarget = targets.recommendedWater;
+
+            saveAppState();
+            document.getElementById('weightValueInput').value = '';
+            document.getElementById('weightNoteInput').value = '';
+            renderWeightSection();
+            renderDashboard();
+        }
+
+        function deleteWeightLog(index) {
+            if (appState.weightLogs.length <= 1) return;
+            appState.weightLogs.splice(index, 1);
+            const latest = appState.weightLogs[appState.weightLogs.length - 1];
+            if (latest) appState.profile.weight = latest.weight;
+            saveAppState();
+            renderWeightSection();
+            renderDashboard();
+        }
+
+        function renderWeightSection() {
+            const logs = appState.weightLogs || [];
+            const latest = logs[logs.length - 1];
+            const first = logs[0];
+
+            document.getElementById('currentWeightBadge').textContent = latest ? `Atual: ${latest.weight.toFixed(1)} kg` : 'Atual: -- kg';
+
+            if (logs.length >= 2 && first && latest) {
+                const delta = Math.round((latest.weight - first.weight) * 10) / 10;
+                const sign = delta > 0 ? '+' : '';
+                document.getElementById('weightDeltaSummary').textContent = `Variação total no período: ${sign}${delta.toFixed(1)} kg`;
+            } else {
+                document.getElementById('weightDeltaSummary').textContent = 'Registre novas pesagens para acompanhar a tendência';
+            }
+
+            const listEl = document.getElementById('weightHistoryList');
+            listEl.innerHTML = logs.slice().reverse().map((item, revIdx) => {
+                const realIdx = logs.length - 1 - revIdx;
+                return `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-bold text-white">${Number(item.weight).toFixed(1)} kg <span class="text-xs font-normal text-slate-400 ml-2">${formatDateBR(item.date)}</span></p>
+                            ${item.note ? `<p class="text-xs text-slate-400">${escapeHtml(item.note)}</p>` : ''}
+                        </div>
+                        ${logs.length > 1 ? `<button type="button" onclick="deleteWeightLog(${realIdx})" class="text-xs text-slate-500 hover:text-rose-400 transition">Excluir</button>` : ''}
+                    </div>
+                `;
+            }).join('');
+
+            const canvas = document.getElementById('weightChartCanvas');
+            if (canvas && typeof Chart !== 'undefined') {
+                if (weightChartInstance) {
+                    weightChartInstance.destroy();
+                }
+                weightChartInstance = new Chart(canvas.getContext('2d'), {
+                    type: 'line',
+                    data: {
+                        labels: logs.map((l) => formatDateBR(l.date)),
+                        datasets: [{
+                            label: 'Peso (kg)',
+                            data: logs.map((l) => l.weight),
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                            tension: 0.3,
+                            fill: true,
+                            pointRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+                        }
+                    }
+                });
+            }
+        }
+
+        // Perfil & Metas
+        function syncProfileInputs() {
+            const p = appState.profile;
+            const calc = calculateNutritionTargets(p);
+            document.getElementById('profileName').value = p.name || '';
+            document.getElementById('profileSex').value = p.sex || 'male';
+            document.getElementById('profileAge').value = p.age || 18;
+            document.getElementById('profileWeight').value = p.weight || 82;
+            document.getElementById('profileHeight').value = p.height || 175;
+            document.getElementById('profileActivity').value = String(p.activity || 1.55);
+            document.getElementById('profileGoal').value = p.goal || 'gain';
+            document.getElementById('profileWaterTarget').value = p.waterTarget || calc.recommendedWater;
+            document.getElementById('recommendedWaterHint').textContent = `Recomendado para ${p.weight} kg: ${calc.recommendedWater} ml/dia`;
+        }
+
+        function applyRecommendedWater() {
+            const w = Number(document.getElementById('profileWeight').value) || appState.profile.weight || 70;
+            const rec = Math.round((w * 35) / 50) * 50;
+            document.getElementById('profileWaterTarget').value = rec;
+        }
+
+        function handleSaveProfile(event) {
+            event.preventDefault();
+            appState.profile = {
+                name: (document.getElementById('profileName').value || 'Usuário').trim(),
+                sex: document.getElementById('profileSex').value,
+                age: Number(document.getElementById('profileAge').value) || 18,
+                weight: Number(document.getElementById('profileWeight').value) || 82,
+                height: Number(document.getElementById('profileHeight').value) || 175,
+                activity: Number(document.getElementById('profileActivity').value) || 1.55,
+                goal: document.getElementById('profileGoal').value,
+                waterTarget: Number(document.getElementById('profileWaterTarget').value) || 2500
+            };
+            saveAppState();
+            syncProfileInputs();
+            renderDashboard();
+            updateBmiCalculator();
+            showInAppBanner('Perfil Salvo ✅', 'Suas metas de calorias, macronutrientes e água foram atualizadas.', 'water');
+        }
+
+        // Modal de Confirmação
+        function openConfirmModal(title, message, onConfirm) {
+            pendingConfirmCallback = onConfirm;
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalMessage').textContent = message;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.getElementById('confirmModalActionBtn').onclick = () => {
+                const cb = pendingConfirmCallback;
+                closeConfirmModal();
+                if (typeof cb === 'function') cb();
+            };
+        }
+
+        function closeConfirmModal() {
+            pendingConfirmCallback = null;
+            const modal = document.getElementById('confirmModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function requestResetAllData() {
+            openConfirmModal(
+                'Resetar todos os dados',
+                'Isso apagará seu histórico de refeições, água, pesagens e configurações salvas neste dispositivo. Deseja continuar?',
+                () => {
+                    localStorage.removeItem(STORAGE_KEY);
+                    appState = getDefaultState();
+                    saveAppState();
+                    initAppUI();
+                    showInAppBanner('Dados Resetados', 'O NutriFlow voltou às configurações iniciais.', 'water');
+                }
+            );
+        }
+
+        function initAppUI() {
+            const dateInput = document.getElementById('currentDateInput');
+            dateInput.value = appState.selectedDate || getTodayISO();
+            dateInput.onchange = (e) => {
+                appState.selectedDate = e.target.value || getTodayISO();
+                saveAppState();
+                renderDashboard();
+            };
+
+            document.getElementById('weightDateInput').value = getTodayISO();
+            filterFoodCatalog();
+            syncProfileInputs();
+            syncBmiInputsFromProfile();
+            updateBmiCalculator();
+            syncReminderControls();
+            renderDashboard();
+            switchTab('dashboard');
+        }
+
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && appState && appState.reminder && appState.reminder.enabled) {
+                scheduleCapacitorWaterReminders(true, appState.reminder.intervalMinutes);
+            }
+        });
+
+        document.addEventListener('DOMContentLoaded', () => {
+            setupPWA();
+            initAppUI();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
