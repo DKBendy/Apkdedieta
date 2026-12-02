@@ -1,21 +1,32 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Pencil, UserCog, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Download, HardDrive, Pencil, Upload, UserCog, X } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets } from '../utils/calculations';
 
 interface ProfileTabProps {
   profile: UserProfile;
+  totalTrackedDays: number;
+  totalCustomFoods: number;
+  totalFavoriteMeals: number;
   onSaveProfile: (nextProfile: UserProfile) => void;
+  onExportBackup: (mode: 'save_and_share' | 'save_only') => void;
+  onImportBackupJson: (rawJson: string) => void;
   onRequestResetAll: () => void;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   profile,
+  totalTrackedDays,
+  totalCustomFoods,
+  totalFavoriteMeals,
   onSaveProfile,
+  onExportBackup,
+  onImportBackupJson,
   onRequestResetAll,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(profile.name);
   const [sex, setSex] = useState<BiologicalSex>(profile.sex);
   const [age, setAge] = useState(String(profile.age));
@@ -336,6 +347,65 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
             </div>
           </form>
         )}
+      </div>
+
+      <div className="max-w-3xl mx-auto bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="bg-sky-500/15 text-sky-400 p-3 rounded-2xl shrink-0">
+              <HardDrive className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold text-white">Backup e Restauração (.JSON)</h3>
+              <p className="text-xs text-slate-400">
+                Salve seus dados para não perder ao trocar de celular ou reinstalar o APK.
+              </p>
+            </div>
+          </div>
+          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
+            {totalTrackedDays} {totalTrackedDays === 1 ? 'dia' : 'dias'} · {totalCustomFoods} alimentos · {totalFavoriteMeals} favoritos
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            onClick={() => onExportBackup('save_and_share')}
+            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
+          >
+            <Download className="w-4 h-4" /> Exportar e Compartilhar Backup
+          </button>
+          <button
+            type="button"
+            onClick={() => onExportBackup('save_only')}
+            className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-700 transition whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 text-sky-400" /> Só Salvar Arquivo
+          </button>
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            className="inline-flex items-center gap-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 font-bold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap ml-auto"
+          >
+            <Upload className="w-4 h-4" /> Restaurar Backup (.JSON)
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                onImportBackupJson(String(reader.result || ''));
+              };
+              reader.readAsText(file);
+              e.target.value = '';
+            }}
+          />
+        </div>
       </div>
     </section>
   );

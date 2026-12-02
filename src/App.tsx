@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
 import { AlertBanner } from './components/AlertBanner';
 import { BmiReportTab } from './components/BmiReportTab';
 import { ConfirmModal } from './components/ConfirmModal';
@@ -12,7 +13,11 @@ import { WeightTab } from './components/WeightTab';
 import type {
   AlertBannerState,
   AppState,
+  ExportActionMode,
+  FavoriteMeal,
+  FoodCatalogItem,
   LoggedFoodItem,
+  MealCategory,
   TabKey,
   UserProfile,
   WeightLog,
@@ -21,17 +26,22 @@ import {
   calculateNutritionTargets,
   formatDateBR,
   getDefaultState,
+  getPreviousDateISO,
   getTodayISO,
   loadAppState,
   normalizeSearchText,
+  parseBackupAppState,
   saveAppState,
   STORAGE_KEY,
 } from './utils/calculations';
 import { FOOD_CATALOG } from './data/foods';
-import type { FoodCatalogItem } from './types/nutriflow';
+import { exportBackupJson } from './utils/exportFiles';
 import {
   ensureCapacitorNotificationPermission,
+  isRunningInCapacitorNative,
+  isWithinReminderWindow,
   playNotificationTone,
+  registerWaterNotificationActionListener,
   scheduleCapacitorWaterReminders,
   sendSystemNotification,
 } from './utils/notifications';
@@ -60,7 +70,12 @@ export default function App() {
     mode: 'water',
   });
 
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [hasDashboardModalOpen, setHasDashboardModalOpen] = useState(false);
+  const [closeModalsSignal, setCloseModalsSignal] = useState(0);
+
   const alertTimerRef = useRef<number | null>(null);
+  const lastBackPressRef = useRef<number>(0);
 
   useEffect(() => {
     const fadeTimer = window.setTimeout(() => setSplashPhase('fading'), 1400);
@@ -100,8 +115,17 @@ export default function App() {
   const selectedDay = appState.days[appState.selectedDate] || { water: 0, foods: [] };
   const todayWater = appState.days[getTodayISO()]?.water || 0;
 
+  const yesterdayDate = useMemo(
+    () => getPreviousDateISO(appState.selectedDate),
+    [appState.selectedDate],
+  );
+  const yesterdayFoods = appState.days[yesterdayDate]?.foods || [];
+
   const triggerWaterReminder = useCallback(
     (isTest = false) => {
+      if (!isTest && !isWithinReminderWindow(new Date(), appState.reminder)) {
+        return;
+      }
       const remaining = Math.max(0, targets.waterTarget - todayWater);
       const title = isTest ? 'Teste de Lembrete · NutriFlow' : 'Hora de beber água!';
       const msg =
@@ -110,16 +134,83 @@ export default function App() {
           : `Parabéns! Você já atingiu sua meta de ${targets.waterTarget} ml de água hoje.`;
 
       showBanner(title, msg, 'water');
-      sendSystemNotification(title, msg);
+      sendSystemNotification(title, msg, true);
       playNotificationTone('water');
     },
-    [targets.waterTarget, todayWater, showBanner],
+    [targets.waterTarget, todayWater, appState.reminder, showBanner],
   );
+
+  // Botão +200 ml direto na notificação Android
+  useEffect(() => {
+    let cleanup: (() => void) | undefined;
+    registerWaterNotificationActionListener(() => {
+      const todayKey = getTodayISO();
+      setAppState((prev) => {
+        const current = prev.days[todayKey] || { water: 0, foods: [] };
+        return {
+          ...prev,
+          days: {
+            ...prev.days,
+            [todayKey]: {
+              ...current,
+              water: Math.max(0, (Number(current.water) || 0) + 200),
+            },
+          },
+        };
+      });
+      playNotificationTone('water');
+      showBanner('Hidratação Atualizada', '+200 ml registrados pela notificação!', 'water');
+    }).then((fn) => {
+      cleanup = fn;
+    });
+    return () => {
+      cleanup?.();
+    };
+  }, [showBanner]);
+
+  // Botão "Voltar" nativo do Android
+  useEffect(() => {
+    if (!isRunningInCapacitorNative()) return;
+    const listenerPromise = CapApp.addListener('backButton', () => {
+      if (confirmState.open) {
+        setConfirmState((prev) => ({ ...prev, open: false, onConfirm: null }));
+        return;
+      }
+      if (mobileNavOpen) {
+        setMobileNavOpen(false);
+        return;
+      }
+      if (hasDashboardModalOpen) {
+        setCloseModalsSignal((n) => n + 1);
+        return;
+      }
+      if (activeTab !== 'dashboard') {
+        setActiveTab('dashboard');
+        return;
+      }
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        CapApp.exitApp().catch(() => {});
+      } else {
+        lastBackPressRef.current = now;
+        showBanner('Sair do NutriFlow', 'Toque novamente em Voltar para fechar o aplicativo.', 'info');
+      }
+    });
+
+    return () => {
+      listenerPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [
+    confirmState.open,
+    mobileNavOpen,
+    hasDashboardModalOpen,
+    activeTab,
+    showBanner,
+  ]);
 
   useEffect(() => {
     scheduleCapacitorWaterReminders(
-      appState.reminder.enabled,
-      appState.reminder.intervalMinutes,
+      appState.reminder,
       appState.profile,
       todayWater,
     );
@@ -133,8 +224,7 @@ export default function App() {
 
     return () => window.clearInterval(id);
   }, [
-    appState.reminder.enabled,
-    appState.reminder.intervalMinutes,
+    appState.reminder,
     appState.profile,
     todayWater,
     triggerWaterReminder,
@@ -144,8 +234,7 @@ export default function App() {
     const handleVisibility = () => {
       if (document.visibilityState === 'visible' && appState.reminder.enabled) {
         scheduleCapacitorWaterReminders(
-          true,
-          appState.reminder.intervalMinutes,
+          appState.reminder,
           appState.profile,
           todayWater,
         );
@@ -153,7 +242,7 @@ export default function App() {
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [appState.reminder.enabled, appState.reminder.intervalMinutes, appState.profile, todayWater]);
+  }, [appState.reminder, appState.profile, todayWater]);
 
   const handleChangeDate = (date: string) => {
     const nextDate = date || getTodayISO();
@@ -210,6 +299,22 @@ export default function App() {
     setAppState((prev) => ({
       ...prev,
       reminder: { ...prev.reminder, intervalMinutes: minutes || 60 },
+    }));
+  };
+
+  const handleUpdateQuietHours = (
+    quietHoursEnabled: boolean,
+    startHour: number,
+    endHour: number,
+  ) => {
+    setAppState((prev) => ({
+      ...prev,
+      reminder: {
+        ...prev.reminder,
+        quietHoursEnabled,
+        startHour,
+        endHour,
+      },
     }));
   };
 
@@ -273,6 +378,21 @@ export default function App() {
     return newItem.id;
   };
 
+  const handleUpdateCustomFood = (updated: FoodCatalogItem) => {
+    setAppState((prev) => ({
+      ...prev,
+      customFoods: prev.customFoods.map((f) => (f.id === updated.id ? updated : f)),
+    }));
+    showBanner('Alimento Atualizado', `"${updated.name}" foi atualizado na sua lista.`, 'info');
+  };
+
+  const handleDeleteCustomFood = (foodId: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      customFoods: prev.customFoods.filter((f) => f.id !== foodId),
+    }));
+  };
+
   const handleAddFood = (item: LoggedFoodItem) => {
     setAppState((prev) => {
       const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
@@ -289,6 +409,23 @@ export default function App() {
     });
   };
 
+  const handleUpdateLoggedFood = (updated: LoggedFoodItem) => {
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: current.foods.map((f) => (f.id === updated.id ? updated : f)),
+          },
+        },
+      };
+    });
+    showBanner('Item Atualizado', `"${updated.name}" foi atualizado.`, 'info');
+  };
+
   const handleRemoveFood = (foodId: string) => {
     setAppState((prev) => {
       const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
@@ -303,6 +440,97 @@ export default function App() {
         },
       };
     });
+  };
+
+  const handleCopyFromYesterday = () => {
+    if (yesterdayFoods.length === 0) {
+      showBanner(
+        'Ontem sem registros',
+        `Não há alimentos salvos em ${formatDateBR(yesterdayDate)} para copiar.`,
+        'info',
+      );
+      return;
+    }
+
+    const copiedItems: LoggedFoodItem[] = yesterdayFoods.map((item, idx) => ({
+      ...item,
+      id: `food_copy_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+    }));
+
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: [...current.foods, ...copiedItems],
+          },
+        },
+      };
+    });
+    showBanner(
+      'Refeições Copiadas',
+      `${copiedItems.length} ${copiedItems.length === 1 ? 'item copiado' : 'itens copiados'} de ${formatDateBR(yesterdayDate)}.`,
+      'water',
+    );
+  };
+
+  const handleSaveFavoriteMeal = (
+    name: string,
+    defaultMeal: MealCategory,
+    items: LoggedFoodItem[],
+  ) => {
+    if (items.length === 0) return;
+    const newFav: FavoriteMeal = {
+      id: `fav_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      name,
+      defaultMeal,
+      items: items.map(({ name: itemName, quantity, unit, calories, protein, carbs, fat }) => ({
+        name: itemName,
+        quantity,
+        unit,
+        calories,
+        protein,
+        carbs,
+        fat,
+      })),
+    };
+    setAppState((prev) => ({
+      ...prev,
+      favoriteMeals: [newFav, ...prev.favoriteMeals],
+    }));
+    showBanner('Favorito Salvo', `"${name}" salvo em Refeições Favoritas.`, 'water');
+  };
+
+  const handleApplyFavoriteMeal = (fav: FavoriteMeal, targetMeal: MealCategory) => {
+    const newItems: LoggedFoodItem[] = fav.items.map((item, idx) => ({
+      ...item,
+      id: `food_fav_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      meal: targetMeal,
+    }));
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: [...current.foods, ...newItems],
+          },
+        },
+      };
+    });
+    showBanner('Favorito Lançado', `"${fav.name}" adicionado em ${targetMeal}.`, 'water');
+  };
+
+  const handleDeleteFavoriteMeal = (favId: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      favoriteMeals: prev.favoriteMeals.filter((f) => f.id !== favId),
+    }));
   };
 
   const handleRequestClearTodayFoods = () => {
@@ -377,6 +605,40 @@ export default function App() {
     );
   };
 
+  const handleExportBackup = async (mode: ExportActionMode) => {
+    try {
+      await exportBackupJson(
+        appState,
+        (title, message) => showBanner(title, message, 'water'),
+        mode,
+      );
+    } catch {
+      showBanner('Erro no Backup', 'Não foi possível gerar o arquivo de backup JSON.', 'info');
+    }
+  };
+
+  const handleImportBackupJson = (rawJson: string) => {
+    try {
+      const restored = parseBackupAppState(rawJson);
+      setConfirmState({
+        open: true,
+        title: 'Restaurar Backup (.JSON)',
+        message: `Deseja restaurar os dados de "${restored.profile.name || 'Usuário'}"? Os dados atuais neste aparelho serão substituídos pelos do arquivo.`,
+        onConfirm: () => {
+          setAppState(restored);
+          setActiveTab('dashboard');
+          showBanner('Backup Restaurado', 'Seu perfil, histórico de refeições, água e pesos foram restaurados.', 'water');
+        },
+      });
+    } catch {
+      showBanner(
+        'Arquivo Inválido',
+        'O arquivo selecionado não é um backup válido do NutriFlow (.json).',
+        'info',
+      );
+    }
+  };
+
   const handleRequestResetAll = () => {
     setConfirmState({
       open: true,
@@ -423,19 +685,31 @@ export default function App() {
           <DashboardTab
             selectedDate={appState.selectedDate}
             dayData={selectedDay}
+            yesterdayFoodsCount={yesterdayFoods.length}
             targets={targets}
             reminder={appState.reminder}
             customFoods={appState.customFoods}
+            favoriteMeals={appState.favoriteMeals}
+            closeModalsSignal={closeModalsSignal}
+            onHasOpenModalChange={setHasDashboardModalOpen}
             onSaveSearchedFood={handleSaveSearchedFood}
+            onUpdateCustomFood={handleUpdateCustomFood}
+            onDeleteCustomFood={handleDeleteCustomFood}
             onAddWater={handleAddWater}
             onResetWater={handleResetWater}
             onToggleReminder={handleToggleReminder}
             onChangeReminderInterval={handleChangeReminderInterval}
+            onUpdateQuietHours={handleUpdateQuietHours}
             onRequestPushPermission={handleRequestPushPermission}
             onTestReminder={() => triggerWaterReminder(true)}
             onAddFood={handleAddFood}
+            onUpdateLoggedFood={handleUpdateLoggedFood}
             onRemoveFood={handleRemoveFood}
             onRequestClearTodayFoods={handleRequestClearTodayFoods}
+            onCopyFromYesterday={handleCopyFromYesterday}
+            onSaveFavoriteMeal={handleSaveFavoriteMeal}
+            onApplyFavoriteMeal={handleApplyFavoriteMeal}
+            onDeleteFavoriteMeal={handleDeleteFavoriteMeal}
           />
         )}
 
@@ -453,19 +727,33 @@ export default function App() {
             targets={targets}
             onAddWeightLog={handleAddWeightLog}
             onDeleteWeightLog={handleDeleteWeightLog}
+            onOpenDay={(isoDate) => {
+              handleChangeDate(isoDate);
+              setActiveTab('dashboard');
+            }}
           />
         )}
 
         {activeTab === 'profile' && (
           <ProfileTab
             profile={appState.profile}
+            totalTrackedDays={Object.keys(appState.days).length}
+            totalCustomFoods={appState.customFoods.length}
+            totalFavoriteMeals={appState.favoriteMeals.length}
             onSaveProfile={handleSaveProfile}
+            onExportBackup={handleExportBackup}
+            onImportBackupJson={handleImportBackupJson}
             onRequestResetAll={handleRequestResetAll}
           />
         )}
       </main>
 
-      <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <MobileNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        isOpen={mobileNavOpen}
+        onOpenChange={setMobileNavOpen}
+      />
 
       <ConfirmModal
         open={confirmState.open}

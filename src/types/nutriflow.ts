@@ -22,7 +22,12 @@ export interface UserProfile {
 export interface ReminderSettings {
   enabled: boolean;
   intervalMinutes: number;
+  quietHoursEnabled: boolean;
+  startHour: number;
+  endHour: number;
 }
+
+export type ExportActionMode = 'save_and_share' | 'save_only';
 
 export interface FoodCatalogItem {
   id: string;
@@ -49,6 +54,23 @@ export interface LoggedFoodItem {
   fat: number;
 }
 
+export interface FavoriteMealItem {
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export interface FavoriteMeal {
+  id: string;
+  name: string;
+  defaultMeal: MealCategory;
+  items: FavoriteMealItem[];
+}
+
 export interface DayData {
   water: number;
   foods: LoggedFoodItem[];
@@ -68,6 +90,7 @@ export interface AppState {
   days: Record<string, DayData>;
   weightLogs: WeightLog[];
   customFoods: FoodCatalogItem[];
+  favoriteMeals: FavoriteMeal[];
 }
 
 export interface GoalConfigItem {

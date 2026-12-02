@@ -12,10 +12,14 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve WebView JavascriptInterface methods used by Capacitor
+-keepattributes *Annotation*,JavascriptInterface,Signature
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Preserve Capacitor Bridge, Plugins, and LocalNotifications receivers
+-keep public class com.getcapacitor.** { *; }
+-keep public class com.capacitorjs.plugins.** { *; }
+-keep public class com.nutriflow.app.** { *; }
+

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, Calculator, Download, Droplets, FileCode, FileText, Flame, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Activity, Calculator, Download, Droplets, FileCode, FileText, Flame, Image as ImageIcon, Share2, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
-import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
+import type { BiologicalSex, ExportActionMode, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets, formatDateBR, getBmiClassification, getTodayISO } from '../utils/calculations';
 import { exportNutritionPdf, exportNutritionPng, exportNutritionTxt, type ReportExportSummary } from '../utils/exportFiles';
 
@@ -18,7 +18,8 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
   const [sex, setSex] = useState<BiologicalSex>(profile.sex);
   const [activity, setActivity] = useState(String(profile.activity));
   const [goal, setGoal] = useState<GoalKey>(profile.goal);
-  const [exportingPng, setExportingPng] = useState(false);
+  const [exportingType, setExportingType] = useState<'png' | 'pdf' | null>(null);
+  const [exportMode, setExportMode] = useState<ExportActionMode>('save_and_share');
 
   useEffect(() => {
     setName(profile.name);
@@ -118,16 +119,30 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
   };
 
   const handleDownloadPng = async () => {
-    setExportingPng(true);
+    setExportingType('png');
     try {
       if (document.fonts && typeof document.fonts.ready !== 'undefined') {
         await document.fonts.ready;
       }
-      await exportNutritionPng(exportSummary, onFeedback);
+      await exportNutritionPng(exportSummary, onFeedback, exportMode);
     } catch {
       onFeedback('Erro ao gerar PNG', 'Não foi possível gerar a imagem da ficha.');
     } finally {
-      setExportingPng(false);
+      setExportingType(null);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    setExportingType('pdf');
+    try {
+      if (document.fonts && typeof document.fonts.ready !== 'undefined') {
+        await document.fonts.ready;
+      }
+      await exportNutritionPdf(exportSummary, onFeedback, exportMode);
+    } catch {
+      onFeedback('Erro ao gerar PDF', 'Não foi possível gerar o PDF visual da ficha.');
+    } finally {
+      setExportingType(null);
     }
   };
 
@@ -241,29 +256,57 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
         </div>
 
         <div className="lg:col-span-7 space-y-4">
-          <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
-              <Download className="w-4 h-4 text-emerald-400" /> Exportar Ficha Completa:
-            </span>
+          <div className="bg-slate-900 rounded-2xl p-4 border border-slate-800 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
+                <Download className="w-4 h-4 text-emerald-400" /> Exportar Ficha Completa:
+              </span>
+              <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setExportMode('save_and_share')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                    exportMode === 'save_and_share'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  <Share2 className="w-3 h-3" /> Salvar e Compartilhar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExportMode('save_only')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                    exportMode === 'save_only'
+                      ? 'bg-sky-500/20 text-sky-300 border border-sky-500/35'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                  }`}
+                >
+                  <Download className="w-3 h-3" /> Só Salvar
+                </button>
+              </div>
+            </div>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={exportingPng}
+                disabled={exportingType !== null}
                 onClick={handleDownloadPng}
                 className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
-                <ImageIcon className="w-3.5 h-3.5" /> {exportingPng ? 'Gerando...' : 'Baixar Foto (PNG)'}
+                <ImageIcon className="w-3.5 h-3.5" /> {exportingType === 'png' ? 'Gerando PNG...' : 'Baixar Foto (PNG)'}
               </button>
               <button
                 type="button"
-                onClick={() => exportNutritionPdf(exportSummary, onFeedback)}
-                className="bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
+                disabled={exportingType !== null}
+                onClick={handleDownloadPdf}
+                className="bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
-                <FileText className="w-3.5 h-3.5" /> Baixar Documento (PDF)
+                <FileText className="w-3.5 h-3.5" /> {exportingType === 'pdf' ? 'Gerando PDF...' : 'Baixar Documento (PDF)'}
               </button>
               <button
                 type="button"
-                onClick={() => exportNutritionTxt(exportSummary, onFeedback)}
+                disabled={exportingType !== null}
+                onClick={() => exportNutritionTxt(exportSummary, onFeedback, exportMode)}
                 className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold px-3 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
                 <FileCode className="w-3.5 h-3.5" /> .TXT

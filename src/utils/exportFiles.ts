@@ -1,4 +1,5 @@
 import { jsPDF } from 'jspdf';
+import type { AppState, ExportActionMode } from '../types/nutriflow';
 import { formatDateBR, getTodayISO } from './calculations';
 import { isRunningInCapacitorNative } from './notifications';
 
@@ -50,6 +51,7 @@ async function saveViaCapacitorNative(
   blob: Blob,
   filename: string,
   onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
 ): Promise<boolean> {
   const plugins = getCapacitorPlugins();
   const filesystem = plugins?.Filesystem;
@@ -77,12 +79,12 @@ async function saveViaCapacitorNative(
       `Salvo em Documentos/NutriFlow/${filename}.`,
     );
 
-    if (plugins?.Share && saved?.uri) {
+    if (mode === 'save_and_share' && plugins?.Share && saved?.uri) {
       try {
         await plugins.Share.share({
           title: filename,
           url: saved.uri,
-          dialogTitle: 'Abrir ou compartilhar ficha',
+          dialogTitle: 'Abrir ou compartilhar arquivo',
         });
       } catch {
         // Usuário fechou o menu de compartilhamento; arquivo já está salvo
@@ -104,7 +106,7 @@ async function saveViaCapacitorNative(
       await plugins.Share.share({
         title: filename,
         url: cached.uri,
-        dialogTitle: 'Salvar ou compartilhar ficha',
+        dialogTitle: 'Salvar ou compartilhar arquivo',
       });
       onFeedback('Arquivo Pronto', `Escolha onde salvar ${filename} no dispositivo.`);
       return true;
@@ -121,24 +123,27 @@ export async function triggerMobileFileDownload(
   filename: string,
   mimeType: string,
   onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   if (isRunningInCapacitorNative()) {
-    const handledNatively = await saveViaCapacitorNative(blob, filename, onFeedback);
+    const handledNatively = await saveViaCapacitorNative(blob, filename, onFeedback, mode);
     if (handledNatively) return;
   }
 
-  try {
-    const file = new File([blob], filename, { type: mimeType });
-    if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      await navigator.share({
-        files: [file],
-        title: filename,
-      });
-      onFeedback('Arquivo Pronto', `Escolha "Salvar no dispositivo" ou onde deseja guardar ${filename}.`);
-      return;
+  if (mode === 'save_and_share') {
+    try {
+      const file = new File([blob], filename, { type: mimeType });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        await navigator.share({
+          files: [file],
+          title: filename,
+        });
+        onFeedback('Arquivo Pronto', `Escolha "Salvar no dispositivo" ou onde deseja guardar ${filename}.`);
+        return;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return;
     }
-  } catch (err) {
-    if (err instanceof Error && err.name === 'AbortError') return;
   }
 
   try {
@@ -249,10 +254,7 @@ function getBmiBadgeColors(bmiVal: number): { bg: string; border: string; text: 
   return { bg: 'rgba(244,63,94,0.18)', border: 'rgba(251,113,133,0.45)', text: '#fda4af' };
 }
 
-export async function exportNutritionPng(
-  summary: ReportExportSummary,
-  onFeedback: (title: string, message: string) => void,
-): Promise<void> {
+function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasElement {
   const W = 1080;
   const PAD = 56;
   const CARD_X = PAD;
@@ -686,6 +688,15 @@ export async function exportNutritionPng(
   );
   ctx.textAlign = 'left';
 
+  return canvas;
+}
+
+export async function exportNutritionPng(
+  summary: ReportExportSummary,
+  onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
+): Promise<void> {
+  const canvas = renderNutritionReportCanvas(summary);
   const blob = await new Promise<Blob | null>((resolve) =>
     canvas.toBlob(resolve, 'image/png', 1.0),
   );
@@ -697,35 +708,45 @@ export async function exportNutritionPng(
     `nutriflow-ficha-${getTodayISO()}.png`,
     'image/png',
     onFeedback,
+    mode,
   );
 }
 
 export async function exportNutritionPdf(
   summary: ReportExportSummary,
   onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
-  const doc = new jsPDF();
-  doc.setFontSize(18);
-  doc.text('NutriFlow - Ficha Nutricional & IMC', 14, 20);
-  doc.setFontSize(11);
-  doc.text(`Nome: ${summary.name} | Emitido em: ${formatDateBR(getTodayISO())}`, 14, 30);
-  doc.text(`Peso: ${summary.weightText} | Altura: ${summary.heightText} | Peso Ideal: ${summary.idealWeightText}`, 14, 38);
-  doc.text(`IMC: ${summary.bmiValue} (${summary.bmiLabel})`, 14, 48);
-  doc.text(`Meta Calórica: ${summary.targetCalories} kcal/dia (${summary.metabolicDetails})`, 14, 58);
-  doc.text(`Ingestão de Água: ${summary.waterText}`, 14, 68);
-  doc.text(`Proteínas: ${summary.proteinText}`, 14, 78);
-  doc.text(`Carboidratos: ${summary.carbsText}`, 14, 86);
-  doc.text(`Gorduras: ${summary.fatText}`, 14, 94);
-  const splitAdvice = doc.splitTextToSize(`Estratégia: ${summary.advice}`, 180);
-  doc.text(splitAdvice, 14, 106);
+  const canvas = renderNutritionReportCanvas(summary);
+  const imgData = canvas.toDataURL('image/png', 1.0);
+
+  const pageW = 210;
+  const pageH = Math.round((pageW * canvas.height) / canvas.width);
+
+  const doc = new jsPDF({
+    orientation: pageH >= pageW ? 'portrait' : 'landscape',
+    unit: 'mm',
+    format: [pageW, pageH],
+  });
+
+  doc.setFillColor(2, 6, 23);
+  doc.rect(0, 0, pageW, pageH, 'F');
+  doc.addImage(imgData, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
 
   const pdfBlob = doc.output('blob');
-  await triggerMobileFileDownload(pdfBlob, `nutriflow-ficha-${getTodayISO()}.pdf`, 'application/pdf', onFeedback);
+  await triggerMobileFileDownload(
+    pdfBlob,
+    `nutriflow-ficha-${getTodayISO()}.pdf`,
+    'application/pdf',
+    onFeedback,
+    mode,
+  );
 }
 
 export async function exportNutritionTxt(
   summary: ReportExportSummary,
   onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const lines = [
     'NUTRIFLOW - FICHA NUTRICIONAL & IMC',
@@ -746,5 +767,33 @@ export async function exportNutritionTxt(
     `Evitar/Reduzir: ${summary.avoid}`,
   ];
   const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-  await triggerMobileFileDownload(blob, `nutriflow-ficha-${getTodayISO()}.txt`, 'text/plain', onFeedback);
+  await triggerMobileFileDownload(
+    blob,
+    `nutriflow-ficha-${getTodayISO()}.txt`,
+    'text/plain',
+    onFeedback,
+    mode,
+  );
+}
+
+export async function exportBackupJson(
+  state: AppState,
+  onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
+): Promise<void> {
+  const payload = {
+    app: 'NutriFlow',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: state,
+  };
+  const jsonString = JSON.stringify(payload, null, 2);
+  const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+  await triggerMobileFileDownload(
+    blob,
+    `nutriflow-backup-${getTodayISO()}.json`,
+    'application/json',
+    onFeedback,
+    mode,
+  );
 }

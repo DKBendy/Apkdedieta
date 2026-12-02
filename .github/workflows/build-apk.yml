@@ -41,15 +41,59 @@ jobs:
           (yes || true) | "$SDK_MANAGER" --licenses >/dev/null || true
           "$SDK_MANAGER" "platform-tools" "platforms;android-36"
 
-      - name: Compilar APK de Debug
+      - name: Verificar configuração de assinatura Release
+        id: check_signing
+        env:
+          KEYSTORE_B64: ${{ secrets.NUTRIFLOW_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.NUTRIFLOW_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NUTRIFLOW_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.NUTRIFLOW_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            echo "has_release_signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_release_signing=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Secrets de assinatura Release ausentes. Gerando APK Debug temporariamente."
+          fi
+
+      - name: Preparar Keystore e compilar APK Release assinado
+        if: steps.check_signing.outputs.has_release_signing == 'true'
+        working-directory: android
+        env:
+          NUTRIFLOW_KEYSTORE_BASE64: ${{ secrets.NUTRIFLOW_KEYSTORE_BASE64 }}
+          NUTRIFLOW_KEYSTORE_PATH: ${{ runner.temp }}/nutriflow-release.keystore
+          NUTRIFLOW_KEYSTORE_PASSWORD: ${{ secrets.NUTRIFLOW_KEYSTORE_PASSWORD }}
+          NUTRIFLOW_KEY_ALIAS: ${{ secrets.NUTRIFLOW_KEY_ALIAS }}
+          NUTRIFLOW_KEY_PASSWORD: ${{ secrets.NUTRIFLOW_KEY_PASSWORD }}
+        run: |
+          printf '%s' "$NUTRIFLOW_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > "$NUTRIFLOW_KEYSTORE_PATH"
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+
+      - name: Limpar Keystore temporário
+        if: always() && steps.check_signing.outputs.has_release_signing == 'true'
+        run: rm -f "${{ runner.temp }}/nutriflow-release.keystore"
+
+      - name: Compilar APK de Debug (fallback sem Secrets)
+        if: steps.check_signing.outputs.has_release_signing != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Publicar APK para download
+      - name: Publicar APK Release para download
+        if: steps.check_signing.outputs.has_release_signing == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: NutriFlow-APK
+          name: NutriFlow-APK-Release
+          path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Publicar APK Debug para download
+        if: steps.check_signing.outputs.has_release_signing != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: NutriFlow-APK-Debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+

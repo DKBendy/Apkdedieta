@@ -473,3 +473,103 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
     statusMessage: `Não encontramos "${query}" na base online nem como receita conhecida. Aplicada média estimada de 180 kcal/100g — ajuste ou use "+ Alimento manual".`,
   };
 }
+
+export async function lookupFoodByBarcode(barcode: string): Promise<FoodSearchResult> {
+  const cleanCode = String(barcode || '').replace(/\D/g, '').trim();
+  if (cleanCode.length < 8) {
+    return {
+      item: {
+        id: `barcode_invalid_${Date.now()}`,
+        name: 'Produto não identificado',
+        unit: 'g',
+        step: 50,
+        quick: [50, 100, 150, 200],
+        calPer100: 150,
+        protPer100: 5,
+        carbPer100: 20,
+        fatPer100: 5,
+      },
+      defaultQuantity: 100,
+      statusType: 'error',
+      statusMessage: 'Código de barras inválido. Use um código EAN/UPC com pelo menos 8 dígitos.',
+    };
+  }
+
+  const urls = [
+    `https://br.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,nutriments,serving_quantity`,
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,nutriments,serving_quantity`,
+  ];
+
+  for (const url of urls) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(url, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (!res.ok) continue;
+
+      const data = (await res.json()) as { status?: number; product?: OpenFoodFactsProduct & { serving_quantity?: number | string } };
+      const p = data?.product;
+      if (!p || data.status === 0) continue;
+
+      const n = p.nutriments || {};
+      let kcal = Number(n['energy-kcal_100g'] || 0);
+      let prot = Number(n.proteins_100g || 0);
+      let carb = Number(n.carbohydrates_100g || 0);
+      let fat = Number(n.fat_100g || 0);
+
+      // Se só vier por porção e houver tamanho de porção, converte para 100g/100ml
+      const servingQty = Number(p.serving_quantity || 0);
+      if (kcal <= 0 && Number(n['energy-kcal_serving'] || 0) > 0 && servingQty > 0) {
+        const factor = 100 / servingQty;
+        kcal = Number(n['energy-kcal_serving'] || 0) * factor;
+        prot = Number(n.proteins_serving || 0) * factor;
+        carb = Number(n.carbohydrates_serving || 0) * factor;
+        fat = Number(n.fat_serving || 0) * factor;
+      } else if (kcal <= 0) {
+        kcal = Number(n['energy-kcal'] || 0);
+      }
+
+      if (kcal <= 0 || kcal > 950) continue;
+
+      const rawName = (p.product_name_pt || p.product_name || `Produto ${cleanCode}`).trim();
+      const item: FoodCatalogItem = {
+        id: `barcode_${cleanCode}_${Date.now()}`,
+        name: rawName,
+        unit: 'g',
+        step: 50,
+        quick: [50, 100, 150, 200],
+        calPer100: Math.round(kcal),
+        protPer100: Math.round(Math.max(0, prot) * 10) / 10,
+        carbPer100: Math.round(Math.max(0, carb) * 10) / 10,
+        fatPer100: Math.round(Math.max(0, fat) * 10) / 10,
+      };
+
+      return {
+        item,
+        defaultQuantity: servingQty >= 10 && servingQty <= 500 ? Math.round(servingQty) : 100,
+        statusType: 'success',
+        statusMessage: `Código ${cleanCode} encontrado e salvo na lista: ${item.name} (${item.calPer100} kcal/100g · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
+      };
+    } catch {
+      // Tenta próximo endpoint
+    }
+  }
+
+  return {
+    item: {
+      id: `barcode_notfound_${cleanCode}_${Date.now()}`,
+      name: `Produto ${cleanCode}`,
+      unit: 'g',
+      step: 50,
+      quick: [50, 100, 150, 200],
+      calPer100: 150,
+      protPer100: 5,
+      carbPer100: 20,
+      fatPer100: 5,
+    },
+    defaultQuantity: 100,
+    statusType: 'error',
+    statusMessage: `Código ${cleanCode} não encontrado na base OpenFoodFacts. Você pode pesquisar pelo nome do alimento ou usar "+ Alimento manual".`,
+  };
+}

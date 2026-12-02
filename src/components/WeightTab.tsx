@@ -10,9 +10,10 @@ interface WeightTabProps {
   targets: NutritionTargets;
   onAddWeightLog: (log: WeightLog) => void;
   onDeleteWeightLog: (index: number) => void;
+  onOpenDay: (isoDate: string) => void;
 }
 
-type NutrientMetric = 'kcal' | 'prot' | 'carb' | 'fat';
+type NutrientMetric = 'kcal' | 'prot' | 'carb' | 'fat' | 'water';
 
 const METRIC_META: Record<
   NutrientMetric,
@@ -46,6 +47,13 @@ const METRIC_META: Record<
     bg: 'rgba(129, 140, 248, 0.7)',
     badgeCls: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/35',
   },
+  water: {
+    label: 'Água',
+    unit: 'ml',
+    color: '#38bdf8',
+    bg: 'rgba(56, 189, 248, 0.7)',
+    badgeCls: 'bg-sky-500/15 text-sky-400 border-sky-500/35',
+  },
 };
 
 function getRecentDatesISO(numDays: number): string[] {
@@ -73,6 +81,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   targets,
   onAddWeightLog,
   onDeleteWeightLog,
+  onOpenDay,
 }) => {
   const [date, setDate] = useState(getTodayISO());
   const [weight, setWeight] = useState('');
@@ -94,6 +103,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       let prot = 0;
       let carb = 0;
       let fat = 0;
+      const water = Math.round(Number(day?.water) || 0);
       if (day && Array.isArray(day.foods)) {
         for (const f of day.foods) {
           kcal += Number(f.calories) || 0;
@@ -109,7 +119,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         prot: Math.round(prot * 10) / 10,
         carb: Math.round(carb * 10) / 10,
         fat: Math.round(fat * 10) / 10,
-        hasEntries: Boolean(day && day.foods.length > 0),
+        water,
+        hasEntries: Boolean(day && (day.foods.length > 0 || water > 0)),
       };
     });
   }, [days, periodDays]);
@@ -233,7 +244,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         ? `${targets.proteinGrams}g`
         : selectedMetric === 'carb'
           ? `${targets.carbGrams}g`
-          : `${targets.fatGrams}g`;
+          : selectedMetric === 'fat'
+            ? `${targets.fatGrams}g`
+            : `${targets.waterTarget} ml`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -282,7 +295,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
           {(Object.keys(METRIC_META) as NutrientMetric[]).map((key) => {
             const m = METRIC_META[key];
             const active = selectedMetric === key;
@@ -291,7 +304,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 key={key}
                 type="button"
                 onClick={() => setSelectedMetric(key)}
-                className={`text-xs font-bold py-2 px-3 min-h-[40px] rounded-xl border transition ${
+                className={`text-xs font-bold py-2 px-2.5 min-h-[40px] rounded-xl border transition ${
                   active
                     ? m.badgeCls
                     : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-slate-200'
@@ -308,20 +321,27 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         </div>
 
         <div>
-          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
-            Resumo Diário ({periodDays} dias)
-          </h3>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Resumo Diário ({periodDays} dias)
+            </h3>
+            <span className="text-[11px] text-slate-400">
+              Toque em um dia para abrir no Painel Diário
+            </span>
+          </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 max-h-60 overflow-y-auto pr-1">
             {dailySummaryList
               .slice()
               .reverse()
               .map((day) => (
-                <div
+                <button
                   key={day.date}
-                  className={`rounded-xl p-2.5 border text-left ${
+                  type="button"
+                  onClick={() => onOpenDay(day.date)}
+                  className={`rounded-xl p-2.5 border text-left transition hover:border-emerald-500/50 hover:bg-slate-900 active:scale-[0.98] ${
                     day.hasEntries
                       ? 'bg-slate-950/90 border-slate-700/80'
-                      : 'bg-slate-950/35 border-slate-800/50 opacity-65'
+                      : 'bg-slate-950/35 border-slate-800/50 opacity-75'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-1">
@@ -330,16 +350,19 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     </span>
                     <span
                       className={`text-[11px] font-extrabold tabular-nums ${
-                        day.hasEntries ? 'text-emerald-400' : 'text-slate-500'
+                        day.kcal > 0 ? 'text-emerald-400' : 'text-slate-500'
                       }`}
                     >
                       {day.kcal} kcal
                     </span>
                   </div>
                   <p className="text-[10px] text-slate-400 mt-1 tabular-nums leading-tight">
-                    P: {day.prot}g · C: {day.carb}g · G: {day.fat}g
+                    P:{day.prot}g · C:{day.carb}g · G:{day.fat}g
                   </p>
-                </div>
+                  <p className="text-[10px] text-sky-400/90 mt-0.5 tabular-nums leading-tight">
+                    Água: {day.water} ml
+                  </p>
+                </button>
               ))}
           </div>
         </div>

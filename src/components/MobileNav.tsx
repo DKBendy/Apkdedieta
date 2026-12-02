@@ -12,6 +12,8 @@ import type { TabKey } from '../types/nutriflow';
 interface MobileNavProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
+  isOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 const MOBILE_ITEMS: {
@@ -26,9 +28,23 @@ const MOBILE_ITEMS: {
   { key: 'profile', label: 'Perfil', subtitle: 'Metas & Dados', Icon: UserCog },
 ];
 
-export const MobileNav: React.FC<MobileNavProps> = ({ activeTab, onSelectTab }) => {
-  const [isOpen, setIsOpen] = useState(false);
+export const MobileNav: React.FC<MobileNavProps> = ({
+  activeTab,
+  onSelectTab,
+  isOpen: controlledOpen,
+  onOpenChange,
+}) => {
+  const [internalOpen, setInternalOpen] = useState(false);
   const touchStartXRef = useRef<number | null>(null);
+
+  const isOpen = controlledOpen !== undefined ? controlledOpen : internalOpen;
+  const setIsOpen = (next: boolean) => {
+    if (onOpenChange) {
+      onOpenChange(next);
+    } else {
+      setInternalOpen(next);
+    }
+  };
 
   const activeItem = MOBILE_ITEMS.find((item) => item.key === activeTab) || MOBILE_ITEMS[0];
   const ActiveIcon = activeItem.Icon;
