@@ -34,8 +34,12 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Aceitar licenças e preparar Android SDK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDK_MANAGER=$(ls -d "${SDK_ROOT}/cmdline-tools/"*/bin/sdkmanager | head -n 1)
+          (yes || true) | "$SDK_MANAGER" --licenses >/dev/null || true
+          "$SDK_MANAGER" "platform-tools" "platforms;android-36"
 
       - name: Compilar APK de Debug
         working-directory: android
