@@ -61,6 +61,7 @@ export interface WeightLog {
 }
 
 export interface AppState {
+  onboardingCompleted: boolean;
   profile: UserProfile;
   reminder: ReminderSettings;
   selectedDate: string;

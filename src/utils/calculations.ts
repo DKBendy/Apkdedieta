@@ -21,15 +21,16 @@ export function formatDateBR(isoDate?: string): string {
 export function getDefaultState(): AppState {
   const today = getTodayISO();
   return {
+    onboardingCompleted: false,
     profile: {
-      name: 'Luiz Otávio',
+      name: '',
       sex: 'male',
-      age: 18,
-      weight: 82,
-      height: 175,
+      age: 25,
+      weight: 70,
+      height: 170,
       activity: 1.55,
-      goal: 'gain',
-      waterTarget: 2870,
+      goal: 'maintain',
+      waterTarget: 2450,
     },
     reminder: {
       enabled: false,
@@ -42,9 +43,7 @@ export function getDefaultState(): AppState {
         foods: [],
       },
     },
-    weightLogs: [
-      { date: today, weight: 82, note: 'Registro inicial' },
-    ],
+    weightLogs: [],
     customFoods: [],
   };
 }
@@ -55,13 +54,24 @@ export function loadAppState(): AppState {
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
     const def = getDefaultState();
+    const hasLegacyCustomProfile = Boolean(
+      parsed.profile?.name &&
+        parsed.profile.name.trim() !== '' &&
+        parsed.profile.name !== 'Luiz Otávio',
+    );
+    const onboardingCompleted =
+      parsed.onboardingCompleted !== undefined
+        ? Boolean(parsed.onboardingCompleted)
+        : hasLegacyCustomProfile;
+
     return {
       ...def,
       ...parsed,
+      onboardingCompleted,
       profile: { ...def.profile, ...(parsed.profile || {}) },
       reminder: { ...def.reminder, ...(parsed.reminder || {}) },
       days: parsed.days || def.days,
-      weightLogs: Array.isArray(parsed.weightLogs) && parsed.weightLogs.length ? parsed.weightLogs : def.weightLogs,
+      weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
       customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
     };
   } catch {

@@ -5,7 +5,9 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardTab } from './components/DashboardTab';
 import { Header } from './components/Header';
 import { MobileNav } from './components/MobileNav';
+import { OnboardingScreen } from './components/OnboardingScreen';
 import { ProfileTab } from './components/ProfileTab';
+import { SplashScreen } from './components/SplashScreen';
 import { WeightTab } from './components/WeightTab';
 import type {
   AlertBannerState,
@@ -44,6 +46,7 @@ interface ConfirmState {
 export default function App() {
   const [appState, setAppState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
   const [confirmState, setConfirmState] = useState<ConfirmState>({
     open: false,
     title: '',
@@ -58,6 +61,15 @@ export default function App() {
   });
 
   const alertTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const fadeTimer = window.setTimeout(() => setSplashPhase('fading'), 1400);
+    const hideTimer = window.setTimeout(() => setSplashPhase('hidden'), 1750);
+    return () => {
+      window.clearTimeout(fadeTimer);
+      window.clearTimeout(hideTimer);
+    };
+  }, []);
 
   useEffect(() => {
     saveAppState(appState);
@@ -349,6 +361,22 @@ export default function App() {
     showBanner('Perfil Salvo', 'Suas metas de calorias, macronutrientes e água foram atualizadas.', 'water');
   };
 
+  const handleCompleteOnboarding = (initialProfile: UserProfile) => {
+    const today = getTodayISO();
+    setAppState((prev) => ({
+      ...prev,
+      onboardingCompleted: true,
+      profile: initialProfile,
+      weightLogs: [{ date: today, weight: initialProfile.weight, note: 'Peso inicial' }],
+    }));
+    setActiveTab('dashboard');
+    showBanner(
+      `Bem-vindo, ${initialProfile.name}!`,
+      'Suas metas diárias de calorias, macros e água foram configuradas.',
+      'water',
+    );
+  };
+
   const handleRequestResetAll = () => {
     setConfirmState({
       open: true,
@@ -358,13 +386,22 @@ export default function App() {
         localStorage.removeItem(STORAGE_KEY);
         const fresh = getDefaultState();
         setAppState(fresh);
-        showBanner('Dados Resetados', 'O NutriFlow voltou às configurações iniciais.', 'water');
       },
     });
   };
 
+  if (!appState.onboardingCompleted) {
+    return (
+      <>
+        {splashPhase !== 'hidden' && <SplashScreen fadingOut={splashPhase === 'fading'} />}
+        <OnboardingScreen onComplete={handleCompleteOnboarding} />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 pb-10">
+      {splashPhase !== 'hidden' && <SplashScreen fadingOut={splashPhase === 'fading'} />}
       <AlertBanner
         alert={alert}
         onQuickAddWater={(ml) => {

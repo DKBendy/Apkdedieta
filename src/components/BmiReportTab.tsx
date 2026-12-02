@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Calculator, Download, Droplets, FileCode, FileText, Flame, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
@@ -19,8 +19,6 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
   const [activity, setActivity] = useState(String(profile.activity));
   const [goal, setGoal] = useState<GoalKey>(profile.goal);
   const [exportingPng, setExportingPng] = useState(false);
-
-  const reportCardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setName(profile.name);
@@ -93,27 +91,41 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
     name: report.cleanName,
     weightText: `${report.w.toFixed(1)} kg`,
     heightText: `${report.hCm} cm`,
+    ageText: `${report.a} anos`,
     idealWeightText: `${report.minIdeal} - ${report.maxIdeal} kg`,
     bmiValue: report.bmi.toFixed(1),
     bmiLabel: report.bmiClass.label,
+    bmiPointerPct: report.pointerPct,
+    goalBadge: report.calc.goalCfg.badge,
     targetCalories: String(report.calc.targetCalories),
     metabolicDetails: `TMB Basal: ${report.calc.tmb} kcal · Gasto Total: ${report.calc.tdee} kcal`,
     waterText: `${report.waterL} L (${report.waterMl} ml)`,
+    waterLitresText: `${report.waterL} L`,
+    waterMlText: `${report.waterMl} ml`,
+    waterCupsText: `Equivale a ~${report.cups} copos de 250 ml ao longo do dia`,
     proteinText: `${report.calc.proteinGrams}g (${report.pKcal} kcal · ${report.pPct}%)`,
     carbsText: `${report.calc.carbGrams}g (${report.cKcal} kcal · ${report.cPct}%)`,
     fatText: `${report.calc.fatGrams}g (${report.fKcal} kcal · ${report.fPct}%)`,
+    proteinGrams: `${report.calc.proteinGrams}g`,
+    carbsGrams: `${report.calc.carbGrams}g`,
+    fatGrams: `${report.calc.fatGrams}g`,
+    proteinSub: `${report.pKcal} kcal (${report.pPct}%)`,
+    carbsSub: `${report.cKcal} kcal (${report.cPct}%)`,
+    fatSub: `${report.fKcal} kcal (${report.fPct}%)`,
     advice: report.calc.goalCfg.advice,
     eatMore: report.calc.goalCfg.eatMore,
     avoid: report.calc.goalCfg.avoid,
   };
 
   const handleDownloadPng = async () => {
-    if (!reportCardRef.current) return;
     setExportingPng(true);
     try {
-      await exportNutritionPng(reportCardRef.current, onFeedback);
+      if (document.fonts && typeof document.fonts.ready !== 'undefined') {
+        await document.fonts.ready;
+      }
+      await exportNutritionPng(exportSummary, onFeedback);
     } catch {
-      onFeedback('Erro ao gerar PNG', 'Não foi possível capturar a imagem da ficha.');
+      onFeedback('Erro ao gerar PNG', 'Não foi possível gerar a imagem da ficha.');
     } finally {
       setExportingPng(false);
     }
@@ -260,7 +272,6 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
           </div>
 
           <div
-            ref={reportCardRef}
             className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 relative overflow-hidden"
           >
             <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 absolute top-0 left-0" />
