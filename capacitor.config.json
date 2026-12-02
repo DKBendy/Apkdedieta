@@ -6,6 +6,11 @@
     "androidScheme": "https"
   },
   "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "style": "DARK",
+      "hidden": false
+    },
     "LocalNotifications": {
       "iconColor": "#10b981",
       "sound": "default"
