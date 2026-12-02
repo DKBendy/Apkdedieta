@@ -21,9 +21,12 @@ import {
   getDefaultState,
   getTodayISO,
   loadAppState,
+  normalizeSearchText,
   saveAppState,
   STORAGE_KEY,
 } from './utils/calculations';
+import { FOOD_CATALOG } from './data/foods';
+import type { FoodCatalogItem } from './types/nutriflow';
 import {
   ensureCapacitorNotificationPermission,
   playNotificationTone,
@@ -230,6 +233,34 @@ export default function App() {
     }
   };
 
+  const handleSaveSearchedFood = (item: FoodCatalogItem): string => {
+    const cleanName = item.name.trim();
+    const targetNorm = normalizeSearchText(cleanName);
+    const existing = [...appState.customFoods, ...FOOD_CATALOG].find(
+      (f) => normalizeSearchText(f.name) === targetNorm,
+    );
+    if (existing) {
+      return existing.id;
+    }
+
+    const newItem: FoodCatalogItem = {
+      ...item,
+      name: cleanName,
+      id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    };
+    setAppState((prev) => {
+      const alreadyInPrev = prev.customFoods.find(
+        (f) => normalizeSearchText(f.name) === targetNorm,
+      );
+      if (alreadyInPrev) return prev;
+      return {
+        ...prev,
+        customFoods: [newItem, ...prev.customFoods],
+      };
+    });
+    return newItem.id;
+  };
+
   const handleAddFood = (item: LoggedFoodItem) => {
     setAppState((prev) => {
       const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
@@ -357,7 +388,8 @@ export default function App() {
             dayData={selectedDay}
             targets={targets}
             reminder={appState.reminder}
-            onGoToProfile={() => setActiveTab('profile')}
+            customFoods={appState.customFoods}
+            onSaveSearchedFood={handleSaveSearchedFood}
             onAddWater={handleAddWater}
             onResetWater={handleResetWater}
             onToggleReminder={handleToggleReminder}
@@ -380,6 +412,8 @@ export default function App() {
         {activeTab === 'weight' && (
           <WeightTab
             weightLogs={appState.weightLogs}
+            days={appState.days}
+            targets={targets}
             onAddWeightLog={handleAddWeightLog}
             onDeleteWeightLog={handleDeleteWeightLog}
           />

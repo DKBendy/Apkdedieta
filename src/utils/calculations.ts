@@ -45,6 +45,7 @@ export function getDefaultState(): AppState {
     weightLogs: [
       { date: today, weight: 82, note: 'Registro inicial' },
     ],
+    customFoods: [],
   };
 }
 
@@ -61,6 +62,7 @@ export function loadAppState(): AppState {
       reminder: { ...def.reminder, ...(parsed.reminder || {}) },
       days: parsed.days || def.days,
       weightLogs: Array.isArray(parsed.weightLogs) && parsed.weightLogs.length ? parsed.weightLogs : def.weightLogs,
+      customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
     };
   } catch {
     return getDefaultState();

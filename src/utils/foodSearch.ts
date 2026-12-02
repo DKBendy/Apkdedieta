@@ -27,6 +27,24 @@ function isBrazilProduct(product: OpenFoodFactsProduct): boolean {
   );
 }
 
+function stripBrandFromProductName(productName: string, brands?: string): string {
+  let clean = productName.trim();
+  if (brands) {
+    const brandList = brands
+      .split(',')
+      .map((b) => b.trim())
+      .filter((b) => b.length >= 2);
+    for (const brand of brandList) {
+      const escaped = brand.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      clean = clean
+        .replace(new RegExp(`^${escaped}\\s*[-–:|]\\s*`, 'i'), '')
+        .replace(new RegExp(`\\s*[-–(|]\\s*${escaped}\\)?$`, 'i'), '')
+        .trim();
+    }
+  }
+  return clean || productName.trim();
+}
+
 async function fetchOpenFoodFactsBRFirst(
   query: string,
   qWords: string[],
@@ -67,14 +85,14 @@ async function fetchOpenFoodFactsBRFirst(
         const prot100 = Math.round(Number(n.proteins_100g || 0) * 10) / 10;
         const carb100 = Math.round(Number(n.carbohydrates_100g || 0) * 10) / 10;
         const fat100 = Math.round(Number(n.fat_100g || 0) * 10) / 10;
-        const prodName = (p.product_name_pt || p.product_name || '').trim();
-        const brandPrefix = p.brands ? `${p.brands.split(',')[0].trim()} - ` : '';
+        const rawProdName = (p.product_name_pt || p.product_name || '').trim();
+        const cleanName = stripBrandFromProductName(rawProdName, p.brands);
 
         return {
-          sourceLabel: brMatch ? 'OpenFoodFacts Brasil' : 'OpenFoodFacts Global',
+          sourceLabel: brMatch ? 'Base Brasil' : 'Base Nutricional',
           item: {
-            id: `ai_br_${Date.now()}`,
-            name: `${brandPrefix}${prodName}`,
+            id: `searched_${Date.now()}`,
+            name: cleanName,
             unit: 'g',
             step: 50,
             quick: [50, 100, 150, 200],
@@ -119,16 +137,16 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
     'arroz', 'feijao', 'ovo', 'pao', 'leite', 'batata', 'peixe', 'file',
     'cozido', 'grelhado', 'moida', 'desfiado', 'natural', 'integral',
   ];
-  const hasExplicitBrand = qWords.some((w) => !genericWords.includes(w)) && qWords.length >= 2;
+  const hasSpecificTerms = qWords.some((w) => !genericWords.includes(w)) && qWords.length >= 2;
 
   const genericAvg = findGenericAverageMatch(qNorm);
-  if (genericAvg && !hasExplicitBrand) {
-    const item: FoodCatalogItem = { ...genericAvg, id: `ai_avg_${Date.now()}` };
+  if (genericAvg && !hasSpecificTerms) {
+    const item: FoodCatalogItem = { ...genericAvg, id: `searched_avg_${Date.now()}` };
     return {
       item,
       defaultQuantity: genericAvg.quick[1] || genericAvg.quick[0] || 100,
       statusType: 'success',
-      statusMessage: `Média nutricional aplicada: ${item.name} (${item.calPer100} kcal · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
+      statusMessage: `Adicionado à lista: ${item.name} (${item.calPer100} kcal · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
     };
   }
 
@@ -138,23 +156,23 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
       item: webResult.item,
       defaultQuantity: 100,
       statusType: 'success',
-      statusMessage: `${webResult.sourceLabel}: ${webResult.item.name} (${webResult.item.calPer100} kcal/100g · P: ${webResult.item.protPer100}g · C: ${webResult.item.carbPer100}g · G: ${webResult.item.fatPer100}g).`,
+      statusMessage: `${webResult.sourceLabel} (salvo na lista): ${webResult.item.name} (${webResult.item.calPer100} kcal/100g · P: ${webResult.item.protPer100}g · C: ${webResult.item.carbPer100}g · G: ${webResult.item.fatPer100}g).`,
     };
   }
 
   if (genericAvg) {
-    const item: FoodCatalogItem = { ...genericAvg, id: `ai_local_${Date.now()}` };
+    const item: FoodCatalogItem = { ...genericAvg, id: `searched_local_${Date.now()}` };
     return {
       item,
       defaultQuantity: genericAvg.quick[0] || 100,
       statusType: 'success',
-      statusMessage: `Média encontrada: ${item.name} (${item.calPer100} kcal por ${item.unit === 'un' ? 'un.' : '100g'}). Ajuste a quantidade e adicione.`,
+      statusMessage: `Adicionado à lista: ${item.name} (${item.calPer100} kcal por ${item.unit === 'un' ? 'un.' : '100g'}).`,
     };
   }
 
   const estimated: FoodCatalogItem = {
-    id: `ai_est_${Date.now()}`,
-    name: `${query} (média estimada)`,
+    id: `searched_est_${Date.now()}`,
+    name: `${query.trim()} (média estimada)`,
     unit: 'g',
     step: 50,
     quick: [50, 100, 150, 200],

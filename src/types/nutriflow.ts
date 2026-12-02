@@ -66,6 +66,7 @@ export interface AppState {
   selectedDate: string;
   days: Record<string, DayData>;
   weightLogs: WeightLog[];
+  customFoods: FoodCatalogItem[];
 }
 
 export interface GoalConfigItem {

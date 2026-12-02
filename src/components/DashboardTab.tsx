@@ -23,7 +23,7 @@ import type {
   NutritionTargets,
   ReminderSettings,
 } from '../types/nutriflow';
-import { formatDateBR } from '../utils/calculations';
+import { formatDateBR, normalizeSearchText } from '../utils/calculations';
 import { searchFoodWithAI } from '../utils/foodSearch';
 
 interface DashboardTabProps {
@@ -31,7 +31,8 @@ interface DashboardTabProps {
   dayData: DayData;
   targets: NutritionTargets;
   reminder: ReminderSettings;
-  onGoToProfile: () => void;
+  customFoods: FoodCatalogItem[];
+  onSaveSearchedFood: (item: FoodCatalogItem) => string;
   onAddWater: (ml: number) => void;
   onResetWater: () => void;
   onToggleReminder: (enabled: boolean) => void;
@@ -48,7 +49,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   dayData,
   targets,
   reminder,
-  onGoToProfile,
+  customFoods,
+  onSaveSearchedFood,
   onAddWater,
   onResetWater,
   onToggleReminder,
@@ -74,11 +76,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [customUnitType, setCustomUnitType] = useState<FoodUnit>('g');
   const [quantity, setQuantity] = useState('100');
 
+  const fullCatalog = useMemo(() => {
+    const seen = new Set<string>();
+    const combined: FoodCatalogItem[] = [];
+    for (const item of [...customFoods, ...FOOD_CATALOG]) {
+      const key = normalizeSearchText(item.name);
+      if (!seen.has(key)) {
+        seen.add(key);
+        combined.push(item);
+      }
+    }
+    return combined;
+  }, [customFoods]);
+
   const filteredCatalog = useMemo(() => {
     const q = searchFilter.toLowerCase().trim();
-    if (!q) return FOOD_CATALOG;
-    return FOOD_CATALOG.filter((item) => item.name.toLowerCase().includes(q));
-  }, [searchFilter]);
+    if (!q) return fullCatalog;
+    return fullCatalog.filter((item) => item.name.toLowerCase().includes(q));
+  }, [searchFilter, fullCatalog]);
 
   const activeTemplate: FoodCatalogItem = useMemo(() => {
     if (isCustomMode) {
@@ -103,9 +118,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return (
       filteredCatalog.find((i) => i.id === selectedCatalogId) ||
       filteredCatalog[0] ||
-      FOOD_CATALOG[0]
+      fullCatalog[0]
     );
-  }, [isCustomMode, customFoodName, customBaseCal, customUnitType, activeAiFood, filteredCatalog, selectedCatalogId]);
+  }, [isCustomMode, customFoodName, customBaseCal, customUnitType, activeAiFood, filteredCatalog, selectedCatalogId, fullCatalog]);
 
   const numericQty = Math.max(0, Number(quantity) || 0);
   const factor = activeTemplate.unit === 'un' ? numericQty : numericQty / 100;
@@ -143,7 +158,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const handleSelectCatalog = (id: string) => {
     setActiveAiFood(null);
     setSelectedCatalogId(id);
-    const found = FOOD_CATALOG.find((i) => i.id === id);
+    const found = fullCatalog.find((i) => i.id === id);
     if (found) {
       setQuantity(String(found.unit === 'un' ? found.quick[0] || 1 : found.quick[1] || 100));
     }
@@ -153,7 +168,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setActiveAiFood(null);
     setSearchFilter(val);
     const q = val.toLowerCase().trim();
-    const firstMatch = FOOD_CATALOG.find((item) => item.name.toLowerCase().includes(q));
+    const firstMatch = fullCatalog.find((item) => item.name.toLowerCase().includes(q));
     if (firstMatch) {
       setSelectedCatalogId(firstMatch.id);
       setQuantity(String(firstMatch.unit === 'un' ? firstMatch.quick[0] || 1 : firstMatch.quick[1] || 100));
@@ -171,7 +186,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const query = aiQuery.trim();
     if (!query) {
       setAiStatus({
-        message: 'Digite um alimento (ex: peito de frango) ou marca para pesquisar.',
+        message: 'Digite um alimento (ex: cuscuz, peito de frango, tapioca) para pesquisar.',
         type: 'error',
       });
       return;
@@ -180,12 +195,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setIsCustomMode(false);
     setAiSearching(true);
     setAiStatus({
-      message: `Buscando "${query}" (prioridade Brasil) e médias nutricionais...`,
+      message: `Buscando "${query}" na base nutricional...`,
       type: 'info',
     });
 
     const result = await searchFoodWithAI(query);
-    setActiveAiFood(result.item);
+    if (result.statusType === 'success') {
+      const savedId = onSaveSearchedFood(result.item);
+      setActiveAiFood(null);
+      setSearchFilter('');
+      setSelectedCatalogId(savedId);
+    } else {
+      setActiveAiFood(result.item);
+    }
     setQuantity(String(result.defaultQuantity));
     setAiStatus({ message: result.statusMessage, type: result.statusType });
     setAiSearching(false);
@@ -235,23 +257,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between">
           <div>
-            <div className="flex items-start justify-between gap-3 mb-4">
-              <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Flame className="w-5 h-5 text-orange-400" />
-                  <span>Balanço Calórico Diário</span>
-                </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  {targets.goalCfg.label} · Cálculo automático com base na TMB
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onGoToProfile}
-                className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-3 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap shrink-0"
-              >
-                Ajustar Meta
-              </button>
+            <div className="mb-4">
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Flame className="w-5 h-5 text-orange-400" />
+                <span>Balanço Calórico Diário</span>
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {targets.goalCfg.label} · Cálculo automático com base na TMB
+              </p>
             </div>
 
             <div className="grid grid-cols-3 gap-3 my-4 text-center">
@@ -581,12 +594,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <div className="mt-3 bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" /> Busca Nutricional (OpenFoodFacts)
+                    <Sparkles className="w-3.5 h-3.5" /> Busca Nutricional
                   </span>
-                  <span className="text-[11px] text-slate-400">Alimento / Marca</span>
+                  <span className="text-[11px] text-slate-400">Salva na lista</span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  Pesquise alimentos ou marcas brasileiras na internet ou use médias nutricionais instantâneas.
+                  Pesquise alimentos na internet ou use médias nutricionais para incluir na sua lista.
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -599,7 +612,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         handleAiSearch();
                       }
                     }}
-                    placeholder="Ex: Pão de queijo Forno de Minas, Yakult, Bis..."
+                    placeholder="Ex: cuscuz, tapioca, pão de queijo..."
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                   <button

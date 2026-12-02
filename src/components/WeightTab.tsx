@@ -1,26 +1,118 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
-import { Plus, Scale } from 'lucide-react';
-import type { WeightLog } from '../types/nutriflow';
+import { CalendarDays, Plus, Scale } from 'lucide-react';
+import type { DayData, NutritionTargets, WeightLog } from '../types/nutriflow';
 import { formatDateBR, getTodayISO } from '../utils/calculations';
 
 interface WeightTabProps {
   weightLogs: WeightLog[];
+  days: Record<string, DayData>;
+  targets: NutritionTargets;
   onAddWeightLog: (log: WeightLog) => void;
   onDeleteWeightLog: (index: number) => void;
 }
 
+type NutrientMetric = 'kcal' | 'prot' | 'carb' | 'fat';
+
+const METRIC_META: Record<
+  NutrientMetric,
+  { label: string; unit: string; color: string; bg: string; badgeCls: string }
+> = {
+  kcal: {
+    label: 'Calorias',
+    unit: 'kcal',
+    color: '#10b981',
+    bg: 'rgba(16, 185, 129, 0.7)',
+    badgeCls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
+  },
+  prot: {
+    label: 'Proteínas',
+    unit: 'g',
+    color: '#fb7185',
+    bg: 'rgba(251, 113, 133, 0.7)',
+    badgeCls: 'bg-rose-500/15 text-rose-400 border-rose-500/35',
+  },
+  carb: {
+    label: 'Carboidratos',
+    unit: 'g',
+    color: '#fbbf24',
+    bg: 'rgba(251, 191, 36, 0.7)',
+    badgeCls: 'bg-amber-500/15 text-amber-400 border-amber-500/35',
+  },
+  fat: {
+    label: 'Gorduras',
+    unit: 'g',
+    color: '#818cf8',
+    bg: 'rgba(129, 140, 248, 0.7)',
+    badgeCls: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/35',
+  },
+};
+
+function getRecentDatesISO(numDays: number): string[] {
+  const result: string[] = [];
+  const today = new Date();
+  for (let i = numDays - 1; i >= 0; i--) {
+    const d = new Date(today);
+    d.setDate(today.getDate() - i);
+    const offset = d.getTimezoneOffset();
+    const local = new Date(d.getTime() - offset * 60000);
+    result.push(local.toISOString().split('T')[0]);
+  }
+  return result;
+}
+
+function formatShortDateBR(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}`;
+}
+
 export const WeightTab: React.FC<WeightTabProps> = ({
   weightLogs,
+  days,
+  targets,
   onAddWeightLog,
   onDeleteWeightLog,
 }) => {
   const [date, setDate] = useState(getTodayISO());
   const [weight, setWeight] = useState('');
   const [note, setNote] = useState('');
+  const [selectedMetric, setSelectedMetric] = useState<NutrientMetric>('kcal');
+  const [periodDays, setPeriodDays] = useState<7 | 14 | 30>(14);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chartRef = useRef<Chart | null>(null);
+
+  const nutritionCanvasRef = useRef<HTMLCanvasElement>(null);
+  const nutritionChartRef = useRef<Chart | null>(null);
+
+  const dailySummaryList = useMemo(() => {
+    const recentDates = getRecentDatesISO(periodDays);
+    return recentDates.map((iso) => {
+      const day = days[iso];
+      let kcal = 0;
+      let prot = 0;
+      let carb = 0;
+      let fat = 0;
+      if (day && Array.isArray(day.foods)) {
+        for (const f of day.foods) {
+          kcal += Number(f.calories) || 0;
+          prot += Number(f.protein) || 0;
+          carb += Number(f.carbs) || 0;
+          fat += Number(f.fat) || 0;
+        }
+      }
+      return {
+        date: iso,
+        shortLabel: formatShortDateBR(iso),
+        kcal: Math.round(kcal),
+        prot: Math.round(prot * 10) / 10,
+        carb: Math.round(carb * 10) / 10,
+        fat: Math.round(fat * 10) / 10,
+        hasEntries: Boolean(day && day.foods.length > 0),
+      };
+    });
+  }, [days, periodDays]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -73,6 +165,58 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     };
   }, [weightLogs]);
 
+  useEffect(() => {
+    const canvas = nutritionCanvasRef.current;
+    if (!canvas) return;
+
+    if (nutritionChartRef.current) {
+      nutritionChartRef.current.destroy();
+    }
+
+    const meta = METRIC_META[selectedMetric];
+    nutritionChartRef.current = new Chart(canvas, {
+      type: 'bar',
+      data: {
+        labels: dailySummaryList.map((d) => d.shortLabel),
+        datasets: [
+          {
+            label: `${meta.label} (${meta.unit})`,
+            data: dailySummaryList.map((d) => d[selectedMetric]),
+            backgroundColor: meta.bg,
+            borderColor: meta.color,
+            borderWidth: 1,
+            borderRadius: 6,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { display: false },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94a3b8', font: { size: 11 } },
+            grid: { color: 'rgba(148,163,184,0.08)' },
+          },
+          y: {
+            beginAtZero: true,
+            ticks: { color: '#94a3b8', font: { size: 11 } },
+            grid: { color: 'rgba(148,163,184,0.1)' },
+          },
+        },
+      },
+    });
+
+    return () => {
+      if (nutritionChartRef.current) {
+        nutritionChartRef.current.destroy();
+        nutritionChartRef.current = null;
+      }
+    };
+  }, [dailySummaryList, selectedMetric]);
+
   const latest = weightLogs[weightLogs.length - 1];
   const first = weightLogs[0];
   let deltaSummary = 'Registre novas pesagens para acompanhar a tendência';
@@ -81,6 +225,15 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     const sign = delta > 0 ? '+' : '';
     deltaSummary = `Variação total no período: ${sign}${delta.toFixed(1)} kg`;
   }
+
+  const metricTarget =
+    selectedMetric === 'kcal'
+      ? `${targets.targetCalories} kcal`
+      : selectedMetric === 'prot'
+        ? `${targets.proteinGrams}g`
+        : selectedMetric === 'carb'
+          ? `${targets.carbGrams}g`
+          : `${targets.fatGrams}g`;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,6 +251,101 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
   return (
     <section className="space-y-6">
+      {/* Consumo diário de calorias e macros ao longo dos dias */}
+      <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-emerald-400" />
+              <span>Consumo ao Longo dos Dias</span>
+            </h2>
+            <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+              Meta diária de {METRIC_META[selectedMetric].label.toLowerCase()}: {metricTarget}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {([7, 14, 30] as const).map((daysCount) => (
+              <button
+                key={daysCount}
+                type="button"
+                onClick={() => setPeriodDays(daysCount)}
+                className={`text-xs font-bold px-2.5 py-1.5 min-h-[34px] rounded-lg border transition tabular-nums ${
+                  periodDays === daysCount
+                    ? 'bg-slate-800 text-white border-slate-600'
+                    : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                {daysCount}d
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {(Object.keys(METRIC_META) as NutrientMetric[]).map((key) => {
+            const m = METRIC_META[key];
+            const active = selectedMetric === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setSelectedMetric(key)}
+                className={`text-xs font-bold py-2 px-3 min-h-[40px] rounded-xl border transition ${
+                  active
+                    ? m.badgeCls
+                    : 'bg-slate-950/70 text-slate-400 border-slate-800 hover:text-slate-200'
+                }`}
+              >
+                {m.label} ({m.unit})
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="h-56 w-full">
+          <canvas ref={nutritionCanvasRef} />
+        </div>
+
+        <div>
+          <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">
+            Resumo Diário ({periodDays} dias)
+          </h3>
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2 max-h-60 overflow-y-auto pr-1">
+            {dailySummaryList
+              .slice()
+              .reverse()
+              .map((day) => (
+                <div
+                  key={day.date}
+                  className={`rounded-xl p-2.5 border text-left ${
+                    day.hasEntries
+                      ? 'bg-slate-950/90 border-slate-700/80'
+                      : 'bg-slate-950/35 border-slate-800/50 opacity-65'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[11px] font-bold text-slate-300 tabular-nums">
+                      {day.shortLabel}
+                    </span>
+                    <span
+                      className={`text-[11px] font-extrabold tabular-nums ${
+                        day.hasEntries ? 'text-emerald-400' : 'text-slate-500'
+                      }`}
+                    >
+                      {day.kcal} kcal
+                    </span>
+                  </div>
+                  <p className="text-[10px] text-slate-400 mt-1 tabular-nums leading-tight">
+                    P: {day.prot}g · C: {day.carb}g · G: {day.fat}g
+                  </p>
+                </div>
+              ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Registro e evolução de peso */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-4 bg-slate-900 rounded-3xl p-6 border border-slate-800">
           <h2 className="text-base font-bold text-white mb-1 flex items-center gap-2">
