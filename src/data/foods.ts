@@ -47,7 +47,7 @@ export const FOOD_CATALOG: FoodCatalogItem[] = [
 ];
 
 export const GENERIC_FOOD_AVERAGES: FoodCatalogItem[] = [
-  { id: 'avg_frango', keywords: ['peito de frango', 'file de frango', 'frango'], name: 'Peito de frango (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 160, protPer100: 31.5, carbPer100: 0.0, fatPer100: 3.0 },
+  { id: 'avg_frango', keywords: ['peito de frango', 'file de frango', 'frango grelhado', 'frango cozido'], name: 'Peito de frango (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 160, protPer100: 31.5, carbPer100: 0.0, fatPer100: 3.0 },
   { id: 'avg_frango_desf', keywords: ['frango desfiado'], name: 'Frango desfiado (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 165, protPer100: 31.0, carbPer100: 0.0, fatPer100: 3.6 },
   { id: 'avg_carne', keywords: ['carne moida', 'acem', 'musculo', 'carne bovina', 'bife'], name: 'Carne bovina (média por 100g)', unit: 'g', step: 50, quick: [80, 100, 150, 200], calPer100: 215, protPer100: 27.5, carbPer100: 0.0, fatPer100: 11.0 },
   { id: 'avg_peixe', keywords: ['peixe', 'sardinha', 'atum', 'tilapia'], name: 'Peixe (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 145, protPer100: 24.0, carbPer100: 0.0, fatPer100: 4.8 },
@@ -58,11 +58,45 @@ export const GENERIC_FOOD_AVERAGES: FoodCatalogItem[] = [
   { id: 'avg_batata', keywords: ['batata'], name: 'Batata cozida (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 65, protPer100: 1.0, carbPer100: 15.0, fatPer100: 0.1 },
   { id: 'avg_mandioca', keywords: ['mandioca', 'aipim', 'macaxeira'], name: 'Mandioca cozida (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 125, protPer100: 0.6, carbPer100: 30.1, fatPer100: 0.3 },
   { id: 'avg_macarrao', keywords: ['macarrao', 'massa'], name: 'Macarrão cozido (média por 100g)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 115, protPer100: 3.8, carbPer100: 22.5, fatPer100: 0.8 },
-  { id: 'avg_pao', keywords: ['pao'], name: 'Pão (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 135, protPer100: 4.2, carbPer100: 26.0, fatPer100: 1.5 },
+  { id: 'avg_pao', keywords: ['pao frances', 'pao'], name: 'Pão (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 135, protPer100: 4.2, carbPer100: 26.0, fatPer100: 1.5 },
   { id: 'avg_banana', keywords: ['banana'], name: 'Banana (média por unidade)', unit: 'un', step: 1, quick: [1, 2, 3], calPer100: 68, protPer100: 0.9, carbPer100: 17.5, fatPer100: 0.1 },
   { id: 'avg_aveia', keywords: ['aveia'], name: 'Aveia em flocos (média por 100g)', unit: 'g', step: 15, quick: [15, 30, 45, 60], calPer100: 394, protPer100: 13.9, carbPer100: 66.6, fatPer100: 8.5 },
   { id: 'avg_leite', keywords: ['leite'], name: 'Leite (média por 100ml)', unit: 'ml', step: 100, quick: [100, 200, 250, 300], calPer100: 60, protPer100: 3.2, carbPer100: 4.6, fatPer100: 3.2 },
   { id: 'avg_queijo', keywords: ['queijo'], name: 'Queijo (média por 100g)', unit: 'g', step: 30, quick: [30, 50, 100], calPer100: 295, protPer100: 20.0, carbPer100: 2.5, fatPer100: 22.5 },
+];
+
+export const RECIPE_AVERAGES: FoodCatalogItem[] = [
+  { id: 'rec_torta_frango', keywords: ['torta de frango', 'torta frango'], name: 'Torta de frango caseira (média)', unit: 'g', step: 50, quick: [80, 120, 150, 200], calPer100: 236, protPer100: 11.4, carbPer100: 21.8, fatPer100: 11.3 },
+  { id: 'rec_torta_sardinha', keywords: ['torta de sardinha', 'torta sardinha'], name: 'Torta de sardinha caseira (média)', unit: 'g', step: 50, quick: [80, 120, 150, 200], calPer100: 245, protPer100: 10.8, carbPer100: 22.0, fatPer100: 12.5 },
+  { id: 'rec_torta_legumes', keywords: ['torta de legumes', 'torta salgada'], name: 'Torta salgada de legumes (média)', unit: 'g', step: 50, quick: [80, 120, 150, 200], calPer100: 205, protPer100: 6.5, carbPer100: 23.0, fatPer100: 9.6 },
+  { id: 'rec_empadao_frango', keywords: ['empadao de frango', 'empadao', 'empada de frango', 'empada'], name: 'Empadão / empada de frango (média)', unit: 'g', step: 50, quick: [80, 120, 150, 200], calPer100: 278, protPer100: 10.6, carbPer100: 24.5, fatPer100: 15.2 },
+  { id: 'rec_strogonoff_frango', keywords: ['strogonoff de frango', 'estrogonofe de frango', 'strogonoff', 'estrogonofe'], name: 'Strogonoff de frango (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 173, protPer100: 15.8, carbPer100: 4.5, fatPer100: 10.1 },
+  { id: 'rec_strogonoff_carne', keywords: ['strogonoff de carne', 'estrogonofe de carne'], name: 'Strogonoff de carne (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 192, protPer100: 14.9, carbPer100: 4.6, fatPer100: 12.6 },
+  { id: 'rec_lasanha_carne', keywords: ['lasanha a bolonhesa', 'lasanha de carne', 'lasanha'], name: 'Lasanha caseira (média)', unit: 'g', step: 50, quick: [150, 200, 250, 300], calPer100: 168, protPer100: 9.4, carbPer100: 14.8, fatPer100: 7.9 },
+  { id: 'rec_lasanha_frango', keywords: ['lasanha de frango'], name: 'Lasanha de frango (média)', unit: 'g', step: 50, quick: [150, 200, 250, 300], calPer100: 156, protPer100: 10.2, carbPer100: 14.2, fatPer100: 6.4 },
+  { id: 'rec_escondidinho', keywords: ['escondidinho', 'escondidinho de carne', 'escondidinho de frango'], name: 'Escondidinho caseiro (média)', unit: 'g', step: 50, quick: [150, 200, 250], calPer100: 148, protPer100: 9.8, carbPer100: 15.2, fatPer100: 5.3 },
+  { id: 'rec_feijoada', keywords: ['feijoada'], name: 'Feijoada caseira (média)', unit: 'g', step: 50, quick: [150, 200, 250, 300], calPer100: 155, protPer100: 10.5, carbPer100: 10.2, fatPer100: 8.1 },
+  { id: 'rec_baiao_de_dois', keywords: ['baiao de dois', 'baiao'], name: 'Baião de dois (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 142, protPer100: 6.1, carbPer100: 21.4, fatPer100: 3.4 },
+  { id: 'rec_arroz_carreteiro', keywords: ['arroz carreteiro', 'carreteiro'], name: 'Arroz carreteiro (média)', unit: 'g', step: 50, quick: [150, 200, 250], calPer100: 162, protPer100: 8.2, carbPer100: 21.5, fatPer100: 4.6 },
+  { id: 'rec_galinhada', keywords: ['galinhada', 'arroz com frango'], name: 'Galinhada / arroz com frango (média)', unit: 'g', step: 50, quick: [150, 200, 250], calPer100: 152, protPer100: 9.6, carbPer100: 19.2, fatPer100: 3.8 },
+  { id: 'rec_macarronada', keywords: ['macarronada', 'macarrao a bolonhesa', 'macarrao com carne moida', 'espaguete a bolonhesa'], name: 'Macarronada / à bolonhesa (média)', unit: 'g', step: 50, quick: [150, 200, 250], calPer100: 138, protPer100: 6.5, carbPer100: 18.6, fatPer100: 4.1 },
+  { id: 'rec_panqueca_carne', keywords: ['panqueca de carne', 'panqueca'], name: 'Panqueca recheada (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 198, protPer100: 9.8, carbPer100: 20.5, fatPer100: 8.4 },
+  { id: 'rec_panqueca_frango', keywords: ['panqueca de frango'], name: 'Panqueca de frango (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 184, protPer100: 11.4, carbPer100: 19.8, fatPer100: 6.5 },
+  { id: 'rec_omelete', keywords: ['omelete', 'crepioca'], name: 'Omelete / crepioca simples (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 162, protPer100: 11.2, carbPer100: 3.8, fatPer100: 11.4 },
+  { id: 'rec_farofa', keywords: ['farofa'], name: 'Farofa pronta / caseira (média)', unit: 'g', step: 25, quick: [25, 50, 75], calPer100: 406, protPer100: 2.2, carbPer100: 76.5, fatPer100: 9.8 },
+  { id: 'rec_pure_batata', keywords: ['pure de batata', 'pure'], name: 'Purê de batata caseiro (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 96, protPer100: 2.1, carbPer100: 15.6, fatPer100: 2.8 },
+  { id: 'rec_sopa_legumes', keywords: ['sopa de legumes', 'sopa', 'canja', 'caldo verde'], name: 'Sopa / canja / caldo caseiro (média)', unit: 'g', step: 100, quick: [200, 300, 400], calPer100: 64, protPer100: 3.8, carbPer100: 8.2, fatPer100: 1.7 },
+  { id: 'rec_salpicao', keywords: ['salpicao', 'salpicao de frango'], name: 'Salpicão de frango (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 185, protPer100: 11.2, carbPer100: 10.4, fatPer100: 11.1 },
+  { id: 'rec_coxinha', keywords: ['coxinha', 'coxinha de frango'], name: 'Coxinha de frango (média)', unit: 'g', step: 50, quick: [80, 100, 150], calPer100: 283, protPer100: 9.2, carbPer100: 31.4, fatPer100: 13.4 },
+  { id: 'rec_pastel', keywords: ['pastel', 'pastel de carne', 'pastel de queijo', 'pastel de frango'], name: 'Pastel frito (média)', unit: 'g', step: 50, quick: [80, 100, 150], calPer100: 318, protPer100: 8.5, carbPer100: 32.0, fatPer100: 17.2 },
+  { id: 'rec_esfiha', keywords: ['esfiha', 'esfirra'], name: 'Esfiha assada (média)', unit: 'g', step: 50, quick: [80, 100, 150], calPer100: 262, protPer100: 9.4, carbPer100: 34.5, fatPer100: 9.6 },
+  { id: 'rec_bolo_fuba', keywords: ['bolo de fuba', 'bolo de milho'], name: 'Bolo de fubá / milho caseiro (média)', unit: 'g', step: 30, quick: [60, 90, 120], calPer100: 312, protPer100: 5.4, carbPer100: 49.0, fatPer100: 10.4 },
+  { id: 'rec_bolo_cenoura', keywords: ['bolo de cenoura', 'bolo simples', 'bolo de chocolate', 'bolo'], name: 'Bolo caseiro (média)', unit: 'g', step: 30, quick: [60, 90, 120], calPer100: 335, protPer100: 5.1, carbPer100: 51.2, fatPer100: 12.1 },
+  { id: 'rec_pudim', keywords: ['pudim', 'pudim de leite'], name: 'Pudim de leite condensado (média)', unit: 'g', step: 50, quick: [80, 100, 150], calPer100: 215, protPer100: 5.2, carbPer100: 34.0, fatPer100: 6.4 },
+  { id: 'rec_arroz_doce', keywords: ['arroz doce', 'canjica', 'mungunza'], name: 'Arroz doce / canjica (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 138, protPer100: 3.1, carbPer100: 25.4, fatPer100: 2.6 },
+  { id: 'rec_mingau', keywords: ['mingau', 'mingau de aveia', 'mingau de maizena'], name: 'Mingau caseiro (média)', unit: 'g', step: 50, quick: [150, 200, 250], calPer100: 105, protPer100: 3.8, carbPer100: 16.5, fatPer100: 2.6 },
+  { id: 'rec_vitamina_banana', keywords: ['vitamina de banana', 'vitamina'], name: 'Vitamina de frutas com leite (média)', unit: 'ml', step: 50, quick: [200, 250, 300], calPer100: 78, protPer100: 2.6, carbPer100: 12.8, fatPer100: 1.9 },
+  { id: 'rec_sanduiche_natural', keywords: ['sanduiche natural', 'misto quente', 'pao com ovo', 'sanduiche'], name: 'Sanduíche / misto caseiro (média)', unit: 'g', step: 50, quick: [100, 150, 200], calPer100: 242, protPer100: 11.4, carbPer100: 26.8, fatPer100: 9.8 },
 ];
 
 export const LOCAL_AI_FOOD_FALLBACK: FoodCatalogItem[] = [

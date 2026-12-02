@@ -186,7 +186,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     const query = aiQuery.trim();
     if (!query) {
       setAiStatus({
-        message: 'Digite um alimento (ex: cuscuz, peito de frango, tapioca) para pesquisar.',
+        message: 'Digite um alimento ou receita (ex: torta de frango, cuscuz, strogonoff) para pesquisar.',
         type: 'error',
       });
       return;
@@ -195,7 +195,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setIsCustomMode(false);
     setAiSearching(true);
     setAiStatus({
-      message: `Buscando "${query}" na base nutricional...`,
+      message: `Pesquisando "${query}" na internet e calculando a média...`,
       type: 'info',
     });
 
@@ -594,12 +594,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <div className="mt-3 bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" /> Busca Nutricional
+                    <Sparkles className="w-3.5 h-3.5" /> Busca de Alimentos & Receitas
                   </span>
-                  <span className="text-[11px] text-slate-400">Salva na lista</span>
+                  <span className="text-[11px] text-slate-400">Média automática</span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  Pesquise alimentos na internet ou use médias nutricionais para incluir na sua lista.
+                  Pesquise alimentos ou receitas na internet com cálculo de média nutricional e salvamento na lista.
                 </p>
                 <div className="flex gap-2">
                   <input
@@ -612,7 +612,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         handleAiSearch();
                       }
                     }}
-                    placeholder="Ex: cuscuz, tapioca, pão de queijo..."
+                    placeholder="Ex: torta de frango, strogonoff, bolo de fubá..."
                     className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
                   <button
