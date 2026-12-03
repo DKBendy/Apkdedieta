@@ -1,4 +1,4 @@
-import { $ as CapacitorException, X as BarcodeValueType, Z as LensFacing, et as ExceptionCode, tt as WebPlugin } from "./index-qa4D9IpK.js";
+import { a as ExceptionCode, i as CapacitorException, n as LensFacing, o as WebPlugin, t as BarcodeValueType } from "./index-BeI1Dav6.js";
 // node_modules/@capacitor-mlkit/barcode-scanning/dist/esm/web.js
 var BarcodeScannerWeb = class extends WebPlugin {
 	constructor() {

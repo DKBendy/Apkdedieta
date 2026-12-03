@@ -15,10 +15,6 @@
       "smallIcon": "ic_stat_nutriflow",
       "iconColor": "#10b981",
       "sound": "default"
-    },
-    "FirebaseAuthentication": {
-      "skipNativeAuth": true,
-      "providers": ["google.com"]
     }
   }
 }

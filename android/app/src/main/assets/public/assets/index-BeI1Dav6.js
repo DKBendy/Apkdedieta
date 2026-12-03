@@ -12063,7 +12063,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-qE26BaIc.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-BdUNwSiH.js").then((m) => new m.AppWeb()), []) });
 // node_modules/lucide-react/dist/esm/shared/src/utils.js
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -22707,14 +22707,14 @@ var Wt$1 = ["times"];
 	}, t.loadImageFile = t.loadFile;
 }(E.API), function(e) {
 	function r() {
-		return (n.html2canvas ? Promise.resolve(n.html2canvas) : __vitePreload(() => import("./html2canvas-Dg9_cK2W.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
+		return (n.html2canvas ? Promise.resolve(n.html2canvas) : __vitePreload(() => import("./html2canvas-DrINhPlm.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load html2canvas: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
 		}));
 	}
 	function i() {
-		return (n.DOMPurify ? Promise.resolve(n.DOMPurify) : __vitePreload(() => import("./purify-CQs1RRJr.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
+		return (n.DOMPurify ? Promise.resolve(n.DOMPurify) : __vitePreload(() => import("./purify-8Rdic92t.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load dompurify: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
@@ -31561,7 +31561,7 @@ function ee(t) {
 	* ====================================================================
 	*/
 	function e() {
-		return (n.canvg ? Promise.resolve(n.canvg) : __vitePreload(() => import("./index.es-ids8b_7s.js"), [])).catch((function(t) {
+		return (n.canvg ? Promise.resolve(n.canvg) : __vitePreload(() => import("./index.es-ChI8JD1v.js"), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load canvg: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
@@ -34818,7 +34818,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-CGnjseB_.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-N40uZ60H.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/utils/notifications.ts
 var WATER_ACTION_TYPE_ID = "WATER_REMINDER_ACTIONS";
 var WATER_ACTION_ADD_200 = "ADD_WATER_200";
@@ -37236,7 +37236,7 @@ var WifiEncryptionType;
 	WifiEncryptionType[WifiEncryptionType["WPA"] = 3] = "WPA";
 })(WifiEncryptionType || (WifiEncryptionType = {}));
 // node_modules/@capacitor-mlkit/barcode-scanning/dist/esm/index.js
-var BarcodeScanner = registerPlugin("BarcodeScanner", { web: () => __vitePreload(() => import("./web-Du4qOVeP.js").then((m) => new m.BarcodeScannerWeb()), []) });
+var BarcodeScanner = registerPlugin("BarcodeScanner", { web: () => __vitePreload(() => import("./web-BkaeW_oz.js").then((m) => new m.BarcodeScannerWeb()), []) });
 // src/utils/barcodeScanner.ts
 var FOOD_BARCODE_FORMATS = [
 	BarcodeFormat.Ean13,
@@ -60166,9 +60166,6 @@ function _makeTaggedError(auth, code, response) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-function isV2(grecaptcha) {
-	return grecaptcha !== void 0 && grecaptcha.getResponse !== void 0;
-}
 function isEnterprise(grecaptcha) {
 	return grecaptcha !== void 0 && grecaptcha.enterprise !== void 0;
 }
@@ -60232,9 +60229,6 @@ var RecaptchaConfig = class {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-async function getRecaptchaParams(auth) {
-	return (await _performApiRequest(auth, "GET", "/v1/recaptchaParams")).recaptchaSiteKey || "";
-}
 async function getRecaptchaConfig(auth, request) {
 	return _performApiRequest(auth, "GET", "/v2/recaptchaConfig", _addTidIfNecessary(auth, request));
 }
@@ -60256,9 +60250,6 @@ async function getRecaptchaConfig(auth, request) {
 */
 async function deleteAccount(auth, request) {
 	return _performApiRequest(auth, "POST", "/v1/accounts:delete", request);
-}
-async function deleteLinkedAccounts(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:update", request);
 }
 async function getAccountInfo(auth, request) {
 	return _performApiRequest(auth, "POST", "/v1/accounts:lookup", request);
@@ -61839,9 +61830,6 @@ function _setExternalJSProvider(p) {
 function _loadJS(url) {
 	return externalJSProvider.loadJS(url);
 }
-function _recaptchaV2ScriptUrl() {
-	return externalJSProvider.recaptchaV2Script;
-}
 function _recaptchaEnterpriseScriptUrl() {
 	return externalJSProvider.recaptchaEnterpriseScript;
 }
@@ -61867,36 +61855,6 @@ function _generateCallbackName(prefix) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-var _SOLVE_TIME_MS = 500;
-var _EXPIRATION_TIME_MS = 6e4;
-var _WIDGET_ID_START = 1e12;
-var MockReCaptcha = class {
-	constructor(auth) {
-		this.auth = auth;
-		this.counter = _WIDGET_ID_START;
-		this._widgets = /* @__PURE__ */ new Map();
-	}
-	render(container, parameters) {
-		const id = this.counter;
-		this._widgets.set(id, new MockWidget(container, this.auth.name, parameters || {}));
-		this.counter++;
-		return id;
-	}
-	reset(optWidgetId) {
-		const id = optWidgetId || _WIDGET_ID_START;
-		this._widgets.get(id)?.delete();
-		this._widgets.delete(id);
-	}
-	getResponse(optWidgetId) {
-		const id = optWidgetId || _WIDGET_ID_START;
-		return this._widgets.get(id)?.getResponse() || "";
-	}
-	async execute(optWidgetId) {
-		const id = optWidgetId || _WIDGET_ID_START;
-		this._widgets.get(id)?.execute();
-		return "";
-	}
-};
 var MockGreCAPTCHATopLevel = class {
 	constructor() {
 		this.enterprise = new MockGreCAPTCHA();
@@ -61922,64 +61880,6 @@ var MockGreCAPTCHA = class {
 		return "";
 	}
 };
-var MockWidget = class {
-	constructor(containerOrId, appName, params) {
-		this.params = params;
-		this.timerId = null;
-		this.deleted = false;
-		this.responseToken = null;
-		this.clickHandler = () => {
-			this.execute();
-		};
-		const container = typeof containerOrId === "string" ? document.getElementById(containerOrId) : containerOrId;
-		_assert(container, "argument-error", { appName });
-		this.container = container;
-		this.isVisible = this.params.size !== "invisible";
-		if (this.isVisible) this.execute();
-		else this.container.addEventListener("click", this.clickHandler);
-	}
-	getResponse() {
-		this.checkIfDeleted();
-		return this.responseToken;
-	}
-	delete() {
-		this.checkIfDeleted();
-		this.deleted = true;
-		if (this.timerId) {
-			clearTimeout(this.timerId);
-			this.timerId = null;
-		}
-		this.container.removeEventListener("click", this.clickHandler);
-	}
-	execute() {
-		this.checkIfDeleted();
-		if (this.timerId) return;
-		this.timerId = window.setTimeout(() => {
-			this.responseToken = generateRandomAlphaNumericString(50);
-			const { callback, "expired-callback": expiredCallback } = this.params;
-			if (callback) try {
-				callback(this.responseToken);
-			} catch (e) {}
-			this.timerId = window.setTimeout(() => {
-				this.timerId = null;
-				this.responseToken = null;
-				if (expiredCallback) try {
-					expiredCallback();
-				} catch (e) {}
-				if (this.isVisible) this.execute();
-			}, _EXPIRATION_TIME_MS);
-		}, _SOLVE_TIME_MS);
-	}
-	checkIfDeleted() {
-		if (this.deleted) throw new Error("reCAPTCHA mock was already deleted!");
-	}
-};
-function generateRandomAlphaNumericString(len) {
-	const chars = [];
-	const allowedChars = "1234567890abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	for (let i = 0; i < len; i++) chars.push(allowedChars.charAt(Math.floor(Math.random() * 62)));
-	return chars.join("");
-}
 /**
 * @license
 * Copyright 2022 Google LLC
@@ -62396,17 +62296,8 @@ var AuthCredential = class {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-async function resetPassword(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:resetPassword", _addTidIfNecessary(auth, request));
-}
-async function updateEmailPassword(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:update", request);
-}
 async function linkEmailPassword(auth, request) {
 	return _performApiRequest(auth, "POST", "/v1/accounts:signUp", request);
-}
-async function applyActionCode$1(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:update", _addTidIfNecessary(auth, request));
 }
 /**
 * @license
@@ -62426,21 +62317,6 @@ async function applyActionCode$1(auth, request) {
 */
 async function signInWithPassword(auth, request) {
 	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPassword", _addTidIfNecessary(auth, request));
-}
-async function sendOobCode(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:sendOobCode", _addTidIfNecessary(auth, request));
-}
-async function sendEmailVerification$1(auth, request) {
-	return sendOobCode(auth, request);
-}
-async function sendPasswordResetEmail$1(auth, request) {
-	return sendOobCode(auth, request);
-}
-async function sendSignInLinkToEmail$1(auth, request) {
-	return sendOobCode(auth, request);
-}
-async function verifyAndChangeEmail(auth, request) {
-	return sendOobCode(auth, request);
 }
 /**
 * @license
@@ -63108,126 +62984,6 @@ var BaseOAuthProvider = class extends FederatedAuthProvider {
 	}
 };
 /**
-* Provider for generating generic {@link OAuthCredential}.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new OAuthProvider('google.com');
-* // Start a sign in process for an unauthenticated user.
-* provider.addScope('profile');
-* provider.addScope('email');
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a OAuth Access Token for the provider.
-*   const credential = provider.credentialFromResult(auth, result);
-*   const token = credential.accessToken;
-* }
-* ```
-*
-* @example
-* ```javascript
-* // Sign in using a popup.
-* const provider = new OAuthProvider('google.com');
-* provider.addScope('profile');
-* provider.addScope('email');
-* const result = await signInWithPopup(auth, provider);
-*
-* // The signed-in user info.
-* const user = result.user;
-* // This gives you a OAuth Access Token for the provider.
-* const credential = provider.credentialFromResult(auth, result);
-* const token = credential.accessToken;
-* ```
-* @public
-*/
-var OAuthProvider = class OAuthProvider extends BaseOAuthProvider {
-	/**
-	* Creates an {@link OAuthCredential} from a JSON string or a plain object.
-	* @param json - A plain object or a JSON string
-	*/
-	static credentialFromJSON(json) {
-		const obj = typeof json === "string" ? JSON.parse(json) : json;
-		_assert("providerId" in obj && "signInMethod" in obj, "argument-error");
-		return OAuthCredential._fromParams(obj);
-	}
-	/**
-	* Creates a {@link OAuthCredential} from a generic OAuth provider's access token or ID token.
-	*
-	* @remarks
-	* The raw nonce is required when an ID token with a nonce field is provided. The SHA-256 hash of
-	* the raw nonce must match the nonce field in the ID token.
-	*
-	* @example
-	* ```javascript
-	* // `googleUser` from the onsuccess Google Sign In callback.
-	* // Initialize a generate OAuth provider with a `google.com` providerId.
-	* const provider = new OAuthProvider('google.com');
-	* const credential = provider.credential({
-	*   idToken: googleUser.getAuthResponse().id_token,
-	* });
-	* const result = await signInWithCredential(credential);
-	* ```
-	*
-	* @param params - Either the options object containing the ID token, access token and raw nonce
-	* or the ID token string.
-	*/
-	credential(params) {
-		return this._credential({
-			...params,
-			nonce: params.rawNonce
-		});
-	}
-	/** An internal credential method that accepts more permissive options */
-	_credential(params) {
-		_assert(params.idToken || params.accessToken, "argument-error");
-		return OAuthCredential._fromParams({
-			...params,
-			providerId: this.providerId,
-			signInMethod: this.providerId
-		});
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link UserCredential}.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromResult(userCredential) {
-		return OAuthProvider.oauthCredentialFromTaggedObject(userCredential);
-	}
-	/**
-	* Used to extract the underlying {@link OAuthCredential} from a {@link AuthError} which was
-	* thrown during a sign-in, link, or reauthenticate operation.
-	*
-	* @param userCredential - The user credential.
-	*/
-	static credentialFromError(error) {
-		return OAuthProvider.oauthCredentialFromTaggedObject(error.customData || {});
-	}
-	static oauthCredentialFromTaggedObject({ _tokenResponse: tokenResponse }) {
-		if (!tokenResponse) return null;
-		const { oauthIdToken, oauthAccessToken, oauthTokenSecret, pendingToken, nonce, providerId } = tokenResponse;
-		if (!oauthAccessToken && !oauthTokenSecret && !oauthIdToken && !pendingToken) return null;
-		if (!providerId) return null;
-		try {
-			return new OAuthProvider(providerId)._credential({
-				idToken: oauthIdToken,
-				accessToken: oauthAccessToken,
-				nonce,
-				pendingToken
-			});
-		} catch (e) {
-			return null;
-		}
-	}
-};
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -63709,9 +63465,6 @@ TwitterAuthProvider.PROVIDER_ID = "twitter.com";
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-async function signUp(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signUp", _addTidIfNecessary(auth, request));
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63778,34 +63531,6 @@ function providerIdForResponse(response) {
 * limitations under the License.
 */
 /**
-* Asynchronously signs in as an anonymous user.
-*
-* @remarks
-* If there is already an anonymous user signed in, that user will be returned; otherwise, a
-* new anonymous user identity will be created and returned.
-*
-* This method is not supported by {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @param auth - The {@link Auth} instance.
-*
-* @public
-*/
-async function signInAnonymously(auth) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	await authInternal._initializationPromise;
-	if (authInternal.currentUser?.isAnonymous) return new UserCredentialImpl({
-		user: authInternal.currentUser,
-		providerId: null,
-		operationType: "signIn"
-	});
-	const response = await signUp(authInternal, { returnSecureToken: true });
-	const userCredential = await UserCredentialImpl._fromIdTokenResponse(authInternal, "signIn", response, true);
-	await authInternal._updateCurrentUser(userCredential.user);
-	return userCredential;
-}
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -63861,12 +63586,6 @@ function _processCredentialSavingMfaContextIfNecessary(auth, operationType, cred
 * limitations under the License.
 */
 /**
-* Takes a set of UserInfo provider data and converts it to a set of names
-*/
-function providerDataAsNames(providerData) {
-	return new Set(providerData.map(({ providerId }) => providerId).filter((pid) => !!pid));
-}
-/**
 * @license
 * Copyright 2019 Google LLC
 *
@@ -63882,36 +63601,9 @@ function providerDataAsNames(providerData) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-/**
-* Unlinks a provider from a user account.
-*
-* @param user - The user.
-* @param providerId - The provider to unlink.
-*
-* @public
-*/
-async function unlink(user, providerId) {
-	const userInternal = getModularInstance(user);
-	await _assertLinkedStatus(true, userInternal, providerId);
-	const { providerUserInfo } = await deleteLinkedAccounts(userInternal.auth, {
-		idToken: await userInternal.getIdToken(),
-		deleteProvider: [providerId]
-	});
-	const providersLeft = providerDataAsNames(providerUserInfo || []);
-	userInternal.providerData = userInternal.providerData.filter((pd) => providersLeft.has(pd.providerId));
-	if (!providersLeft.has("phone")) userInternal.phoneNumber = null;
-	await userInternal.auth._persistUserIfCurrent(userInternal);
-	return userInternal;
-}
 async function _link$1(user, credential, bypassAuthState = false) {
 	const response = await _logoutIfInvalidated(user, credential._linkToIdToken(user.auth, await user.getIdToken()), bypassAuthState);
 	return UserCredentialImpl._forOperation(user, "link", response);
-}
-async function _assertLinkedStatus(expected, user, provider) {
-	await _reloadWithoutSaving(user);
-	const providerIds = providerDataAsNames(user.providerData);
-	const code = expected === false ? "provider-already-linked" : "no-such-provider";
-	_assert(providerIds.has(provider) === expected, user.auth, code);
 }
 /**
 * @license
@@ -63971,58 +63663,6 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 	return userCredential;
 }
 /**
-* Asynchronously signs in with the given credentials.
-*
-* @remarks
-* An {@link AuthProvider} can be used to generate the credential.
-*
-* This method is not supported by {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @param auth - The {@link Auth} instance.
-* @param credential - The auth credential.
-*
-* @public
-*/
-async function signInWithCredential(auth, credential) {
-	return _signInWithCredential(_castAuth(auth), credential);
-}
-/**
-* Links the user account with the given credentials.
-*
-* @remarks
-* An {@link AuthProvider} can be used to generate the credential.
-*
-* @param user - The user.
-* @param credential - The auth credential.
-*
-* @public
-*/
-async function linkWithCredential(user, credential) {
-	const userInternal = getModularInstance(user);
-	await _assertLinkedStatus(false, userInternal, credential.providerId);
-	return _link$1(userInternal, credential);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-async function signInWithCustomToken$1(auth, request) {
-	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithCustomToken", _addTidIfNecessary(auth, request));
-}
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -64039,35 +63679,21 @@ async function signInWithCustomToken$1(auth, request) {
 * limitations under the License.
 */
 /**
-* Asynchronously signs in using a custom token.
+* @license
+* Copyright 2020 Google LLC
 *
-* @remarks
-* Custom tokens are used to integrate Firebase Auth with existing auth systems, and must
-* be generated by an auth backend using the
-* {@link https://firebase.google.com/docs/reference/admin/node/admin.auth.Auth#createcustomtoken | createCustomToken}
-* method in the {@link https://firebase.google.com/docs/auth/admin | Admin SDK} .
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
 *
-* Fails with an error if the token is invalid, expired, or not accepted by the Firebase Auth service.
+*   http://www.apache.org/licenses/LICENSE-2.0
 *
-* This method is not supported by {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @param auth - The {@link Auth} instance.
-* @param customToken - The custom token to sign in with.
-*
-* @public
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
 */
-async function signInWithCustomToken(auth, customToken) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	const response = await signInWithCustomToken$1(authInternal, {
-		token: customToken,
-		returnSecureToken: true
-	});
-	const cred = await UserCredentialImpl._fromIdTokenResponse(authInternal, "signIn", response);
-	await authInternal._updateCurrentUser(cred.user);
-	return cred;
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -64100,25 +63726,6 @@ async function signInWithCustomToken(auth, customToken) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-function _setActionCodeSettingsOnRequest(auth, request, actionCodeSettings) {
-	_assert(actionCodeSettings.url?.length > 0, auth, "invalid-continue-uri");
-	_assert(typeof actionCodeSettings.dynamicLinkDomain === "undefined" || actionCodeSettings.dynamicLinkDomain.length > 0, auth, "invalid-dynamic-link-domain");
-	_assert(typeof actionCodeSettings.linkDomain === "undefined" || actionCodeSettings.linkDomain.length > 0, auth, "invalid-hosting-link-domain");
-	request.continueUrl = actionCodeSettings.url;
-	request.dynamicLinkDomain = actionCodeSettings.dynamicLinkDomain;
-	request.linkDomain = actionCodeSettings.linkDomain;
-	request.canHandleCodeInApp = actionCodeSettings.handleCodeInApp;
-	if (actionCodeSettings.iOS) {
-		_assert(actionCodeSettings.iOS.bundleId.length > 0, auth, "missing-ios-bundle-id");
-		request.iOSBundleId = actionCodeSettings.iOS.bundleId;
-	}
-	if (actionCodeSettings.android) {
-		_assert(actionCodeSettings.android.packageName.length > 0, auth, "missing-android-pkg-name");
-		request.androidInstallApp = actionCodeSettings.android.installApp;
-		request.androidMinimumVersionCode = actionCodeSettings.android.minimumVersion;
-		request.androidPackageName = actionCodeSettings.android.packageName;
-	}
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -64136,162 +63743,21 @@ function _setActionCodeSettingsOnRequest(auth, request, actionCodeSettings) {
 * limitations under the License.
 */
 /**
-* Updates the password policy cached in the {@link Auth} instance if a policy is already
-* cached for the project or tenant.
+* @license
+* Copyright 2020 Google LLC
 *
-* @remarks
-* We only fetch the password policy if the password did not meet policy requirements and
-* there is an existing policy cached. A developer must call validatePassword at least
-* once for the cache to be automatically updated.
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
 *
-* @param auth - The {@link Auth} instance.
+*   http://www.apache.org/licenses/LICENSE-2.0
 *
-* @private
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
 */
-async function recachePasswordPolicy(auth) {
-	const authInternal = _castAuth(auth);
-	if (authInternal._getPasswordPolicyInternal()) await authInternal._updatePasswordPolicy();
-}
-/**
-* Sends a password reset email to the given email address. This method does not throw an error when
-* there's no user account with the given email address and
-* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
-* is enabled.
-*
-* @remarks
-* To complete the password reset, call {@link confirmPasswordReset} with the code supplied in
-* the email sent to the user, along with the new password specified by the user.
-*
-* @example
-* ```javascript
-* const actionCodeSettings = {
-*   url: 'https://www.example.com/?email=user@example.com',
-*   iOS: {
-*      bundleId: 'com.example.ios'
-*   },
-*   android: {
-*     packageName: 'com.example.android',
-*     installApp: true,
-*     minimumVersion: '12'
-*   },
-*   handleCodeInApp: true
-* };
-* await sendPasswordResetEmail(auth, 'user@example.com', actionCodeSettings);
-* // Obtain code from user.
-* await confirmPasswordReset('user@example.com', code);
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param email - The user's email address.
-* @param actionCodeSettings - The {@link ActionCodeSettings}.
-*
-* @public
-*/
-async function sendPasswordResetEmail(auth, email, actionCodeSettings) {
-	const authInternal = _castAuth(auth);
-	const request = {
-		requestType: "PASSWORD_RESET",
-		email,
-		clientType: "CLIENT_TYPE_WEB"
-	};
-	if (actionCodeSettings) _setActionCodeSettingsOnRequest(authInternal, request, actionCodeSettings);
-	await handleRecaptchaFlow(authInternal, request, "getOobCode", sendPasswordResetEmail$1, "EMAIL_PASSWORD_PROVIDER");
-}
-/**
-* Completes the password reset process, given a confirmation code and new password.
-*
-* @param auth - The {@link Auth} instance.
-* @param oobCode - A confirmation code sent to the user.
-* @param newPassword - The new password.
-*
-* @public
-*/
-async function confirmPasswordReset(auth, oobCode, newPassword) {
-	await resetPassword(getModularInstance(auth), {
-		oobCode,
-		newPassword
-	}).catch(async (error) => {
-		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
-		throw error;
-	});
-}
-/**
-* Applies a verification code sent to the user by email or other out-of-band mechanism.
-*
-* @param auth - The {@link Auth} instance.
-* @param oobCode - A verification code sent to the user.
-*
-* @public
-*/
-async function applyActionCode(auth, oobCode) {
-	await applyActionCode$1(getModularInstance(auth), { oobCode });
-}
-/**
-* Creates a new user account associated with the specified email address and password.
-*
-* @remarks
-* On successful creation of the user account, this user will also be signed in to your application.
-*
-* User account creation can fail if the account already exists or the password is invalid.
-*
-* This method is not supported on {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* Note: The email address acts as a unique identifier for the user and enables an email-based
-* password reset. This function will create a new user account and set the initial user password.
-*
-* @param auth - The {@link Auth} instance.
-* @param email - The user's email address.
-* @param password - The user's chosen password.
-*
-* @public
-*/
-async function createUserWithEmailAndPassword(auth, email, password) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	const response = await handleRecaptchaFlow(authInternal, {
-		returnSecureToken: true,
-		email,
-		password,
-		clientType: "CLIENT_TYPE_WEB"
-	}, "signUpPassword", signUp, "EMAIL_PASSWORD_PROVIDER").catch((error) => {
-		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
-		throw error;
-	});
-	const userCredential = await UserCredentialImpl._fromIdTokenResponse(authInternal, "signIn", response);
-	await authInternal._updateCurrentUser(userCredential.user);
-	return userCredential;
-}
-/**
-* Asynchronously signs in using an email and password.
-*
-* @remarks
-* Fails with an error if the email address and password do not match. When
-* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
-* is enabled, this method fails with "auth/invalid-credential" in case of an invalid
-* email/password.
-*
-* This method is not supported on {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* Note: The user's password is NOT the password used to access the user's email account. The
-* email address serves as a unique identifier for the user, and the password is used to access
-* the user's account in your Firebase project. See also: {@link createUserWithEmailAndPassword}.
-*
-*
-* @param auth - The {@link Auth} instance.
-* @param email - The users email address.
-* @param password - The users password.
-*
-* @public
-*/
-function signInWithEmailAndPassword(auth, email, password) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	return signInWithCredential(getModularInstance(auth), EmailAuthProvider.credential(email, password)).catch(async (error) => {
-		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
-		throw error;
-	});
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -64309,117 +63775,6 @@ function signInWithEmailAndPassword(auth, email, password) {
 * limitations under the License.
 */
 /**
-* Sends a sign-in email link to the user with the specified email.
-*
-* @remarks
-* The sign-in operation has to always be completed in the app unlike other out of band email
-* actions (password reset and email verifications). This is because, at the end of the flow,
-* the user is expected to be signed in and their Auth state persisted within the app.
-*
-* To complete sign in with the email link, call {@link signInWithEmailLink} with the email
-* address and the email link supplied in the email sent to the user.
-*
-* @example
-* ```javascript
-* const actionCodeSettings = {
-*   url: 'https://www.example.com/?email=user@example.com',
-*   iOS: {
-*      bundleId: 'com.example.ios'
-*   },
-*   android: {
-*     packageName: 'com.example.android',
-*     installApp: true,
-*     minimumVersion: '12'
-*   },
-*   handleCodeInApp: true
-* };
-* await sendSignInLinkToEmail(auth, 'user@example.com', actionCodeSettings);
-* // Obtain emailLink from the user.
-* if(isSignInWithEmailLink(auth, emailLink)) {
-*   await signInWithEmailLink(auth, 'user@example.com', emailLink);
-* }
-* ```
-*
-* @param authInternal - The {@link Auth} instance.
-* @param email - The user's email address.
-* @param actionCodeSettings - The {@link ActionCodeSettings}.
-*
-* @public
-*/
-async function sendSignInLinkToEmail(auth, email, actionCodeSettings) {
-	const authInternal = _castAuth(auth);
-	const request = {
-		requestType: "EMAIL_SIGNIN",
-		email,
-		clientType: "CLIENT_TYPE_WEB"
-	};
-	function setActionCodeSettings(request, actionCodeSettings) {
-		_assert(actionCodeSettings.handleCodeInApp, authInternal, "argument-error");
-		if (actionCodeSettings) _setActionCodeSettingsOnRequest(authInternal, request, actionCodeSettings);
-	}
-	setActionCodeSettings(request, actionCodeSettings);
-	await handleRecaptchaFlow(authInternal, request, "getOobCode", sendSignInLinkToEmail$1, "EMAIL_PASSWORD_PROVIDER");
-}
-/**
-* Checks if an incoming link is a sign-in with email link suitable for {@link signInWithEmailLink}.
-*
-* @param auth - The {@link Auth} instance.
-* @param emailLink - The link sent to the user's email address.
-*
-* @public
-*/
-function isSignInWithEmailLink(auth, emailLink) {
-	return ActionCodeURL.parseLink(emailLink)?.operation === "EMAIL_SIGNIN";
-}
-/**
-* Asynchronously signs in using an email and sign-in email link.
-*
-* @remarks
-* If no link is passed, the link is inferred from the current URL.
-*
-* Fails with an error if the email address is invalid or OTP in email link expires.
-*
-* This method is not supported by {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* Note: Confirm the link is a sign-in email link before calling this method firebase.auth.Auth.isSignInWithEmailLink.
-*
-* @example
-* ```javascript
-* const actionCodeSettings = {
-*   url: 'https://www.example.com/?email=user@example.com',
-*   iOS: {
-*      bundleId: 'com.example.ios'
-*   },
-*   android: {
-*     packageName: 'com.example.android',
-*     installApp: true,
-*     minimumVersion: '12'
-*   },
-*   handleCodeInApp: true
-* };
-* await sendSignInLinkToEmail(auth, 'user@example.com', actionCodeSettings);
-* // Obtain emailLink from the user.
-* if(isSignInWithEmailLink(auth, emailLink)) {
-*   await signInWithEmailLink(auth, 'user@example.com', emailLink);
-* }
-* ```
-*
-*
-* @param auth - The {@link Auth} instance.
-* @param email - The user's email address.
-* @param emailLink - The link sent to the user's email address.
-*
-* @public
-*/
-async function signInWithEmailLink(auth, email, emailLink) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authModular = getModularInstance(auth);
-	const credential = EmailAuthProvider.credentialWithLink(email, emailLink || _getCurrentUrl());
-	_assert(credential._tenantId === (authModular.tenantId || null), authModular, "tenant-id-mismatch");
-	return signInWithCredential(authModular, credential);
-}
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -64435,9 +63790,6 @@ async function signInWithEmailLink(auth, email, emailLink) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-async function createAuthUri(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:createAuthUri", _addTidIfNecessary(auth, request));
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -64455,119 +63807,6 @@ async function createAuthUri(auth, request) {
 * limitations under the License.
 */
 /**
-* Gets the list of possible sign in methods for the given email address. This method returns an
-* empty list when
-* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
-* is enabled, irrespective of the number of authentication methods available for the given email.
-*
-* @remarks
-* This is useful to differentiate methods of sign-in for the same provider, eg.
-* {@link EmailAuthProvider} which has 2 methods of sign-in,
-* {@link SignInMethod}.EMAIL_PASSWORD and
-* {@link SignInMethod}.EMAIL_LINK.
-*
-* @param auth - The {@link Auth} instance.
-* @param email - The user's email address.
-*
-* Deprecated. Migrating off of this method is recommended as a security best-practice.
-* Learn more in the Identity Platform documentation for
-* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}.
-* @public
-*/
-async function fetchSignInMethodsForEmail(auth, email) {
-	const request = {
-		identifier: email,
-		continueUri: _isHttpOrHttps() ? _getCurrentUrl() : "http://localhost"
-	};
-	const { signinMethods } = await createAuthUri(getModularInstance(auth), request);
-	return signinMethods || [];
-}
-/**
-* Sends a verification email to a user.
-*
-* @remarks
-* The verification process is completed by calling {@link applyActionCode}.
-*
-* @example
-* ```javascript
-* const actionCodeSettings = {
-*   url: 'https://www.example.com/?email=user@example.com',
-*   iOS: {
-*      bundleId: 'com.example.ios'
-*   },
-*   android: {
-*     packageName: 'com.example.android',
-*     installApp: true,
-*     minimumVersion: '12'
-*   },
-*   handleCodeInApp: true
-* };
-* await sendEmailVerification(user, actionCodeSettings);
-* // Obtain code from the user.
-* await applyActionCode(auth, code);
-* ```
-*
-* @param user - The user.
-* @param actionCodeSettings - The {@link ActionCodeSettings}.
-*
-* @public
-*/
-async function sendEmailVerification(user, actionCodeSettings) {
-	const userInternal = getModularInstance(user);
-	const request = {
-		requestType: "VERIFY_EMAIL",
-		idToken: await user.getIdToken()
-	};
-	if (actionCodeSettings) _setActionCodeSettingsOnRequest(userInternal.auth, request, actionCodeSettings);
-	const { email } = await sendEmailVerification$1(userInternal.auth, request);
-	if (email !== user.email) await user.reload();
-}
-/**
-* Sends a verification email to a new email address.
-*
-* @remarks
-* The user's email will be updated to the new one after being verified.
-*
-* If you have a custom email action handler, you can complete the verification process by calling
-* {@link applyActionCode}.
-*
-* @example
-* ```javascript
-* const actionCodeSettings = {
-*   url: 'https://www.example.com/?email=user@example.com',
-*   iOS: {
-*      bundleId: 'com.example.ios'
-*   },
-*   android: {
-*     packageName: 'com.example.android',
-*     installApp: true,
-*     minimumVersion: '12'
-*   },
-*   handleCodeInApp: true
-* };
-* await verifyBeforeUpdateEmail(user, 'newemail@example.com', actionCodeSettings);
-* // Obtain code from the user.
-* await applyActionCode(auth, code);
-* ```
-*
-* @param user - The user.
-* @param newEmail - The new email address to be verified before update.
-* @param actionCodeSettings - The {@link ActionCodeSettings}.
-*
-* @public
-*/
-async function verifyBeforeUpdateEmail(user, newEmail, actionCodeSettings) {
-	const userInternal = getModularInstance(user);
-	const request = {
-		requestType: "VERIFY_AND_CHANGE_EMAIL",
-		idToken: await user.getIdToken(),
-		newEmail
-	};
-	if (actionCodeSettings) _setActionCodeSettingsOnRequest(userInternal.auth, request, actionCodeSettings);
-	const { email } = await verifyAndChangeEmail(userInternal.auth, request);
-	if (email !== user.email) await user.reload();
-}
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -64583,109 +63822,6 @@ async function verifyBeforeUpdateEmail(user, newEmail, actionCodeSettings) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-async function updateProfile$1(auth, request) {
-	return _performApiRequest(auth, "POST", "/v1/accounts:update", request);
-}
-/**
-* @license
-* Copyright 2020 Google LLC
-*
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
-*
-*   http://www.apache.org/licenses/LICENSE-2.0
-*
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
-*/
-/**
-* Updates a user's profile data.
-*
-* @param user - The user.
-* @param profile - The profile's `displayName` and `photoURL` to update.
-*
-* @public
-*/
-async function updateProfile(user, profile) {
-	const { displayName, photoURL: photoUrl } = profile;
-	if (displayName === void 0 && photoUrl === void 0) return;
-	const userInternal = getModularInstance(user);
-	const profileRequest = {
-		idToken: await userInternal.getIdToken(),
-		displayName,
-		photoUrl,
-		returnSecureToken: true
-	};
-	const response = await _logoutIfInvalidated(userInternal, updateProfile$1(userInternal.auth, profileRequest));
-	userInternal.displayName = response.displayName || null;
-	userInternal.photoURL = response.photoUrl || null;
-	const passwordProvider = userInternal.providerData.find(({ providerId }) => providerId === "password");
-	if (passwordProvider) {
-		passwordProvider.displayName = userInternal.displayName;
-		passwordProvider.photoURL = userInternal.photoURL;
-	}
-	await userInternal._updateTokensIfNecessary(response);
-}
-/**
-* Updates the user's email address.
-*
-* @remarks
-* An email will be sent to the original email address (if it was set) that allows to revoke the
-* email address change, in order to protect them from account hijacking.
-*
-* This method is not supported on any {@link User} signed in by {@link Auth} instances
-* created with a {@link @firebase/app#FirebaseServerApp}.
-*
-* Important: this is a security sensitive operation that requires the user to have recently signed
-* in. If this requirement isn't met, ask the user to authenticate again and then call
-* {@link reauthenticateWithCredential}.
-*
-* @param user - The user.
-* @param newEmail - The new email address.
-*
-* Throws "auth/operation-not-allowed" error when
-* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
-* is enabled.
-* Deprecated - Use {@link verifyBeforeUpdateEmail} instead.
-*
-* @public
-*/
-function updateEmail(user, newEmail) {
-	const userInternal = getModularInstance(user);
-	if (_isFirebaseServerApp(userInternal.auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(userInternal.auth));
-	return updateEmailOrPassword(userInternal, newEmail, null);
-}
-/**
-* Updates the user's password.
-*
-* @remarks
-* Important: this is a security sensitive operation that requires the user to have recently signed
-* in. If this requirement isn't met, ask the user to authenticate again and then call
-* {@link reauthenticateWithCredential}.
-*
-* @param user - The user.
-* @param newPassword - The new password.
-*
-* @public
-*/
-function updatePassword(user, newPassword) {
-	return updateEmailOrPassword(getModularInstance(user), null, newPassword);
-}
-async function updateEmailOrPassword(user, email, password) {
-	const { auth } = user;
-	const request = {
-		idToken: await user.getIdToken(),
-		returnSecureToken: true
-	};
-	if (email) request.email = email;
-	if (password) request.password = password;
-	const response = await _logoutIfInvalidated(user, updateEmailPassword(auth, request));
-	await user._updateTokensIfNecessary(response, true);
-}
 /**
 * @license
 * Copyright 2019 Google LLC
@@ -64703,79 +63839,6 @@ async function updateEmailOrPassword(user, email, password) {
 * limitations under the License.
 */
 /**
-* Parse the `AdditionalUserInfo` from the ID token response.
-*
-*/
-function _fromIdTokenResponse(idTokenResponse) {
-	if (!idTokenResponse) return null;
-	const { providerId } = idTokenResponse;
-	const profile = idTokenResponse.rawUserInfo ? JSON.parse(idTokenResponse.rawUserInfo) : {};
-	const isNewUser = idTokenResponse.isNewUser || idTokenResponse.kind === "identitytoolkit#SignupNewUserResponse";
-	if (!providerId && idTokenResponse?.idToken) {
-		const signInProvider = _parseToken(idTokenResponse.idToken)?.firebase?.["sign_in_provider"];
-		if (signInProvider) return new GenericAdditionalUserInfo(isNewUser, signInProvider !== "anonymous" && signInProvider !== "custom" ? signInProvider : null);
-	}
-	if (!providerId) return null;
-	switch (providerId) {
-		case "facebook.com": return new FacebookAdditionalUserInfo(isNewUser, profile);
-		case "github.com": return new GithubAdditionalUserInfo(isNewUser, profile);
-		case "google.com": return new GoogleAdditionalUserInfo(isNewUser, profile);
-		case "twitter.com": return new TwitterAdditionalUserInfo(isNewUser, profile, idTokenResponse.screenName || null);
-		case "custom":
-		case "anonymous": return new GenericAdditionalUserInfo(isNewUser, null);
-		default: return new GenericAdditionalUserInfo(isNewUser, providerId, profile);
-	}
-}
-var GenericAdditionalUserInfo = class {
-	constructor(isNewUser, providerId, profile = {}) {
-		this.isNewUser = isNewUser;
-		this.providerId = providerId;
-		this.profile = profile;
-	}
-};
-var FederatedAdditionalUserInfoWithUsername = class extends GenericAdditionalUserInfo {
-	constructor(isNewUser, providerId, profile, username) {
-		super(isNewUser, providerId, profile);
-		this.username = username;
-	}
-};
-var FacebookAdditionalUserInfo = class extends GenericAdditionalUserInfo {
-	constructor(isNewUser, profile) {
-		super(isNewUser, "facebook.com", profile);
-	}
-};
-var GithubAdditionalUserInfo = class extends FederatedAdditionalUserInfoWithUsername {
-	constructor(isNewUser, profile) {
-		super(isNewUser, "github.com", profile, typeof profile?.login === "string" ? profile?.login : null);
-	}
-};
-var GoogleAdditionalUserInfo = class extends GenericAdditionalUserInfo {
-	constructor(isNewUser, profile) {
-		super(isNewUser, "google.com", profile);
-	}
-};
-var TwitterAdditionalUserInfo = class extends FederatedAdditionalUserInfoWithUsername {
-	constructor(isNewUser, profile, screenName) {
-		super(isNewUser, "twitter.com", profile, screenName);
-	}
-};
-/**
-* Extracts provider specific {@link AdditionalUserInfo} for the given credential.
-*
-* @param userCredential - The user credential.
-*
-* @public
-*/
-function getAdditionalUserInfo(userCredential) {
-	const { user, _tokenResponse } = userCredential;
-	if (user.isAnonymous && !_tokenResponse) return {
-		providerId: null,
-		isNewUser: false,
-		profile: null
-	};
-	return _fromIdTokenResponse(_tokenResponse);
-}
-/**
 * @license
 * Copyright 2020 Google LLC
 *
@@ -64791,33 +63854,6 @@ function getAdditionalUserInfo(userCredential) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-/**
-* Changes the type of persistence on the {@link Auth} instance for the currently saved
-* `Auth` session and applies this type of persistence for future sign-in requests, including
-* sign-in with redirect requests.
-*
-* @remarks
-* This makes it easy for a user signing in to specify whether their session should be
-* remembered or not. It also makes it easier to never persist the `Auth` state for applications
-* that are shared by other users or have sensitive data.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* setPersistence(auth, browserSessionPersistence);
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param persistence - The {@link Persistence} to use.
-* @returns A `Promise` that resolves once the persistence change has completed
-*
-* @public
-*/
-function setPersistence(auth, persistence) {
-	return getModularInstance(auth).setPersistence(persistence);
-}
 /**
 * Adds an observer for changes to the signed-in user's ID token.
 *
@@ -64881,32 +63917,6 @@ function onAuthStateChanged(auth, nextOrObserver, error, completed) {
 */
 function signOut(auth) {
 	return getModularInstance(auth).signOut();
-}
-/**
-* Revokes the given access token. Currently only supports Apple OAuth access tokens.
-*
-* @param auth - The {@link Auth} instance.
-* @param token - The Apple OAuth access token.
-*
-* @public
-*/
-function revokeAccessToken(auth, token) {
-	return _castAuth(auth).revokeAccessToken(token);
-}
-/**
-* Deletes and signs out the user.
-*
-* @remarks
-* Important: this is a security-sensitive operation that requires the user to have recently
-* signed in. If this requirement isn't met, ask the user to authenticate again and then call
-* {@link reauthenticateWithCredential}.
-*
-* @param user - The user.
-*
-* @public
-*/
-async function deleteUser(user) {
-	return getModularInstance(user).delete();
 }
 /**
 * @license
@@ -66004,72 +65014,8 @@ function finalizeSignInTotpMfa(auth, request) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-var _JSLOAD_CALLBACK = _generateCallbackName("rcb");
-var NETWORK_TIMEOUT_DELAY = new Delay(3e4, 6e4);
-/**
-* Loader for the GReCaptcha library. There should only ever be one of this.
-*/
-var ReCaptchaLoaderImpl = class {
-	constructor() {
-		this.hostLanguage = "";
-		this.counter = 0;
-		/**
-		* Check for `render()` method. `window.grecaptcha` will exist if the Enterprise
-		* version of the ReCAPTCHA script was loaded by someone else (e.g. App Check) but
-		* `window.grecaptcha.render()` will not. Another load will add it.
-		*/
-		this.librarySeparatelyLoaded = !!_window().grecaptcha?.render;
-	}
-	load(auth, hl = "") {
-		_assert(isHostLanguageValid(hl), auth, "argument-error");
-		if (this.shouldResolveImmediately(hl) && isV2(_window().grecaptcha)) return Promise.resolve(_window().grecaptcha);
-		return new Promise((resolve, reject) => {
-			const networkTimeout = _window().setTimeout(() => {
-				reject(_createError(auth, "network-request-failed"));
-			}, NETWORK_TIMEOUT_DELAY.get());
-			_window()[_JSLOAD_CALLBACK] = () => {
-				_window().clearTimeout(networkTimeout);
-				delete _window()[_JSLOAD_CALLBACK];
-				const recaptcha = _window().grecaptcha;
-				if (!recaptcha || !isV2(recaptcha)) {
-					reject(_createError(auth, "internal-error"));
-					return;
-				}
-				const render = recaptcha.render;
-				recaptcha.render = (container, params) => {
-					const widgetId = render(container, params);
-					this.counter++;
-					return widgetId;
-				};
-				this.hostLanguage = hl;
-				resolve(recaptcha);
-			};
-			_loadJS(`${_recaptchaV2ScriptUrl()}?${querystring({
-				onload: _JSLOAD_CALLBACK,
-				render: "explicit",
-				hl
-			})}`).catch(() => {
-				clearTimeout(networkTimeout);
-				reject(_createError(auth, "internal-error"));
-			});
-		});
-	}
-	clearedOneInstance() {
-		this.counter--;
-	}
-	shouldResolveImmediately(hl) {
-		return !!_window().grecaptcha?.render && (hl === this.hostLanguage || this.counter > 0 || this.librarySeparatelyLoaded);
-	}
-};
-function isHostLanguageValid(hl) {
-	return hl.length <= 6 && /^\s*[a-zA-Z0-9\-]*\s*$/.test(hl);
-}
-var MockReCaptchaLoaderImpl = class {
-	async load(auth) {
-		return new MockReCaptcha(auth);
-	}
-	clearedOneInstance() {}
-};
+_generateCallbackName("rcb");
+new Delay(3e4, 6e4);
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -66087,175 +65033,6 @@ var MockReCaptchaLoaderImpl = class {
 * limitations under the License.
 */
 var RECAPTCHA_VERIFIER_TYPE = "recaptcha";
-var DEFAULT_PARAMS = {
-	theme: "light",
-	type: "image"
-};
-/**
-* An {@link https://www.google.com/recaptcha/ | reCAPTCHA}-based application verifier.
-*
-* @remarks
-* `RecaptchaVerifier` does not work in a Node.js environment.
-*
-* @public
-*/
-var RecaptchaVerifier = class {
-	/**
-	* @param authExtern - The corresponding Firebase {@link Auth} instance.
-	*
-	* @param containerOrId - The reCAPTCHA container parameter.
-	*
-	* @remarks
-	* This has different meaning depending on whether the reCAPTCHA is hidden or visible. For a
-	* visible reCAPTCHA the container must be empty. If a string is used, it has to correspond to
-	* an element ID. The corresponding element must also must be in the DOM at the time of
-	* initialization.
-	*
-	* @param parameters - The optional reCAPTCHA parameters.
-	*
-	* @remarks
-	* Check the reCAPTCHA docs for a comprehensive list. All parameters are accepted except for
-	* the sitekey. Firebase Auth backend provisions a reCAPTCHA for each project and will
-	* configure this upon rendering. For an invisible reCAPTCHA, a size key must have the value
-	* 'invisible'.
-	*/
-	constructor(authExtern, containerOrId, parameters = { ...DEFAULT_PARAMS }) {
-		this.parameters = parameters;
-		/**
-		* The application verifier type.
-		*
-		* @remarks
-		* For a reCAPTCHA verifier, this is 'recaptcha'.
-		*/
-		this.type = RECAPTCHA_VERIFIER_TYPE;
-		this.destroyed = false;
-		this.widgetId = null;
-		this.tokenChangeListeners = /* @__PURE__ */ new Set();
-		this.renderPromise = null;
-		this.recaptcha = null;
-		this.auth = _castAuth(authExtern);
-		this.isInvisible = this.parameters.size === "invisible";
-		_assert(typeof document !== "undefined", this.auth, "operation-not-supported-in-this-environment");
-		const container = typeof containerOrId === "string" ? document.getElementById(containerOrId) : containerOrId;
-		_assert(container, this.auth, "argument-error");
-		this.container = container;
-		this.parameters.callback = this.makeTokenCallback(this.parameters.callback);
-		this._recaptchaLoader = this.auth.settings.appVerificationDisabledForTesting ? new MockReCaptchaLoaderImpl() : new ReCaptchaLoaderImpl();
-		this.validateStartingState();
-	}
-	/**
-	* Waits for the user to solve the reCAPTCHA and resolves with the reCAPTCHA token.
-	*
-	* @returns A Promise for the reCAPTCHA token.
-	*/
-	async verify() {
-		this.assertNotDestroyed();
-		const id = await this.render();
-		const recaptcha = this.getAssertedRecaptcha();
-		const response = recaptcha.getResponse(id);
-		if (response) return response;
-		return new Promise((resolve) => {
-			const tokenChange = (token) => {
-				if (!token) return;
-				this.tokenChangeListeners.delete(tokenChange);
-				resolve(token);
-			};
-			this.tokenChangeListeners.add(tokenChange);
-			if (this.isInvisible) recaptcha.execute(id);
-		});
-	}
-	/**
-	* Renders the reCAPTCHA widget on the page.
-	*
-	* @returns A Promise that resolves with the reCAPTCHA widget ID.
-	*/
-	render() {
-		try {
-			this.assertNotDestroyed();
-		} catch (e) {
-			return Promise.reject(e);
-		}
-		if (this.renderPromise) return this.renderPromise;
-		this.renderPromise = this.makeRenderPromise().catch((e) => {
-			this.renderPromise = null;
-			throw e;
-		});
-		return this.renderPromise;
-	}
-	/** @internal */
-	_reset() {
-		this.assertNotDestroyed();
-		if (this.widgetId !== null) this.getAssertedRecaptcha().reset(this.widgetId);
-	}
-	/**
-	* Clears the reCAPTCHA widget from the page and destroys the instance.
-	*/
-	clear() {
-		this.assertNotDestroyed();
-		this.destroyed = true;
-		this._recaptchaLoader.clearedOneInstance();
-		if (!this.isInvisible) this.container.childNodes.forEach((node) => {
-			this.container.removeChild(node);
-		});
-	}
-	validateStartingState() {
-		_assert(!this.parameters.sitekey, this.auth, "argument-error");
-		_assert(this.isInvisible || !this.container.hasChildNodes(), this.auth, "argument-error");
-		_assert(typeof document !== "undefined", this.auth, "operation-not-supported-in-this-environment");
-	}
-	makeTokenCallback(existing) {
-		return (token) => {
-			this.tokenChangeListeners.forEach((listener) => listener(token));
-			if (typeof existing === "function") existing(token);
-			else if (typeof existing === "string") {
-				const globalFunc = _window()[existing];
-				if (typeof globalFunc === "function") globalFunc(token);
-			}
-		};
-	}
-	assertNotDestroyed() {
-		_assert(!this.destroyed, this.auth, "internal-error");
-	}
-	async makeRenderPromise() {
-		await this.init();
-		if (!this.widgetId) {
-			let container = this.container;
-			if (!this.isInvisible) {
-				const guaranteedEmpty = document.createElement("div");
-				container.appendChild(guaranteedEmpty);
-				container = guaranteedEmpty;
-			}
-			this.widgetId = this.getAssertedRecaptcha().render(container, this.parameters);
-		}
-		return this.widgetId;
-	}
-	async init() {
-		_assert(_isHttpOrHttps() && !_isWorker(), this.auth, "internal-error");
-		await domReady();
-		this.recaptcha = await this._recaptchaLoader.load(this.auth, this.auth.languageCode || void 0);
-		const siteKey = await getRecaptchaParams(this.auth);
-		_assert(siteKey, this.auth, "internal-error");
-		this.parameters.sitekey = siteKey;
-	}
-	getAssertedRecaptcha() {
-		_assert(this.recaptcha, this.auth, "internal-error");
-		return this.recaptcha;
-	}
-};
-function domReady() {
-	let resolver = null;
-	return new Promise((resolve) => {
-		if (document.readyState === "complete") {
-			resolve();
-			return;
-		}
-		resolver = () => resolve();
-		window.addEventListener("load", resolver);
-	}).catch((e) => {
-		if (resolver) window.removeEventListener("load", resolver);
-		throw e;
-	});
-}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -66272,74 +65049,6 @@ function domReady() {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-var ConfirmationResultImpl = class {
-	constructor(verificationId, onConfirmation) {
-		this.verificationId = verificationId;
-		this.onConfirmation = onConfirmation;
-	}
-	confirm(verificationCode) {
-		const authCredential = PhoneAuthCredential._fromVerification(this.verificationId, verificationCode);
-		return this.onConfirmation(authCredential);
-	}
-};
-/**
-* Asynchronously signs in using a phone number.
-*
-* @remarks
-* This method sends a code via SMS to the given
-* phone number, and returns a {@link ConfirmationResult}. After the user
-* provides the code sent to their phone, call {@link ConfirmationResult.confirm}
-* with the code to sign the user in.
-*
-* For abuse prevention, this method requires a {@link ApplicationVerifier}.
-* This SDK includes an implementation based on reCAPTCHA v2, {@link RecaptchaVerifier}.
-* This function can work on other platforms that do not support the
-* {@link RecaptchaVerifier} (like React Native), but you need to use a
-* third-party {@link ApplicationVerifier} implementation.
-*
-* If you've enabled project-level reCAPTCHA Enterprise bot protection in
-* Enforce mode, you can omit the {@link ApplicationVerifier}.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* // 'recaptcha-container' is the ID of an element in the DOM.
-* const applicationVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container');
-* const confirmationResult = await signInWithPhoneNumber(auth, phoneNumber, applicationVerifier);
-* // Obtain a verificationCode from the user.
-* const credential = await confirmationResult.confirm(verificationCode);
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param phoneNumber - The user's phone number in E.164 format (e.g. +16505550101).
-* @param appVerifier - The {@link ApplicationVerifier}.
-*
-* @public
-*/
-async function signInWithPhoneNumber(auth, phoneNumber, appVerifier) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	return new ConfirmationResultImpl(await _verifyPhoneNumber(authInternal, phoneNumber, getModularInstance(appVerifier)), (cred) => signInWithCredential(authInternal, cred));
-}
-/**
-* Links the user account with the given phone number.
-*
-* @remarks
-* This method does not work in a Node.js environment.
-*
-* @param user - The user.
-* @param phoneNumber - The user's phone number in E.164 format (e.g. +16505550101).
-* @param appVerifier - The {@link ApplicationVerifier}.
-*
-* @public
-*/
-async function linkWithPhoneNumber(user, phoneNumber, appVerifier) {
-	const userInternal = getModularInstance(user);
-	await _assertLinkedStatus(false, userInternal, "phone");
-	return new ConfirmationResultImpl(await _verifyPhoneNumber(userInternal.auth, phoneNumber, getModularInstance(appVerifier)), (cred) => linkWithCredential(userInternal, cred));
-}
 /**
 * Returns a verification ID to be used in conjunction with the SMS code that is sent.
 *
@@ -66851,37 +65560,6 @@ async function signInWithPopup(auth, provider, resolver) {
 	return new PopupOperation(authInternal, "signInViaPopup", provider, _withDefaultResolver(authInternal, resolver)).executeNotNull();
 }
 /**
-* Links the authenticated provider to the user account using a pop-up based OAuth flow.
-*
-* @remarks
-* If the linking is successful, the returned result will contain the user and the provider's credential.
-*
-* This method does not work in a Node.js environment.
-*
-* @example
-* ```javascript
-* // Sign in using some other provider.
-* const result = await signInWithEmailAndPassword(auth, email, password);
-* // Link using a popup.
-* const provider = new FacebookAuthProvider();
-* await linkWithPopup(result.user, provider);
-* ```
-*
-* @param user - The user.
-* @param provider - The provider to authenticate. The provider has to be an {@link OAuthProvider}.
-* Non-OAuth providers like {@link EmailAuthProvider} will throw an error.
-* @param resolver - An instance of {@link PopupRedirectResolver}, optional
-* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
-*
-* @public
-*/
-async function linkWithPopup(user, provider, resolver) {
-	const userInternal = getModularInstance(user);
-	_assertInstanceOf(userInternal.auth, provider, FederatedAuthProvider);
-	const resolverInternal = _withDefaultResolver(userInternal.auth, resolver);
-	return new PopupOperation(userInternal.auth, "linkViaPopup", provider, resolverInternal, userInternal).executeNotNull();
-}
-/**
 * Popup event manager. Handles the popup's entire lifecycle; listens to auth
 * events
 *
@@ -67012,9 +65690,6 @@ async function _getAndClearPendingRedirectStatus(resolver, auth) {
 	await persistence._remove(key);
 	return hasPendingRedirect;
 }
-async function _setPendingRedirectStatus(resolver, auth) {
-	return resolverPersistence(resolver)._set(pendingRedirectKey(auth), "true");
-}
 function _overrideRedirectResult(auth, result) {
 	redirectOutcomeMap.set(auth._key(), result);
 }
@@ -67040,151 +65715,6 @@ function pendingRedirectKey(auth) {
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
-/**
-* Authenticates a Firebase client using a full-page redirect flow.
-*
-* @remarks
-* To handle the results and errors for this operation, refer to {@link getRedirectResult}.
-* Follow the {@link https://firebase.google.com/docs/auth/web/redirect-best-practices
-* | best practices} when using {@link signInWithRedirect}.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new FacebookAuthProvider();
-* // You can add additional scopes to the provider:
-* provider.addScope('user_birthday');
-* // Start a sign in process for an unauthenticated user.
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a Facebook Access Token.
-*   const credential = provider.credentialFromResult(auth, result);
-*   const token = credential.accessToken;
-* }
-* // As this API can be used for sign-in, linking and reauthentication,
-* // check the operationType to determine what triggered this redirect
-* // operation.
-* const operationType = result.operationType;
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param provider - The provider to authenticate. The provider has to be an {@link OAuthProvider}.
-* Non-OAuth providers like {@link EmailAuthProvider} will throw an error.
-* @param resolver - An instance of {@link PopupRedirectResolver}, optional
-* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
-*
-* @public
-*/
-function signInWithRedirect(auth, provider, resolver) {
-	return _signInWithRedirect(auth, provider, resolver);
-}
-async function _signInWithRedirect(auth, provider, resolver) {
-	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
-	const authInternal = _castAuth(auth);
-	_assertInstanceOf(auth, provider, FederatedAuthProvider);
-	await authInternal._initializationPromise;
-	const resolverInternal = _withDefaultResolver(authInternal, resolver);
-	await _setPendingRedirectStatus(resolverInternal, authInternal);
-	return resolverInternal._openRedirect(authInternal, provider, "signInViaRedirect");
-}
-/**
-* Links the {@link OAuthProvider} to the user account using a full-page redirect flow.
-* @remarks
-* To handle the results and errors for this operation, refer to {@link getRedirectResult}.
-* Follow the {@link https://firebase.google.com/docs/auth/web/redirect-best-practices
-* | best practices} when using {@link linkWithRedirect}.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances
-* created with a {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* // Sign in using some other provider.
-* const result = await signInWithEmailAndPassword(auth, email, password);
-* // Link using a redirect.
-* const provider = new FacebookAuthProvider();
-* await linkWithRedirect(result.user, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* ```
-*
-* @param user - The user.
-* @param provider - The provider to authenticate. The provider has to be an {@link OAuthProvider}.
-* Non-OAuth providers like {@link EmailAuthProvider} will throw an error.
-* @param resolver - An instance of {@link PopupRedirectResolver}, optional
-* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
-*
-* @public
-*/
-function linkWithRedirect(user, provider, resolver) {
-	return _linkWithRedirect(user, provider, resolver);
-}
-async function _linkWithRedirect(user, provider, resolver) {
-	const userInternal = getModularInstance(user);
-	_assertInstanceOf(userInternal.auth, provider, FederatedAuthProvider);
-	await userInternal.auth._initializationPromise;
-	const resolverInternal = _withDefaultResolver(userInternal.auth, resolver);
-	await _assertLinkedStatus(false, userInternal, provider.providerId);
-	await _setPendingRedirectStatus(resolverInternal, userInternal.auth);
-	const eventId = await prepareUserForRedirect(userInternal);
-	return resolverInternal._openRedirect(userInternal.auth, provider, "linkViaRedirect", eventId);
-}
-/**
-* Returns a {@link UserCredential} from the redirect-based sign-in flow.
-*
-* @remarks
-* If sign-in succeeded, returns the signed in user. If sign-in was unsuccessful, fails with an
-* error. If no redirect operation was called, returns `null`.
-*
-* This method does not work in a Node.js environment or with {@link Auth} instances created with a
-* {@link @firebase/app#FirebaseServerApp}.
-*
-* @example
-* ```javascript
-* // Sign in using a redirect.
-* const provider = new FacebookAuthProvider();
-* // You can add additional scopes to the provider:
-* provider.addScope('user_birthday');
-* // Start a sign in process for an unauthenticated user.
-* await signInWithRedirect(auth, provider);
-* // This will trigger a full page redirect away from your app
-*
-* // After returning from the redirect when your app initializes you can obtain the result
-* const result = await getRedirectResult(auth);
-* if (result) {
-*   // This is the signed-in user
-*   const user = result.user;
-*   // This gives you a Facebook Access Token.
-*   const credential = provider.credentialFromResult(auth, result);
-*   const token = credential.accessToken;
-* }
-* // As this API can be used for sign-in, linking and reauthentication,
-* // check the operationType to determine what triggered this redirect
-* // operation.
-* const operationType = result.operationType;
-* ```
-*
-* @param auth - The {@link Auth} instance.
-* @param resolver - An instance of {@link PopupRedirectResolver}, optional
-* if already supplied to {@link initializeAuth} or provided by {@link getAuth}.
-*
-* @public
-*/
-async function getRedirectResult(auth, resolver) {
-	await _castAuth(auth)._initializationPromise;
-	return _getRedirectResult(auth, resolver, false);
-}
 async function _getRedirectResult(auth, resolverExtern, bypassAuthState = false) {
 	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
 	const authInternal = _castAuth(auth);
@@ -67195,13 +65725,6 @@ async function _getRedirectResult(auth, resolverExtern, bypassAuthState = false)
 		await authInternal._setRedirectUser(null, resolverExtern);
 	}
 	return result;
-}
-async function prepareUserForRedirect(user) {
-	const eventId = _generateEventId(`${user.uid}:::`);
-	user._redirectEventId = eventId;
-	await user.auth._setRedirectUser(user);
-	await user.auth._persistUserIfCurrent(user);
-	return eventId;
 }
 /**
 * @license
@@ -95562,53 +94085,6 @@ async function testConnection() {
 	}
 }
 testConnection();
-// node_modules/@capacitor-firebase/authentication/dist/esm/definitions.js
-/**
-* @since 5.2.0
-*/
-var Persistence;
-(function(Persistence) {
-	/**
-	* Long term persistence using IndexedDB.
-	*
-	* @since 5.2.0
-	*/
-	Persistence["IndexedDbLocal"] = "INDEXED_DB_LOCAL";
-	/**
-	* No persistence.
-	*
-	* @since 5.2.0
-	*/
-	Persistence["InMemory"] = "IN_MEMORY";
-	/**
-	* Long term persistence using local storage.
-	*
-	* @since 5.2.0
-	*/
-	Persistence["BrowserLocal"] = "BROWSER_LOCAL";
-	/**
-	* Temporary persistence using session storage.
-	*
-	* @since 5.2.0
-	*/
-	Persistence["BrowserSession"] = "BROWSER_SESSION";
-})(Persistence || (Persistence = {}));
-var ProviderId;
-(function(ProviderId) {
-	ProviderId["APPLE"] = "apple.com";
-	ProviderId["FACEBOOK"] = "facebook.com";
-	ProviderId["GAME_CENTER"] = "gc.apple.com";
-	ProviderId["GITHUB"] = "github.com";
-	ProviderId["GOOGLE"] = "google.com";
-	ProviderId["MICROSOFT"] = "microsoft.com";
-	ProviderId["PLAY_GAMES"] = "playgames.google.com";
-	ProviderId["TWITTER"] = "twitter.com";
-	ProviderId["YAHOO"] = "yahoo.com";
-	ProviderId["PASSWORD"] = "password";
-	ProviderId["PHONE"] = "phone";
-})(ProviderId || (ProviderId = {}));
-// node_modules/@capacitor-firebase/authentication/dist/esm/index.js
-var FirebaseAuthentication = registerPlugin("FirebaseAuthentication", { web: () => __vitePreload(() => import("./web-CMf3msRL.js").then((m) => new m.FirebaseAuthenticationWeb()), []) });
 // src/services/cloudSync.ts
 var VALID_ID_RE = /^[a-zA-Z0-9_\-]+$/;
 var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -95808,24 +94284,6 @@ function createEmptyKnownDocs() {
 	};
 }
 async function signInWithGoogleAccount() {
-	if (isRunningInCapacitorNative()) try {
-		const idToken = (await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true })).credential?.idToken;
-		if (!idToken) return { errorMessage: "Não foi possível obter o token Google no aparelho. Verifique se o google-services.json e a chave SHA-1 estão configurados no Firebase." };
-		const userCred = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
-		if (!userCred.user.emailVerified) {
-			await FirebaseAuthentication.signOut().catch(() => {});
-			await signOut(auth).catch(() => {});
-			return { errorMessage: "Sua conta Google precisa estar com o e-mail verificado para sincronizar." };
-		}
-		return { user: userCred.user };
-	} catch (error) {
-		const lower = (error instanceof Error ? error.message : String(error ?? "")).toLowerCase();
-		if (lower.includes("cancel") || lower.includes("dismiss") || lower.includes("aborted")) return { cancelled: true };
-		if (lower.includes("no credentials available") || lower.includes("nocredentialexception")) return { errorMessage: "Nenhuma conta Google disponível ou chave SHA-1 não autorizada no Firebase para este APK." };
-		if (lower.includes("developer_error") || lower.includes("10:")) return { errorMessage: "Configuração pendente no Firebase Console (SHA-1 ou google-services.json do pacote com.nutriflow.app)." };
-		if (lower.includes("network") || lower.includes("timeout")) return { errorMessage: "Sem conexão com a internet para entrar com Google." };
-		return { errorMessage: "Não foi possível concluir o login nativo com Google. Confirme se o google-services.json e o SHA-1 foram adicionados ao APK." };
-	}
 	try {
 		const credential = await signInWithPopup(auth, googleProvider);
 		if (!credential.user.emailVerified) {
@@ -95837,14 +94295,13 @@ async function signInWithGoogleAccount() {
 		const code = typeof error === "object" && error !== null && "code" in error ? String(error.code || "") : "";
 		if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return { cancelled: true };
 		if (code === "auth/popup-blocked") return { errorMessage: "O navegador bloqueou a janela de login do Google. Libere os pop-ups deste site e tente novamente." };
-		if (code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") return { errorMessage: "O login pop-up do Google não é suportado neste ambiente. Use o APK compilado com login nativo ou o navegador." };
+		if (code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") return { errorMessage: "O login com Google funciona na versão Web/navegador. No APK instalado, seus dados continuam salvos localmente e você pode usar o backup .JSON." };
 		if (code === "auth/unauthorized-domain") return { errorMessage: "Domínio ainda não autorizado no Firebase Authentication. Adicione este domínio em Authentication > Settings > Authorized domains." };
 		if (code === "auth/network-request-failed") return { errorMessage: "Sem conexão com a internet para autenticar com o Google." };
 		return { errorMessage: "Não foi possível concluir o login com Google neste momento. Seus registros locais continuam intactos." };
 	}
 }
 async function signOutGoogleAccount() {
-	if (isRunningInCapacitorNative()) await FirebaseAuthentication.signOut().catch(() => {});
 	await signOut(auth);
 }
 function subscribeToAuthState(cb) {
@@ -97477,4 +95934,4 @@ if ("serviceWorker" in navigator && window.location.protocol.startsWith("http") 
 	navigator.serviceWorker.register("/sw.js").catch(() => {});
 });
 (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));
-export { CapacitorException as $, reload as A, signInWithEmailLink as B, inMemoryPersistence as C, linkWithPhoneNumber as D, linkWithCredential as E, setPersistence as F, updateEmail as G, signInWithPopup as H, signInAnonymously as I, verifyBeforeUpdateEmail as J, updatePassword as K, signInWithCredential as L, sendEmailVerification as M, sendPasswordResetEmail as N, linkWithPopup as O, sendSignInLinkToEmail as P, _typeof as Q, signInWithCustomToken as R, getRedirectResult as S, isSignInWithEmailLink as T, signInWithRedirect as U, signInWithPhoneNumber as V, unlink as W, BarcodeValueType as X, getApp as Y, LensFacing as Z, createUserWithEmailAndPassword as _, GithubAuthProvider as a, getAdditionalUserInfo as b, OAuthProvider as c, TwitterAuthProvider as d, ExceptionCode as et, applyActionCode as f, connectAuthEmulator as g, confirmPasswordReset as h, FacebookAuthProvider as i, revokeAccessToken as j, linkWithRedirect as k, PhoneAuthProvider as l, browserSessionPersistence as m, ProviderId as n, __commonJSMin as nt, GoogleAuthProvider as o, browserLocalPersistence as p, updateProfile as q, EmailAuthProvider as r, __toESM as rt, OAuthCredential as s, Persistence as t, WebPlugin as tt, RecaptchaVerifier as u, deleteUser as v, indexedDBLocalPersistence as w, getAuth as x, fetchSignInMethodsForEmail as y, signInWithEmailAndPassword as z };
+export { ExceptionCode as a, __toESM as c, CapacitorException as i, LensFacing as n, WebPlugin as o, _typeof as r, __commonJSMin as s, BarcodeValueType as t };

@@ -1,9 +1,6 @@
-import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import {
-  GoogleAuthProvider,
   User,
   onAuthStateChanged,
-  signInWithCredential,
   signInWithPopup,
   signOut,
 } from 'firebase/auth';
@@ -50,7 +47,6 @@ import {
   normalizeParsedAppState,
   normalizeSearchText,
 } from '../utils/calculations';
-import { isRunningInCapacitorNative } from '../utils/notifications';
 
 const VALID_ID_RE = /^[a-zA-Z0-9_\-]+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -313,63 +309,6 @@ export interface SignInGoogleResult {
 }
 
 export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
-  if (isRunningInCapacitorNative()) {
-    try {
-      const nativeResult = await FirebaseAuthentication.signInWithGoogle({
-        skipNativeAuth: true,
-      });
-      const idToken = nativeResult.credential?.idToken;
-      if (!idToken) {
-        return {
-          errorMessage:
-            'Não foi possível obter o token Google no aparelho. Verifique se o google-services.json e a chave SHA-1 estão configurados no Firebase.',
-        };
-      }
-      const credential = GoogleAuthProvider.credential(idToken);
-      const userCred = await signInWithCredential(auth, credential);
-      if (!userCred.user.emailVerified) {
-        await FirebaseAuthentication.signOut().catch(() => {});
-        await signOut(auth).catch(() => {});
-        return {
-          errorMessage: 'Sua conta Google precisa estar com o e-mail verificado para sincronizar.',
-        };
-      }
-      return { user: userCred.user };
-    } catch (error: unknown) {
-      const msg = error instanceof Error ? error.message : String(error ?? '');
-      const lower = msg.toLowerCase();
-
-      if (
-        lower.includes('cancel') ||
-        lower.includes('dismiss') ||
-        lower.includes('aborted')
-      ) {
-        return { cancelled: true };
-      }
-      if (lower.includes('no credentials available') || lower.includes('nocredentialexception')) {
-        return {
-          errorMessage:
-            'Nenhuma conta Google disponível ou chave SHA-1 não autorizada no Firebase para este APK.',
-        };
-      }
-      if (lower.includes('developer_error') || lower.includes('10:')) {
-        return {
-          errorMessage:
-            'Configuração pendente no Firebase Console (SHA-1 ou google-services.json do pacote com.nutriflow.app).',
-        };
-      }
-      if (lower.includes('network') || lower.includes('timeout')) {
-        return {
-          errorMessage: 'Sem conexão com a internet para entrar com Google.',
-        };
-      }
-      return {
-        errorMessage:
-          'Não foi possível concluir o login nativo com Google. Confirme se o google-services.json e o SHA-1 foram adicionados ao APK.',
-      };
-    }
-  }
-
   try {
     const credential = await signInWithPopup(auth, googleProvider);
     if (!credential.user.emailVerified) {
@@ -400,7 +339,7 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
     ) {
       return {
         errorMessage:
-          'O login pop-up do Google não é suportado neste ambiente. Use o APK compilado com login nativo ou o navegador.',
+          'O login com Google funciona na versão Web/navegador. No APK instalado, seus dados continuam salvos localmente e você pode usar o backup .JSON.',
       };
     }
     if (code === 'auth/unauthorized-domain') {
@@ -422,9 +361,6 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
 }
 
 export async function signOutGoogleAccount(): Promise<void> {
-  if (isRunningInCapacitorNative()) {
-    await FirebaseAuthentication.signOut().catch(() => {});
-  }
   await signOut(auth);
 }
 
