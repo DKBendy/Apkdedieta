@@ -4,11 +4,44 @@
 @theme {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Superfícies em Grafite Neutro (confortável à noite, sem tom azulado frio) */
+  --color-slate-950: #0a0c0d;
+  --color-slate-900: #131618;
+  --color-slate-800: #1f2427;
+  --color-slate-700: #2e353a;
+  --color-slate-600: #4a545b;
+  --color-slate-500: #737f88;
+  --color-slate-400: #9aa3ac;
+  --color-slate-300: #c6ced4;
+  --color-slate-200: #e3e8ec;
+  --color-slate-100: #f4f6f8;
+
+  /* Acento principal: Verde Menta equilibrado */
+  --color-emerald-300: #7ce6b8;
+  --color-emerald-400: #46d99e;
+  --color-emerald-500: #24c084;
+  --color-emerald-600: #1a9a69;
+
+  /* Acento exclusivo de Hidratação: Azul Gelo limpo */
+  --color-sky-200: #bce6f7;
+  --color-sky-300: #85d3f2;
+  --color-sky-400: #4cbce8;
+  --color-sky-500: #279fd0;
+
+  /* Destaques secundários contidos */
+  --color-amber-300: #f5c975;
+  --color-amber-400: #eeb34b;
+  --color-rose-300: #f7a8b6;
+  --color-rose-400: #f27c90;
+  --color-teal-300: #7ee0d2;
+  --color-teal-400: #45cbb9;
 }
 
 @layer base {
   html {
     color-scheme: dark;
+    background-color: #0a0c0d;
   }
 
   body {

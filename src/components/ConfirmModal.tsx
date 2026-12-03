@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
+import { useBodyScrollLock } from '../utils/useBodyScrollLock';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -16,10 +17,12 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  useBodyScrollLock(open);
+
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 touch-none overscroll-contain">
       <div
         role="dialog"
         aria-modal="true"

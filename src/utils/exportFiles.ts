@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
-import type { AppState, ExportActionMode } from '../types/nutriflow';
-import { formatDateBR, getTodayISO } from './calculations';
+import type { AppState, ExportActionMode, NutritionTargets } from '../types/nutriflow';
+import { formatDateBR, getTodayISO, type MonthlyProgressSummary } from './calculations';
 import { isRunningInCapacitorNative } from './notifications';
 
 interface CapacitorFilesystemPlugin {
@@ -287,9 +287,9 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
 
   // 1. Fundo principal slate-950 -> slate-900
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, '#020617');
-  bgGrad.addColorStop(0.5, '#0b1222');
-  bgGrad.addColorStop(1, '#020617');
+  bgGrad.addColorStop(0, '#0a0c0d');
+  bgGrad.addColorStop(0.5, '#0f1214');
+  bgGrad.addColorStop(1, '#0a0c0d');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
@@ -310,10 +310,10 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   const CARD_Y = 48;
   const CARD_H = H - 96;
   drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#131618';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = '#1f2427';
   ctx.stroke();
 
   // Faixa superior gradiente (clippada dentro do cartão)
@@ -339,7 +339,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.fillStyle = logoGrad;
   ctx.fill();
 
-  ctx.strokeStyle = '#020617';
+  ctx.strokeStyle = '#0a0c0d';
   ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -390,7 +390,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.textAlign = 'left';
 
   y += 96;
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = '#1f2427';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(INNER_X, y);
@@ -400,9 +400,9 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 4. Dados corporais (4 colunas)
   y += 28;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 104, 22);
-  ctx.fillStyle = '#070d1b';
+  ctx.fillStyle = '#0c0e10';
   ctx.fill();
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = '#1f2427';
   ctx.stroke();
 
   const stats = [
@@ -427,9 +427,9 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 5. Card do IMC + barra colorida
   y += 130;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 200, 24);
-  ctx.fillStyle = '#070d1b';
+  ctx.fillStyle = '#0c0e10';
   ctx.fill();
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = '#1f2427';
   ctx.stroke();
 
   ctx.font = `700 18px ${FONT}`;
@@ -492,7 +492,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#020617';
+  ctx.strokeStyle = '#0a0c0d';
   ctx.stroke();
 
   ctx.font = `600 15px ${FONT}`;
@@ -623,9 +623,9 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 8. Estratégia & Recomendações
   y += 162;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, strategyBoxH, 24);
-  ctx.fillStyle = '#070d1b';
+  ctx.fillStyle = '#0c0e10';
   ctx.fill();
-  ctx.strokeStyle = '#1e293b';
+  ctx.strokeStyle = '#1f2427';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
@@ -793,6 +793,380 @@ export async function exportBackupJson(
     blob,
     `nutriflow-backup-${getTodayISO()}.json`,
     'application/json',
+    onFeedback,
+    mode,
+  );
+}
+
+function renderMonthlyReportCanvas(
+  summary: MonthlyProgressSummary,
+  userName: string,
+  targets: NutritionTargets,
+  hasSupplements: boolean,
+): HTMLCanvasElement {
+  const W = 1080;
+  const H = 1360;
+  const PAD = 56;
+  const CARD_X = PAD;
+  const CARD_W = W - PAD * 2;
+  const CARD_Y = 48;
+  const CARD_H = H - 96;
+  const INNER_X = CARD_X + 44;
+  const INNER_W = CARD_W - 88;
+  const FONT = '"Plus Jakarta Sans", system-ui, -apple-system, sans-serif';
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Contexto 2D indisponível');
+
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#0a0c0d');
+  bgGrad.addColorStop(0.5, '#0f1214');
+  bgGrad.addColorStop(1, '#0a0c0d');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
+  ctx.fillStyle = '#131618';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1f2427';
+  ctx.stroke();
+
+  ctx.save();
+  drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
+  ctx.clip();
+  const topBarGrad = ctx.createLinearGradient(CARD_X, 0, CARD_X + CARD_W, 0);
+  topBarGrad.addColorStop(0, '#34d399');
+  topBarGrad.addColorStop(0.5, '#2dd4bf');
+  topBarGrad.addColorStop(1, '#38bdf8');
+  ctx.fillStyle = topBarGrad;
+  ctx.fillRect(CARD_X, CARD_Y, CARD_W, 10);
+  ctx.restore();
+
+  let y = CARD_Y + 52;
+  ctx.textBaseline = 'top';
+  ctx.font = `800 22px ${FONT}`;
+  ctx.fillStyle = '#34d399';
+  ctx.fillText('NutriFlow · Relatório Mensal de Evolução', INNER_X, y);
+
+  ctx.font = `800 40px ${FONT}`;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${summary.monthLabel}`, INNER_X, y + 32);
+
+  ctx.textAlign = 'right';
+  ctx.font = `700 20px ${FONT}`;
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText(userName || 'Usuário', INNER_X + INNER_W, y + 8);
+  ctx.font = `600 18px ${FONT}`;
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText(`Gerado em ${formatDateBR(getTodayISO())}`, INNER_X + INNER_W, y + 38);
+  ctx.textAlign = 'left';
+
+  y += 102;
+  ctx.strokeStyle = '#1f2427';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(INNER_X, y);
+  ctx.lineTo(INNER_X + INNER_W, y);
+  ctx.stroke();
+
+  // Resumo geral em 4 blocos
+  y += 28;
+  const col4W = (INNER_W - 48) / 4;
+  const weightDeltaText =
+    summary.weightDelta !== null
+      ? `${summary.weightDelta > 0 ? '+' : ''}${summary.weightDelta.toFixed(1)} kg`
+      : summary.endWeight !== null
+        ? `${summary.endWeight.toFixed(1)} kg`
+        : '--';
+
+  const topStats = [
+    {
+      label: 'DIAS ATIVOS',
+      val: `${summary.activeDays}/${summary.totalDaysInMonth}`,
+      color: '#34d399',
+    },
+    {
+      label: 'PESO NO MÊS',
+      val: weightDeltaText,
+      color: '#38bdf8',
+    },
+    {
+      label: 'DIAS PERFEITOS',
+      val: `${summary.perfectDays}`,
+      color: '#fbbf24',
+    },
+    {
+      label: 'PESAGENS',
+      val: `${summary.weightCount}`,
+      color: '#ffffff',
+    },
+  ];
+
+  topStats.forEach((st, idx) => {
+    const bx = INNER_X + idx * (col4W + 16);
+    drawRoundedRect(ctx, bx, y, col4W, 118, 20);
+    ctx.fillStyle = '#0c0e10';
+    ctx.fill();
+    ctx.strokeStyle = '#1f2427';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const cx = bx + col4W / 2;
+    ctx.textAlign = 'center';
+    ctx.font = `700 15px ${FONT}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(st.label, cx, y + 24);
+    ctx.font = `900 32px ${FONT}`;
+    ctx.fillStyle = st.color;
+    ctx.fillText(st.val, cx, y + 54);
+  });
+  ctx.textAlign = 'left';
+
+  // Médias diárias
+  y += 150;
+  ctx.font = `700 18px ${FONT}`;
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('MÉDIAS DIÁRIAS NOS DIAS REGISTRADOS', INNER_X, y);
+  y += 32;
+
+  const halfW = (INNER_W - 20) / 2;
+  const avgCards = [
+    {
+      title: 'Calorias Médias',
+      val: summary.foodLoggedDays > 0 ? `${summary.avgCalories} kcal` : '--',
+      sub: `Meta atual: ${targets.targetCalories} kcal/dia`,
+      color: '#34d399',
+      bg: 'rgba(6, 78, 59, 0.3)',
+      border: 'rgba(16, 185, 129, 0.35)',
+    },
+    {
+      title: 'Água Média',
+      val: summary.waterLoggedDays > 0 ? `${summary.avgWater} ml` : '--',
+      sub: `Meta atual: ${targets.waterTarget} ml/dia`,
+      color: '#38bdf8',
+      bg: 'rgba(12, 74, 110, 0.3)',
+      border: 'rgba(56, 189, 248, 0.35)',
+    },
+    {
+      title: 'Proteína Média',
+      val: summary.foodLoggedDays > 0 ? `${summary.avgProtein} g` : '--',
+      sub: `Meta atual: ${targets.proteinGrams} g/dia`,
+      color: '#fb7185',
+      bg: 'rgba(136, 19, 55, 0.25)',
+      border: 'rgba(244, 63, 94, 0.32)',
+    },
+    {
+      title: 'Carbo / Gordura Médios',
+      val: summary.foodLoggedDays > 0 ? `${summary.avgCarbs}g · ${summary.avgFat}g` : '--',
+      sub: `Metas: ${targets.carbGrams}g C · ${targets.fatGrams}g G`,
+      color: '#fbbf24',
+      bg: 'rgba(120, 53, 15, 0.24)',
+      border: 'rgba(245, 158, 11, 0.32)',
+    },
+  ];
+
+  avgCards.forEach((c, idx) => {
+    const col = idx % 2;
+    const row = Math.floor(idx / 2);
+    const cx = INNER_X + col * (halfW + 20);
+    const cy = y + row * 150;
+    drawRoundedRect(ctx, cx, cy, halfW, 132, 22);
+    ctx.fillStyle = c.bg;
+    ctx.fill();
+    ctx.strokeStyle = c.border;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillStyle = c.color;
+    ctx.fillText(c.title, cx + 24, cy + 20);
+    ctx.font = `900 34px ${FONT}`;
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(c.val, cx + 24, cy + 50);
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(c.sub, cx + 24, cy + 94);
+  });
+
+  // Consistência de Metas
+  y += 322;
+  ctx.font = `700 18px ${FONT}`;
+  ctx.fillStyle = '#94a3b8';
+  ctx.fillText('DIAS DENTRO DAS METAS NO MÊS', INNER_X, y);
+  y += 32;
+
+  drawRoundedRect(ctx, INNER_X, y, INNER_W, 250, 24);
+  ctx.fillStyle = '#0c0e10';
+  ctx.fill();
+  ctx.strokeStyle = '#1f2427';
+  ctx.stroke();
+
+  const rows = [
+    { label: 'Calorias dentro da faixa (±10%)', count: summary.caloriesHitDays, total: summary.totalDaysInMonth, color: '#34d399' },
+    { label: 'Meta de proteínas atingida', count: summary.proteinHitDays, total: summary.totalDaysInMonth, color: '#fb7185' },
+    { label: 'Meta de água 100% concluída', count: summary.waterHitDays, total: summary.totalDaysInMonth, color: '#38bdf8' },
+  ];
+  if (hasSupplements) {
+    rows.push({
+      label: 'Checklist de suplementos completo',
+      count: summary.supplementCompleteDays,
+      total: summary.totalDaysInMonth,
+      color: '#fbbf24',
+    });
+  }
+
+  rows.forEach((r, idx) => {
+    const ry = y + 26 + idx * 54;
+    ctx.font = `600 19px ${FONT}`;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillText(r.label, INNER_X + 28, ry);
+    ctx.textAlign = 'right';
+    ctx.font = `800 20px ${FONT}`;
+    ctx.fillStyle = r.color;
+    ctx.fillText(`${r.count} dias`, INNER_X + INNER_W - 28, ry);
+    ctx.textAlign = 'left';
+
+    const barY = ry + 30;
+    const barW = INNER_W - 56;
+    drawRoundedRect(ctx, INNER_X + 28, barY, barW, 10, 5);
+    ctx.fillStyle = '#131618';
+    ctx.fill();
+    const fillW = Math.max(0, Math.min(barW, (barW * r.count) / Math.max(1, r.total)));
+    if (fillW > 0) {
+      drawRoundedRect(ctx, INNER_X + 28, barY, Math.max(10, fillW), 10, 5);
+      ctx.fillStyle = r.color;
+      ctx.fill();
+    }
+  });
+
+  // Evolução de peso no mês
+  y += 276;
+  drawRoundedRect(ctx, INNER_X, y, INNER_W, 104, 22);
+  ctx.fillStyle = '#0c0e10';
+  ctx.fill();
+  ctx.strokeStyle = '#1f2427';
+  ctx.stroke();
+
+  ctx.font = `700 18px ${FONT}`;
+  ctx.fillStyle = '#38bdf8';
+  ctx.fillText('RESUMO DE PESO NO MÊS', INNER_X + 28, y + 22);
+  ctx.font = `600 20px ${FONT}`;
+  ctx.fillStyle = '#e2e8f0';
+  const weightLine =
+    summary.startWeight !== null && summary.endWeight !== null
+      ? `Início: ${summary.startWeight.toFixed(1)} kg  ·  Última pesagem: ${summary.endWeight.toFixed(1)} kg  ·  Variação: ${weightDeltaText}`
+      : 'Nenhuma pesagem registrada neste mês.';
+  ctx.fillText(weightLine, INNER_X + 28, y + 54);
+
+  ctx.font = `600 17px ${FONT}`;
+  ctx.fillStyle = '#64748b';
+  ctx.textAlign = 'center';
+  ctx.fillText(
+    'NutriFlow · Relatório mensal de acompanhamento pessoal',
+    W / 2,
+    CARD_Y + CARD_H - 42,
+  );
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+export async function exportMonthlyReportPng(
+  summary: MonthlyProgressSummary,
+  userName: string,
+  targets: NutritionTargets,
+  hasSupplements: boolean,
+  onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
+): Promise<void> {
+  const canvas = renderMonthlyReportCanvas(summary, userName, targets, hasSupplements);
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, 'image/png', 1.0),
+  );
+  if (!blob) throw new Error('Falha ao gerar PNG mensal');
+  await triggerMobileFileDownload(
+    blob,
+    `nutriflow-mensal-${summary.monthKey}.png`,
+    'image/png',
+    onFeedback,
+    mode,
+  );
+}
+
+export async function exportMonthlyReportPdf(
+  summary: MonthlyProgressSummary,
+  userName: string,
+  targets: NutritionTargets,
+  hasSupplements: boolean,
+  onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
+): Promise<void> {
+  const canvas = renderMonthlyReportCanvas(summary, userName, targets, hasSupplements);
+  const imgData = canvas.toDataURL('image/png', 1.0);
+  const pageW = 210;
+  const pageH = Math.round((pageW * canvas.height) / canvas.width);
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [pageW, pageH],
+  });
+  doc.setFillColor(2, 6, 23);
+  doc.rect(0, 0, pageW, pageH, 'F');
+  doc.addImage(imgData, 'PNG', 0, 0, pageW, pageH, undefined, 'FAST');
+
+  const pdfBlob = doc.output('blob');
+  await triggerMobileFileDownload(
+    pdfBlob,
+    `nutriflow-mensal-${summary.monthKey}.pdf`,
+    'application/pdf',
+    onFeedback,
+    mode,
+  );
+}
+
+export async function exportMonthlyReportTxt(
+  summary: MonthlyProgressSummary,
+  userName: string,
+  targets: NutritionTargets,
+  hasSupplements: boolean,
+  onFeedback: (title: string, message: string) => void,
+  mode: ExportActionMode = 'save_and_share',
+): Promise<void> {
+  const lines = [
+    `NUTRIFLOW - RELATÓRIO MENSAL (${summary.monthLabel})`,
+    `Usuário: ${userName || 'Usuário'}`,
+    `Gerado em: ${formatDateBR(getTodayISO())}`,
+    `Dias com registro no mês: ${summary.activeDays} de ${summary.totalDaysInMonth}`,
+    '',
+    'MÉDIAS DIÁRIAS:',
+    `- Calorias: ${summary.foodLoggedDays > 0 ? `${summary.avgCalories} kcal` : '--'} (Meta: ${targets.targetCalories} kcal)`,
+    `- Proteínas: ${summary.foodLoggedDays > 0 ? `${summary.avgProtein} g` : '--'} (Meta: ${targets.proteinGrams} g)`,
+    `- Carboidratos: ${summary.foodLoggedDays > 0 ? `${summary.avgCarbs} g` : '--'} (Meta: ${targets.carbGrams} g)`,
+    `- Gorduras: ${summary.foodLoggedDays > 0 ? `${summary.avgFat} g` : '--'} (Meta: ${targets.fatGrams} g)`,
+    `- Água: ${summary.waterLoggedDays > 0 ? `${summary.avgWater} ml` : '--'} (Meta: ${targets.waterTarget} ml)`,
+    '',
+    'METAS CONCLUÍDAS NO MÊS:',
+    `- Calorias na faixa: ${summary.caloriesHitDays} dias`,
+    `- Proteína batida: ${summary.proteinHitDays} dias`,
+    `- Água 100%: ${summary.waterHitDays} dias`,
+    `- Dias perfeitos (3/3): ${summary.perfectDays} dias`,
+    ...(hasSupplements ? [`- Suplementos completos: ${summary.supplementCompleteDays} dias`] : []),
+    '',
+    'PESO NO MÊS:',
+    summary.startWeight !== null && summary.endWeight !== null
+      ? `- Início: ${summary.startWeight.toFixed(1)} kg | Última: ${summary.endWeight.toFixed(1)} kg | Variação: ${summary.weightDelta !== null ? `${summary.weightDelta > 0 ? '+' : ''}${summary.weightDelta.toFixed(1)} kg` : '--'}`
+      : '- Sem pesagens registradas neste mês.',
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  await triggerMobileFileDownload(
+    blob,
+    `nutriflow-mensal-${summary.monthKey}.txt`,
+    'text/plain',
     onFeedback,
     mode,
   );

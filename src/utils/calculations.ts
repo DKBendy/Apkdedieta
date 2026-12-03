@@ -1,7 +1,23 @@
 import { GOAL_CONFIG } from '../data/foods';
-import type { AppState, NutritionTargets, UserProfile } from '../types/nutriflow';
+import type {
+  AppState,
+  DayData,
+  FoodCatalogItem,
+  FoodCategoryFilter,
+  NutritionTargets,
+  SupplementItem,
+  UserProfile,
+  WaterPreset,
+  WeightLog,
+} from '../types/nutriflow';
 
 export const STORAGE_KEY = 'nutriflow_data_v1';
+
+export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
+  { ml: 200, label: 'Copo' },
+  { ml: 300, label: 'Caneca' },
+  { ml: 500, label: 'Garrafa' },
+];
 
 export function getTodayISO(): string {
   const now = new Date();
@@ -59,12 +75,39 @@ export function getDefaultState(): AppState {
       [today]: {
         water: 0,
         foods: [],
+        takenSupplements: [],
       },
     },
     weightLogs: [],
     customFoods: [],
     favoriteMeals: [],
+    waterPresets: DEFAULT_WATER_PRESETS.map((p) => ({ ...p })),
+    supplements: [],
   };
+}
+
+function normalizeWaterPresets(raw?: unknown): WaterPreset[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_WATER_PRESETS.map((p) => ({ ...p }));
+  }
+  const valid = raw
+    .slice(0, 3)
+    .map((item, idx) => {
+      const obj = item && typeof item === 'object' ? (item as Partial<WaterPreset>) : {};
+      const ml = Math.round(Number(obj.ml) || 0);
+      const label = typeof obj.label === 'string' && obj.label.trim() ? obj.label.trim().slice(0, 18) : '';
+      if (ml >= 50 && ml <= 3000) {
+        return {
+          ml,
+          label: label || `${ml}ml`,
+        };
+      }
+      return { ...DEFAULT_WATER_PRESETS[idx] };
+    });
+  while (valid.length < 3) {
+    valid.push({ ...DEFAULT_WATER_PRESETS[valid.length] });
+  }
+  return valid;
 }
 
 export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
@@ -86,25 +129,47 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
         mergedDays[k] = {
           water: Math.max(0, Number(v.water) || 0),
           foods: Array.isArray(v.foods) ? v.foods : [],
+          takenSupplements: Array.isArray(v.takenSupplements)
+            ? v.takenSupplements.filter((id): id is string => typeof id === 'string')
+            : [],
         };
       }
     }
   }
   if (!mergedDays[def.selectedDate]) {
-    mergedDays[def.selectedDate] = { water: 0, foods: [] };
+    mergedDays[def.selectedDate] = { water: 0, foods: [], takenSupplements: [] };
   }
+
+  const rawTargetWeight = Number(parsed.profile?.targetWeight);
+  const targetWeight =
+    Number.isFinite(rawTargetWeight) && rawTargetWeight >= 25 && rawTargetWeight <= 350
+      ? Math.round(rawTargetWeight * 10) / 10
+      : undefined;
+
+  const normalizedSupplements: SupplementItem[] = Array.isArray(parsed.supplements)
+    ? parsed.supplements
+        .filter((s): s is SupplementItem => Boolean(s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim()))
+        .map((s) => ({
+          id: typeof s.id === 'string' && s.id ? s.id : `sup_${Math.random().toString(36).slice(2, 7)}`,
+          name: s.name.trim().slice(0, 40),
+          dose: typeof s.dose === 'string' ? s.dose.trim().slice(0, 30) : '',
+          timeHint: typeof s.timeHint === 'string' ? s.timeHint.trim().slice(0, 24) : '',
+        }))
+    : [];
 
   return {
     ...def,
     ...parsed,
     onboardingCompleted,
     selectedDate: typeof parsed.selectedDate === 'string' && parsed.selectedDate ? parsed.selectedDate : def.selectedDate,
-    profile: { ...def.profile, ...(parsed.profile || {}) },
+    profile: { ...def.profile, ...(parsed.profile || {}), targetWeight },
     reminder: { ...def.reminder, ...(parsed.reminder || {}) },
     days: mergedDays,
     weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
     customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
     favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
+    waterPresets: normalizeWaterPresets(parsed.waterPresets),
+    supplements: normalizedSupplements,
   };
 }
 
@@ -221,11 +286,19 @@ export function getHouseholdMeasures(
   const n = normalizeSearchText(name);
 
   if (unit === 'ml') {
+    if (n.includes('cafe') && !n.includes('leite')) {
+      return [
+        { label: '1 xícara peq. (50ml)', value: 50 },
+        { label: '1 xícara (100ml)', value: 100 },
+        { label: '1 copo (150ml)', value: 150 },
+        { label: '1 caneca (250ml)', value: 250 },
+      ];
+    }
     return [
       { label: '½ copo (100ml)', value: 100 },
-      { label: '1 xícara (180ml)', value: 180 },
       { label: '1 copo (200ml)', value: 200 },
       { label: '1 caneca (300ml)', value: 300 },
+      { label: '1 garrafinha (500ml)', value: 500 },
     ];
   }
 
@@ -315,3 +388,410 @@ export function getHouseholdMeasures(
     { label: '1 prato (180g)', value: 180 },
   ];
 }
+
+export function getFoodCatalogCategory(
+  item: FoodCatalogItem,
+): Exclude<FoodCategoryFilter, 'todos' | 'salvos'> {
+  const n = normalizeSearchText(item.name);
+
+  if (
+    item.unit === 'ml' ||
+    n.includes('leite') ||
+    n.includes('cafe') ||
+    n.includes('suco') ||
+    n.includes('vitamina') ||
+    n.includes('cha') ||
+    n.includes('agua') ||
+    n.includes('iogurte') ||
+    n.includes('achocolatado') ||
+    n.includes('refrigerante') ||
+    n.includes('queijo') ||
+    n.includes('requeijao') ||
+    n.includes('manteiga') ||
+    n.includes('margarina')
+  ) {
+    return 'bebidas';
+  }
+
+  if (
+    n.includes('frango') ||
+    n.includes('carne') ||
+    n.includes('bife') ||
+    n.includes('bisteca') ||
+    n.includes('porco') ||
+    n.includes('peixe') ||
+    n.includes('sardinha') ||
+    n.includes('atum') ||
+    n.includes('tilapia') ||
+    n.includes('ovo') ||
+    n.includes('omelete') ||
+    n.includes('linguica') ||
+    n.includes('mortadela') ||
+    n.includes('presunto') ||
+    n.includes('strogonoff') ||
+    n.includes('estrogonofe')
+  ) {
+    return 'carnes_ovos';
+  }
+
+  if (
+    n.includes('banana') ||
+    n.includes('maca') ||
+    n.includes('laranja') ||
+    n.includes('mamao') ||
+    n.includes('melancia') ||
+    n.includes('abacaxi') ||
+    n.includes('uva') ||
+    n.includes('manga') ||
+    n.includes('legume') ||
+    n.includes('salada') ||
+    n.includes('alface') ||
+    n.includes('tomate') ||
+    n.includes('cenoura') ||
+    n.includes('abobora') ||
+    n.includes('chuchu') ||
+    n.includes('batata') ||
+    n.includes('mandioca') ||
+    n.includes('aipim') ||
+    n.includes('macaxeira') ||
+    n.includes('verdura') ||
+    n.includes('brocolis')
+  ) {
+    return 'frutas_verduras';
+  }
+
+  return 'paes_graos';
+}
+
+export interface MonthlyProgressSummary {
+  monthKey: string;
+  monthLabel: string;
+  totalDaysInMonth: number;
+  activeDays: number;
+  foodLoggedDays: number;
+  waterLoggedDays: number;
+  avgCalories: number;
+  avgProtein: number;
+  avgCarbs: number;
+  avgFat: number;
+  avgWater: number;
+  caloriesHitDays: number;
+  proteinHitDays: number;
+  waterHitDays: number;
+  perfectDays: number;
+  supplementCompleteDays: number;
+  weightCount: number;
+  startWeight: number | null;
+  endWeight: number | null;
+  weightDelta: number | null;
+}
+
+const MONTH_NAMES_PT = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+];
+
+export function formatMonthLabelPT(monthKey: string): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr);
+  const m = Number(mStr);
+  if (!y || !m || m < 1 || m > 12) return monthKey;
+  return `${MONTH_NAMES_PT[m - 1]} ${y}`;
+}
+
+export function getOffsetMonthKey(monthKey: string, deltaMonths: number): string {
+  const [yStr, mStr] = monthKey.split('-');
+  const y = Number(yStr) || new Date().getFullYear();
+  const m = Number(mStr) || new Date().getMonth() + 1;
+  const d = new Date(y, m - 1 + deltaMonths, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function computeMonthlySummary(
+  monthKey: string,
+  days: Record<string, DayData>,
+  weightLogs: WeightLog[],
+  profile: UserProfile,
+  supplements: SupplementItem[],
+): MonthlyProgressSummary {
+  const [yStr, mStr] = monthKey.split('-');
+  const year = Number(yStr) || new Date().getFullYear();
+  const month = Number(mStr) || new Date().getMonth() + 1;
+  const totalDaysInMonth = new Date(year, month, 0).getDate();
+  const targets = calculateNutritionTargets(profile);
+
+  let activeDays = 0;
+  let foodLoggedDays = 0;
+  let waterLoggedDays = 0;
+  let kcalSum = 0;
+  let protSum = 0;
+  let carbSum = 0;
+  let fatSum = 0;
+  let waterSum = 0;
+
+  let caloriesHitDays = 0;
+  let proteinHitDays = 0;
+  let waterHitDays = 0;
+  let perfectDays = 0;
+  let supplementCompleteDays = 0;
+
+  const prefix = `${year}-${String(month).padStart(2, '0')}-`;
+  const activeSupIds = new Set(supplements.map((s) => s.id));
+
+  for (const [iso, day] of Object.entries(days)) {
+    if (!iso.startsWith(prefix) || !day) continue;
+    const foods = Array.isArray(day.foods) ? day.foods : [];
+    const water = Math.max(0, Number(day.water) || 0);
+    const taken = Array.isArray(day.takenSupplements)
+      ? day.takenSupplements.filter((id) => activeSupIds.has(id))
+      : [];
+
+    if (foods.length > 0 || water > 0 || taken.length > 0) {
+      activeDays += 1;
+    }
+
+    let dayKcal = 0;
+    let dayProt = 0;
+    let dayCarb = 0;
+    let dayFat = 0;
+    for (const f of foods) {
+      dayKcal += Number(f.calories) || 0;
+      dayProt += Number(f.protein) || 0;
+      dayCarb += Number(f.carbs) || 0;
+      dayFat += Number(f.fat) || 0;
+    }
+
+    if (foods.length > 0) {
+      foodLoggedDays += 1;
+      kcalSum += dayKcal;
+      protSum += dayProt;
+      carbSum += dayCarb;
+      fatSum += dayFat;
+    }
+
+    if (water > 0) {
+      waterLoggedDays += 1;
+      waterSum += water;
+    }
+
+    const calHit =
+      dayKcal > 0 &&
+      dayKcal >= targets.targetCalories * 0.9 &&
+      dayKcal <= targets.targetCalories * 1.1;
+    const protHit = targets.proteinGrams > 0 && dayProt >= targets.proteinGrams;
+    const waterHit = targets.waterTarget > 0 && water >= targets.waterTarget;
+
+    if (calHit) caloriesHitDays += 1;
+    if (protHit) proteinHitDays += 1;
+    if (waterHit) waterHitDays += 1;
+    if (calHit && protHit && waterHit) perfectDays += 1;
+
+    if (activeSupIds.size > 0 && taken.length >= activeSupIds.size) {
+      supplementCompleteDays += 1;
+    }
+  }
+
+  const monthWeights = weightLogs
+    .filter((w) => w.date.startsWith(prefix))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const startWeight = monthWeights.length > 0 ? monthWeights[0].weight : null;
+  const endWeight = monthWeights.length > 0 ? monthWeights[monthWeights.length - 1].weight : null;
+  const weightDelta =
+    monthWeights.length >= 2 && startWeight !== null && endWeight !== null
+      ? Math.round((endWeight - startWeight) * 10) / 10
+      : null;
+
+  return {
+    monthKey,
+    monthLabel: formatMonthLabelPT(monthKey),
+    totalDaysInMonth,
+    activeDays,
+    foodLoggedDays,
+    waterLoggedDays,
+    avgCalories: foodLoggedDays > 0 ? Math.round(kcalSum / foodLoggedDays) : 0,
+    avgProtein: foodLoggedDays > 0 ? Math.round((protSum / foodLoggedDays) * 10) / 10 : 0,
+    avgCarbs: foodLoggedDays > 0 ? Math.round((carbSum / foodLoggedDays) * 10) / 10 : 0,
+    avgFat: foodLoggedDays > 0 ? Math.round((fatSum / foodLoggedDays) * 10) / 10 : 0,
+    avgWater: waterLoggedDays > 0 ? Math.round(waterSum / waterLoggedDays) : 0,
+    caloriesHitDays,
+    proteinHitDays,
+    waterHitDays,
+    perfectDays,
+    supplementCompleteDays,
+    weightCount: monthWeights.length,
+    startWeight,
+    endWeight,
+    weightDelta,
+  };
+}
+
+export interface ConsistencyAchievement {
+  id: string;
+  title: string;
+  description: string;
+  current: number;
+  target: number;
+  unitLabel: string;
+  unlocked: boolean;
+  tone: 'emerald' | 'sky' | 'rose' | 'amber';
+}
+
+function getLongestConsecutiveStreak(sortedIsoDates: string[]): number {
+  if (sortedIsoDates.length === 0) return 0;
+  let best = 1;
+  let cur = 1;
+  for (let i = 1; i < sortedIsoDates.length; i++) {
+    const expectedNext = getOffsetDateISO(sortedIsoDates[i - 1], 1);
+    if (sortedIsoDates[i] === expectedNext) {
+      cur += 1;
+      if (cur > best) best = cur;
+    } else if (sortedIsoDates[i] !== sortedIsoDates[i - 1]) {
+      cur = 1;
+    }
+  }
+  return best;
+}
+
+export function computeConsistencyAchievements(state: AppState): ConsistencyAchievement[] {
+  const targets = calculateNutritionTargets(state.profile);
+  const foodDates: string[] = [];
+  const waterGoalDates: string[] = [];
+  let proteinHitDays = 0;
+  let perfectDays = 0;
+
+  for (const [iso, day] of Object.entries(state.days)) {
+    if (!day) continue;
+    const foods = Array.isArray(day.foods) ? day.foods : [];
+    const water = Math.max(0, Number(day.water) || 0);
+
+    let dayKcal = 0;
+    let dayProt = 0;
+    for (const f of foods) {
+      dayKcal += Number(f.calories) || 0;
+      dayProt += Number(f.protein) || 0;
+    }
+
+    if (foods.length > 0) {
+      foodDates.push(iso);
+    }
+
+    const calHit =
+      dayKcal > 0 &&
+      dayKcal >= targets.targetCalories * 0.9 &&
+      dayKcal <= targets.targetCalories * 1.1;
+    const protHit = targets.proteinGrams > 0 && dayProt >= targets.proteinGrams;
+    const waterHit = targets.waterTarget > 0 && water >= targets.waterTarget;
+
+    if (waterHit) {
+      waterGoalDates.push(iso);
+    }
+    if (protHit) {
+      proteinHitDays += 1;
+    }
+    if (calHit && protHit && waterHit) {
+      perfectDays += 1;
+    }
+  }
+
+  foodDates.sort();
+  waterGoalDates.sort();
+
+  const bestWaterStreak = getLongestConsecutiveStreak(waterGoalDates);
+  const bestFoodStreak = getLongestConsecutiveStreak(foodDates);
+  const weightCount = state.weightLogs.length;
+
+  return [
+    {
+      id: 'first_day',
+      title: 'Primeiro Registro',
+      description: 'Registre suas refeições em pelo menos 1 dia.',
+      current: Math.min(1, foodDates.length),
+      target: 1,
+      unitLabel: 'dia',
+      unlocked: foodDates.length >= 1,
+      tone: 'emerald',
+    },
+    {
+      id: 'water_first',
+      title: 'Meta de Água Batida',
+      description: 'Complete 100% da sua meta diária de água em um dia.',
+      current: Math.min(1, waterGoalDates.length),
+      target: 1,
+      unitLabel: 'dia',
+      unlocked: waterGoalDates.length >= 1,
+      tone: 'sky',
+    },
+    {
+      id: 'water_streak_5',
+      title: '5 Dias Seguidos de Água',
+      description: 'Bata 100% da hidratação por 5 dias consecutivos.',
+      current: Math.min(5, bestWaterStreak),
+      target: 5,
+      unitLabel: 'dias',
+      unlocked: bestWaterStreak >= 5,
+      tone: 'sky',
+    },
+    {
+      id: 'protein_3',
+      title: 'Proteína em Dia',
+      description: 'Atinja a meta diária de proteína em 3 dias.',
+      current: Math.min(3, proteinHitDays),
+      target: 3,
+      unitLabel: 'dias',
+      unlocked: proteinHitDays >= 3,
+      tone: 'rose',
+    },
+    {
+      id: 'food_streak_7',
+      title: 'Semana Completa',
+      description: 'Registre refeições por 7 dias seguidos sem falhar.',
+      current: Math.min(7, bestFoodStreak),
+      target: 7,
+      unitLabel: 'dias',
+      unlocked: bestFoodStreak >= 7,
+      tone: 'emerald',
+    },
+    {
+      id: 'days_14',
+      title: 'Rotina Firme (14 Dias)',
+      description: 'Alcance 14 dias totais com refeições registradas.',
+      current: Math.min(14, foodDates.length),
+      target: 14,
+      unitLabel: 'dias',
+      unlocked: foodDates.length >= 14,
+      tone: 'emerald',
+    },
+    {
+      id: 'weigh_3',
+      title: 'Acompanhando o Peso',
+      description: 'Registre pelo menos 3 pesagens na aba Evolução.',
+      current: Math.min(3, weightCount),
+      target: 3,
+      unitLabel: 'pesagens',
+      unlocked: weightCount >= 3,
+      tone: 'amber',
+    },
+    {
+      id: 'perfect_day',
+      title: 'Dia Perfeito (3/3)',
+      description: 'Bata calorias, proteína e água no mesmo dia.',
+      current: Math.min(1, perfectDays),
+      target: 1,
+      unitLabel: 'dia',
+      unlocked: perfectDays >= 1,
+      tone: 'amber',
+    },
+  ];
+}
+

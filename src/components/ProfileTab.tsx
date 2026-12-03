@@ -1,14 +1,47 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Download, HardDrive, Pencil, Upload, UserCog, X } from 'lucide-react';
+import {
+  Award,
+  CheckCircle2,
+  Cloud,
+  CloudOff,
+  Download,
+  HardDrive,
+  Lock,
+  LogOut,
+  Pencil,
+  RefreshCw,
+  Trophy,
+  Upload,
+  UserCog,
+  X,
+} from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
-import { calculateNutritionTargets } from '../utils/calculations';
+import { calculateNutritionTargets, type ConsistencyAchievement } from '../utils/calculations';
+import { ThemedSelect } from './ThemedPickers';
+
+export interface CloudAccountInfo {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string;
+}
+
+export type CloudSyncStatus = 'local' | 'connecting' | 'syncing' | 'synced' | 'error';
 
 interface ProfileTabProps {
   profile: UserProfile;
+  achievements: ConsistencyAchievement[];
   totalTrackedDays: number;
   totalCustomFoods: number;
   totalFavoriteMeals: number;
+  cloudUser: CloudAccountInfo | null;
+  cloudSyncStatus: CloudSyncStatus;
+  cloudLastSyncedLabel?: string;
+  cloudAuthBusy: boolean;
+  onGoogleSignIn: () => void;
+  onGoogleSignOut: () => void;
+  onForceCloudSync: () => void;
   onSaveProfile: (nextProfile: UserProfile) => void;
   onExportBackup: (mode: 'save_and_share' | 'save_only') => void;
   onImportBackupJson: (rawJson: string) => void;
@@ -17,9 +50,17 @@ interface ProfileTabProps {
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
   profile,
+  achievements,
   totalTrackedDays,
   totalCustomFoods,
   totalFavoriteMeals,
+  cloudUser,
+  cloudSyncStatus,
+  cloudLastSyncedLabel,
+  cloudAuthBusy,
+  onGoogleSignIn,
+  onGoogleSignOut,
+  onForceCloudSync,
   onSaveProfile,
   onExportBackup,
   onImportBackupJson,
@@ -60,6 +101,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     'Moderadamente Ativo';
   const goalLabel = GOAL_CONFIG[profile.goal]?.badge || GOAL_CONFIG.maintain.badge;
 
+  const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
   const handleCancelEdit = () => {
     syncFormWithProfile(profile);
     setIsEditing(false);
@@ -68,6 +111,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSaveProfile({
+      ...profile,
       name: name.trim() || 'Usuário',
       sex,
       age: Number(age) || 18,
@@ -82,329 +126,530 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
   return (
     <section className="space-y-6">
-      <div className="max-w-3xl mx-auto bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-800 mb-6">
-          <div className="flex items-center gap-3">
-            <div className="bg-emerald-500/15 text-emerald-400 p-3 rounded-2xl shrink-0">
-              <UserCog className="w-6 h-6" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-5 border-b border-slate-800 mb-6">
+            <div className="flex items-center gap-3">
+              <div className="bg-emerald-500/15 text-emerald-400 p-3 rounded-2xl shrink-0">
+                <UserCog className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-lg font-extrabold text-white">Seu Perfil e Metas</h2>
+                <p className="text-xs text-slate-400">
+                  {isEditing
+                    ? 'Edite suas informações e salve para recalcular suas metas.'
+                    : 'Resumo dos seus dados e cálculo diário automático.'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-lg font-extrabold text-white">Seu Perfil e Metas Nutricionais</h2>
-              <p className="text-xs text-slate-400">
-                {isEditing
-                  ? 'Edite suas informações e salve para recalcular suas metas.'
-                  : 'Visualização dos seus dados e metas diárias calculadas.'}
-              </p>
-            </div>
+
+            {!isEditing && (
+              <button
+                type="button"
+                onClick={() => setIsEditing(true)}
+                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition shrink-0"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>Editar</span>
+              </button>
+            )}
           </div>
 
-          {!isEditing && (
-            <button
-              type="button"
-              onClick={() => setIsEditing(true)}
-              className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition shrink-0"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>Editar</span>
-            </button>
+          {!isEditing ? (
+            <div className="space-y-5">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                  <span className="text-[11px] font-medium text-slate-400 block">Nome</span>
+                  <span className="text-sm font-bold text-white mt-0.5 block truncate">{profile.name}</span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                  <span className="text-[11px] font-medium text-slate-400 block">Sexo / Idade</span>
+                  <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
+                    {profile.sex === 'female' ? 'Feminino' : 'Masculino'} · {profile.age} anos
+                  </span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                  <span className="text-[11px] font-medium text-slate-400 block">Peso Atual</span>
+                  <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
+                    {Number(profile.weight).toFixed(1)} kg
+                  </span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                  <span className="text-[11px] font-medium text-slate-400 block">Altura</span>
+                  <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
+                    {profile.height} cm
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                  <span className="text-[11px] font-medium text-slate-400 block">Nível de Atividade</span>
+                  <span className="text-sm font-bold text-white mt-1 block">{activityLabel}</span>
+                </div>
+                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
+                  <span className="text-[11px] font-medium text-slate-400 block">Objetivo Atual</span>
+                  <span className="text-sm font-bold text-emerald-400 mt-1 block">{goalLabel}</span>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <h3 className="text-xs font-bold text-emerald-400">
+                    Metas Diárias Calculadas
+                  </h3>
+                  <span className="text-xs text-slate-400 tabular-nums">
+                    TMB: {currentTargets.tmb} kcal · GET: {currentTargets.tdee} kcal
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                    <span className="text-[11px] text-slate-400 block">Calorias</span>
+                    <span className="text-base font-extrabold text-white tabular-nums">
+                      {currentTargets.targetCalories}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">kcal/dia</span>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                    <span className="text-[11px] text-slate-400 block">Proteínas</span>
+                    <span className="text-base font-extrabold text-rose-400 tabular-nums">
+                      {currentTargets.proteinGrams}g
+                    </span>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                    <span className="text-[11px] text-slate-400 block">Carboidratos</span>
+                    <span className="text-base font-extrabold text-amber-400 tabular-nums">
+                      {currentTargets.carbGrams}g
+                    </span>
+                  </div>
+                  <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                    <span className="text-[11px] text-slate-400 block">Gorduras</span>
+                    <span className="text-base font-extrabold text-teal-400 tabular-nums">
+                      {currentTargets.fatGrams}g
+                    </span>
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 bg-slate-900 border border-slate-800 rounded-xl p-2.5">
+                    <span className="text-[11px] text-slate-400 block">Água</span>
+                    <span className="text-base font-extrabold text-sky-400 tabular-nums">
+                      {currentTargets.waterTarget} ml
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Nome</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Seu nome"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Sexo Biológico</label>
+                  <ThemedSelect
+                    title="Sexo Biológico"
+                    ariaLabel="Sexo Biológico"
+                    value={sex}
+                    onChange={(val) => setSex(val as BiologicalSex)}
+                    options={[
+                      { value: 'male', label: 'Masculino' },
+                      { value: 'female', label: 'Feminino' },
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Idade (anos)</label>
+                  <input
+                    type="number"
+                    required
+                    min={14}
+                    max={100}
+                    value={age}
+                    onChange={(e) => setAge(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Peso Atual (kg)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    required
+                    min={25}
+                    max={350}
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Altura (cm)</label>
+                  <input
+                    type="number"
+                    required
+                    min={100}
+                    max={240}
+                    value={height}
+                    onChange={(e) => setHeight(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Nível de Atividade Física</label>
+                  <ThemedSelect
+                    title="Nível de Atividade Física"
+                    ariaLabel="Nível de Atividade Física"
+                    value={activity}
+                    onChange={setActivity}
+                    options={ACTIVITY_OPTIONS.map((opt) => ({
+                      value: String(opt.value),
+                      label: opt.label,
+                    }))}
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-300 mb-1.5">Objetivo</label>
+                  <ThemedSelect
+                    title="Objetivo"
+                    ariaLabel="Objetivo"
+                    value={goal}
+                    onChange={(val) => setGoal(val as GoalKey)}
+                    options={(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => ({
+                      value: key,
+                      label: GOAL_CONFIG[key].badge,
+                      sublabel: GOAL_CONFIG[key].label,
+                    }))}
+                  />
+                </div>
+              </div>
+
+              <div className="bg-sky-950/35 border border-sky-500/25 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-sky-300 tracking-wide">Meta Diária de Água</h4>
+                    <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                      Recomendado para {numericWeight} kg: {recommendedWater} ml/dia
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setWaterTarget(String(recommendedWater))}
+                    className="text-xs font-bold text-sky-300 hover:text-sky-200 bg-sky-500/15 border border-sky-400/25 px-3 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap"
+                  >
+                    Usar Recomendada
+                  </button>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Meta de Água (ml por dia)</label>
+                  <input
+                    type="number"
+                    required
+                    min={500}
+                    max={8000}
+                    step={50}
+                    value={waterTarget}
+                    onChange={(e) => setWaterTarget(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-sky-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={onRequestResetAll}
+                  className="text-xs font-semibold text-rose-400 hover:text-rose-300 px-3 py-2 min-h-[44px] rounded-xl hover:bg-rose-500/10 transition"
+                >
+                  Resetar todos os dados
+                </button>
+                <div className="flex flex-wrap items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={handleCancelEdit}
+                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm px-4 py-3 min-h-[44px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <X className="w-4 h-4" /> Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
+                  >
+                    <CheckCircle2 className="w-4 h-4" /> Salvar Perfil e Metas
+                  </button>
+                </div>
+              </div>
+            </form>
           )}
         </div>
 
-        {!isEditing ? (
-          <div className="space-y-5">
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
-                <span className="text-[11px] font-medium text-slate-400 block">Nome</span>
-                <span className="text-sm font-bold text-white mt-0.5 block truncate">{profile.name}</span>
+        {/* Coluna Direita: Conta Google + Backup Local */}
+        <div className="lg:col-span-5 space-y-5">
+          {/* Conta Google e Sincronização na Nuvem */}
+          <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-3 rounded-2xl shrink-0 ${
+                  cloudUser
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                {cloudUser ? <Cloud className="w-5 h-5" /> : <CloudOff className="w-5 h-5" />}
               </div>
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
-                <span className="text-[11px] font-medium text-slate-400 block">Sexo / Idade</span>
-                <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
-                  {profile.sex === 'female' ? 'Feminino' : 'Masculino'} · {profile.age} anos
-                </span>
-              </div>
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
-                <span className="text-[11px] font-medium text-slate-400 block">Peso Atual</span>
-                <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
-                  {Number(profile.weight).toFixed(1)} kg
-                </span>
-              </div>
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
-                <span className="text-[11px] font-medium text-slate-400 block">Altura</span>
-                <span className="text-sm font-bold text-white mt-0.5 block tabular-nums">
-                  {profile.height} cm
-                </span>
+              <div className="min-w-0 flex-1">
+                <h3 className="text-base font-extrabold text-white">Conta Google e Nuvem</h3>
+                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                  {cloudUser
+                    ? 'Seus dados ficam salvos na sua conta e sincronizam automaticamente.'
+                    : 'Entre com Google para manter seus registros seguros e sincronizados entre aparelhos.'}
+                </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-                <span className="text-[11px] font-medium text-slate-400 block">Nível de Atividade Física</span>
-                <span className="text-sm font-bold text-white mt-1 block">{activityLabel}</span>
-              </div>
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
-                <span className="text-[11px] font-medium text-slate-400 block">Objetivo Atual</span>
-                <span className="text-sm font-bold text-emerald-400 mt-1 block">{goalLabel}</span>
-              </div>
-            </div>
+            {cloudUser ? (
+              <div className="space-y-3">
+                <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex items-center gap-3">
+                  {cloudUser.photoURL ? (
+                    <img
+                      src={cloudUser.photoURL}
+                      alt={cloudUser.displayName || 'Conta Google'}
+                      className="w-10 h-10 rounded-full object-cover border border-emerald-500/40 shrink-0"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div className="w-10 h-10 rounded-full bg-emerald-500/20 text-emerald-300 font-extrabold text-sm flex items-center justify-center shrink-0">
+                      {(cloudUser.displayName || cloudUser.email || 'U').charAt(0).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-white truncate">
+                      {cloudUser.displayName || profile.name || 'Conta conectada'}
+                    </p>
+                    <p className="text-xs text-slate-400 truncate">{cloudUser.email}</p>
+                    <p className="text-[11px] font-semibold mt-1 text-emerald-400">
+                      {cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting'
+                        ? 'Sincronizando alterações...'
+                        : cloudSyncStatus === 'error'
+                          ? 'Sincronização pendente (modo local ativo)'
+                          : cloudLastSyncedLabel
+                            ? `Sincronizado na nuvem · ${cloudLastSyncedLabel}`
+                            : 'Sincronizado na nuvem'}
+                    </p>
+                  </div>
+                </div>
 
-            <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                  Metas Diárias Calculadas
-                </h3>
-                <span className="text-xs text-slate-400 tabular-nums">
-                  TMB: {currentTargets.tmb} kcal · GET: {currentTargets.tdee} kcal
-                </span>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
-                <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
-                  <span className="text-[11px] text-slate-400 block">Calorias</span>
-                  <span className="text-base font-extrabold text-white tabular-nums">
-                    {currentTargets.targetCalories}
-                  </span>
-                  <span className="text-[10px] text-slate-500 block">kcal/dia</span>
-                </div>
-                <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-2.5">
-                  <span className="text-[11px] text-slate-400 block">Proteínas</span>
-                  <span className="text-base font-extrabold text-rose-400 tabular-nums">
-                    {currentTargets.proteinGrams}g
-                  </span>
-                </div>
-                <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl p-2.5">
-                  <span className="text-[11px] text-slate-400 block">Carboidratos</span>
-                  <span className="text-base font-extrabold text-amber-400 tabular-nums">
-                    {currentTargets.carbGrams}g
-                  </span>
-                </div>
-                <div className="bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-2.5">
-                  <span className="text-[11px] text-slate-400 block">Gorduras</span>
-                  <span className="text-base font-extrabold text-indigo-400 tabular-nums">
-                    {currentTargets.fatGrams}g
-                  </span>
-                </div>
-                <div className="col-span-2 sm:col-span-1 bg-sky-500/10 border border-sky-500/25 rounded-xl p-2.5">
-                  <span className="text-[11px] text-slate-400 block">Água</span>
-                  <span className="text-base font-extrabold text-sky-300 tabular-nums">
-                    {currentTargets.waterTarget} ml
-                  </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={cloudAuthBusy || cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting'}
+                    onClick={onForceCloudSync}
+                    className="inline-flex items-center justify-center gap-2 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-300 border border-emerald-500/35 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+                  >
+                    <RefreshCw
+                      className={`w-4 h-4 ${
+                        cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting' ? 'animate-spin' : ''
+                      }`}
+                    />
+                    <span>Sincronizar Agora</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cloudAuthBusy}
+                    onClick={onGoogleSignOut}
+                    className="inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 border border-slate-700 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+                  >
+                    <LogOut className="w-4 h-4 text-slate-400" />
+                    <span>Sair da Conta</span>
+                  </button>
                 </div>
               </div>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Nome</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Seu nome"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Sexo Biológico</label>
-                <select
-                  value={sex}
-                  onChange={(e) => setSex(e.target.value as BiologicalSex)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="male">Masculino</option>
-                  <option value="female">Feminino</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Idade (anos)</label>
-                <input
-                  type="number"
-                  required
-                  min={14}
-                  max={100}
-                  value={age}
-                  onChange={(e) => setAge(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Peso Atual (kg)</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  required
-                  min={25}
-                  max={350}
-                  value={weight}
-                  onChange={(e) => setWeight(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Altura (cm)</label>
-                <input
-                  type="number"
-                  required
-                  min={100}
-                  max={240}
-                  value={height}
-                  onChange={(e) => setHeight(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Nível de Atividade Física</label>
-                <select
-                  value={activity}
-                  onChange={(e) => setActivity(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  {ACTIVITY_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={String(opt.value)}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-1.5">Objetivo</label>
-                <select
-                  value={goal}
-                  onChange={(e) => setGoal(e.target.value as GoalKey)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  {(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => (
-                    <option key={key} value={key}>
-                      {GOAL_CONFIG[key].badge}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="bg-sky-950/35 border border-sky-500/25 rounded-2xl p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h4 className="text-xs font-bold text-sky-300 tracking-wide">Meta Diária de Água</h4>
-                  <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                    Recomendado para {numericWeight} kg: {recommendedWater} ml/dia
-                  </p>
-                </div>
+            ) : (
+              <div className="space-y-2.5">
                 <button
                   type="button"
-                  onClick={() => setWaterTarget(String(recommendedWater))}
-                  className="text-xs font-bold text-sky-300 hover:text-sky-200 bg-sky-500/15 border border-sky-400/25 px-3 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap"
+                  disabled={cloudAuthBusy}
+                  onClick={onGoogleSignIn}
+                  className="w-full inline-flex items-center justify-center gap-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
                 >
-                  Usar Recomendada
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  <span>{cloudAuthBusy ? 'Conectando ao Google...' : 'Entrar com Google'}</span>
                 </button>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Ao entrar, seus dados salvos neste aparelho são combinados e enviados com segurança para sua conta.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Backup e Restauração (.JSON) */}
+          <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="bg-sky-500/15 text-sky-400 p-3 rounded-2xl shrink-0">
+                <HardDrive className="w-5 h-5" />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1">Meta de Água (ml por dia)</label>
-                <input
-                  type="number"
-                  required
-                  min={500}
-                  max={8000}
-                  step={50}
-                  value={waterTarget}
-                  onChange={(e) => setWaterTarget(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-sky-500 outline-none"
-                />
+                <h3 className="text-base font-extrabold text-white">Backup e Restauração (.JSON)</h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Salve seus dados para não perder ao trocar de celular ou reinstalar o APK.
+                </p>
+                <span className="text-[11px] font-semibold text-slate-400 tabular-nums block mt-2">
+                  {totalTrackedDays} {totalTrackedDays === 1 ? 'dia' : 'dias'} · {totalCustomFoods} alimentos · {totalFavoriteMeals} favoritos
+                </span>
               </div>
             </div>
 
-            <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={onRequestResetAll}
-                className="text-xs font-semibold text-rose-400 hover:text-rose-300 px-3 py-2 min-h-[44px] rounded-xl hover:bg-rose-500/10 transition"
+                onClick={() => onExportBackup('save_and_share')}
+                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
               >
-                Resetar todos os dados
+                <Download className="w-4 h-4" /> Exportar e Compartilhar Backup
               </button>
-              <div className="flex flex-wrap items-center gap-2 ml-auto">
-                <button
-                  type="button"
-                  onClick={handleCancelEdit}
-                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm px-4 py-3 min-h-[44px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <X className="w-4 h-4" /> Cancelar
-                </button>
-                <button
-                  type="submit"
-                  className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
-                >
-                  <CheckCircle2 className="w-4 h-4" /> Salvar Perfil e Metas
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => onExportBackup('save_only')}
+                className="w-full inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl border border-slate-700 transition whitespace-nowrap"
+              >
+                <Download className="w-4 h-4 text-sky-400" /> Só Salvar Arquivo
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full inline-flex items-center justify-center gap-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+              >
+                <Upload className="w-4 h-4" /> Restaurar Backup (.JSON)
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    onImportBackupJson(String(reader.result || ''));
+                  };
+                  reader.readAsText(file);
+                  e.target.value = '';
+                }}
+              />
             </div>
-          </form>
-        )}
+          </div>
+        </div>
       </div>
 
-      <div className="max-w-3xl mx-auto bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Desafios e Medalhas de Consistência */}
+      <div className="bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-800 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="bg-sky-500/15 text-sky-400 p-3 rounded-2xl shrink-0">
-              <HardDrive className="w-5 h-5" />
+            <div className="bg-amber-500/15 text-amber-400 p-2.5 rounded-2xl shrink-0">
+              <Trophy className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-white">Backup e Restauração (.JSON)</h3>
+              <h3 className="text-base font-extrabold text-white">Desafios e Medalhas de Consistência</h3>
               <p className="text-xs text-slate-400">
-                Salve seus dados para não perder ao trocar de celular ou reinstalar o APK.
+                Conquistas desbloqueadas pelo seu histórico real de refeições, água e pesagens.
               </p>
             </div>
           </div>
-          <span className="text-[11px] font-semibold text-slate-400 tabular-nums">
-            {totalTrackedDays} {totalTrackedDays === 1 ? 'dia' : 'dias'} · {totalCustomFoods} alimentos · {totalFavoriteMeals} favoritos
+          <span className="text-xs font-extrabold text-amber-300 tabular-nums">
+            {unlockedCount} de {achievements.length} conquistadas
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 pt-1">
-          <button
-            type="button"
-            onClick={() => onExportBackup('save_and_share')}
-            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
-          >
-            <Download className="w-4 h-4" /> Exportar e Compartilhar Backup
-          </button>
-          <button
-            type="button"
-            onClick={() => onExportBackup('save_only')}
-            className="inline-flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-700 transition whitespace-nowrap"
-          >
-            <Download className="w-4 h-4 text-sky-400" /> Só Salvar Arquivo
-          </button>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex items-center gap-2 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 font-bold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap ml-auto"
-          >
-            <Upload className="w-4 h-4" /> Restaurar Backup (.JSON)
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (!file) return;
-              const reader = new FileReader();
-              reader.onload = () => {
-                onImportBackupJson(String(reader.result || ''));
-              };
-              reader.readAsText(file);
-              e.target.value = '';
-            }}
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {achievements.map((item) => {
+            const pct = Math.min(100, Math.round((item.current / Math.max(1, item.target)) * 100));
+            const barColor =
+              item.tone === 'sky'
+                ? 'bg-sky-400'
+                : item.tone === 'rose'
+                  ? 'bg-rose-400'
+                  : item.tone === 'amber'
+                    ? 'bg-amber-400'
+                    : 'bg-emerald-400';
+
+            return (
+              <div
+                key={item.id}
+                className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 transition ${
+                  item.unlocked
+                    ? 'bg-slate-950/90 border-emerald-500/40'
+                    : 'bg-slate-950/45 border-slate-800/80'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div
+                    className={`p-2 rounded-xl shrink-0 ${
+                      item.unlocked
+                        ? 'bg-amber-500/20 text-amber-300'
+                        : 'bg-slate-900 text-slate-500'
+                    }`}
+                  >
+                    {item.unlocked ? <Award className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+                  </div>
+                  <span
+                    className={`text-[11px] font-bold tabular-nums ${
+                      item.unlocked ? 'text-emerald-400' : 'text-slate-400'
+                    }`}
+                  >
+                    {item.unlocked ? 'Conquistada' : `${item.current}/${item.target} ${item.unitLabel}`}
+                  </span>
+                </div>
+
+                <div>
+                  <h4 className={`text-sm font-extrabold leading-tight ${item.unlocked ? 'text-white' : 'text-slate-300'}`}>
+                    {item.title}
+                  </h4>
+                  <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                    {item.description}
+                  </p>
+                </div>
+
+                <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      item.unlocked ? 'bg-emerald-400' : barColor
+                    }`}
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

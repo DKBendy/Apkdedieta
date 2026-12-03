@@ -23,3 +23,10 @@
 -keep public class com.capacitorjs.plugins.** { *; }
 -keep public class com.nutriflow.app.** { *; }
 
+# Preserve @capacitor-firebase/authentication, Firebase Auth & Google Credential Manager
+-keep class io.capawesome.capacitorjs.plugins.firebase.authentication.** { *; }
+-keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
+-keep class com.google.firebase.auth.** { *; }
+-keep class com.google.android.gms.auth.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class androidx.credentials.** { *; }

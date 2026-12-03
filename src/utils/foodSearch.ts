@@ -10,6 +10,9 @@ interface OpenFoodFactsProduct {
   countries?: string;
   countries_tags?: string[];
   categories_tags?: string[];
+  quantity?: string;
+  serving_size?: string;
+  serving_quantity?: number | string;
   lc?: string;
   nutriments?: Record<string, number | string | undefined>;
 }
@@ -35,7 +38,84 @@ const CULINARY_DICTIONARY: string[] = [
   'sopa', 'canja', 'caldo', 'legumes', 'verduras', 'salada', 'tomate', 'cebola',
   'abobora', 'chuchu', 'couve', 'salpicao', 'maionese', 'sanduiche', 'misto',
   'pizza', 'hamburguer', 'biscoito', 'bolacha', 'farinha', 'acucar', 'coco',
+  'suco', 'refresco', 'refrigerante', 'guarana', 'cha', 'cappuccino', 'expresso',
+  'achocolatado', 'energetico', 'isotonico', 'cerveja', 'vinho', 'agua',
+  'limonada', 'maracuja', 'caju', 'acerola', 'goiaba', 'uva', 'melancia',
+  'abacaxi', 'detox', 'shake', 'smoothie', 'zero', 'desnatado', 'integral', 'garapa',
 ];
+
+const SOLID_OVERRIDE_WORDS = [
+  'bolo', 'torta', 'pudim', 'doce', 'pao', 'biscoito', 'bolacha', 'sorvete',
+  'picole', 'mousse', 'brigadeiro', 'pavê', 'pave', 'barra', 'balinha',
+  'bala', 'chiclete', 'pacoca', 'sopa', 'canja', 'risoto', 'feijao', 'arroz',
+];
+
+const LIQUID_WORDS = new Set([
+  'suco', 'refresco', 'refrigerante', 'coca', 'guarana', 'fanta', 'pepsi',
+  'sprite', 'soda', 'cha', 'cafe', 'cappuccino', 'expresso', 'espresso',
+  'leite', 'vitamina', 'smoothie', 'shake', 'achocolatado', 'toddynho',
+  'nescau', 'energetico', 'isotonico', 'gatorade', 'tonica', 'kombucha',
+  'cerveja', 'chopp', 'vinho', 'limonada', 'laranjada', 'garapa',
+  'milkshake', 'bebida', 'kefir', 'yakult',
+]);
+
+function isLiquidText(normText: string, words: string[]): boolean {
+  if (SOLID_OVERRIDE_WORDS.some((sw) => words.includes(sw) || normText.includes(sw))) {
+    return false;
+  }
+  if (
+    normText.includes('agua de coco') ||
+    normText.includes('agua com gas') ||
+    normText.includes('agua tonica') ||
+    normText.includes('caldo de cana') ||
+    normText.includes('iogurte liquido') ||
+    normText.includes('bebida lactea') ||
+    normText.includes('leite vegetal') ||
+    normText.includes('leite de coco') ||
+    normText.includes('leite de soja') ||
+    normText.includes('leite de aveia') ||
+    normText.includes('leite de amendoas')
+  ) {
+    return true;
+  }
+  return words.some((w) => LIQUID_WORDS.has(w));
+}
+
+function isProductLiquid(product: OpenFoodFactsProduct, fallbackHint = false): boolean {
+  const titleNorm = normalizeSearchText(product.product_name_pt || product.product_name || '');
+  const titleWords = titleNorm.split(/[^a-z0-9]+/).filter(Boolean);
+  if (SOLID_OVERRIDE_WORDS.some((sw) => titleWords.includes(sw))) {
+    return false;
+  }
+  if (isLiquidText(titleNorm, titleWords)) {
+    return true;
+  }
+
+  const cats = Array.isArray(product.categories_tags)
+    ? product.categories_tags.join(' ').toLowerCase()
+    : '';
+  if (
+    cats.includes('beverage') ||
+    cats.includes('beverages') ||
+    cats.includes('waters') ||
+    cats.includes('juices') ||
+    cats.includes('sodas') ||
+    cats.includes('coffees') ||
+    cats.includes('teas') ||
+    cats.includes('milks') ||
+    cats.includes('drinks') ||
+    cats.includes('bebidas')
+  ) {
+    return true;
+  }
+
+  const qtyField = normalizeSearchText(`${product.quantity || ''} ${product.serving_size || ''}`);
+  if (/\b\d+([.,]\d+)?\s*(ml|cl|l)\b/.test(qtyField)) {
+    return true;
+  }
+
+  return fallbackHint;
+}
 
 function levenshtein(a: string, b: string): number {
   const m = a.length;
@@ -126,6 +206,7 @@ function isBrazilProduct(product: OpenFoodFactsProduct): boolean {
 interface OnlineFoodAverage {
   count: number;
   brCount: number;
+  isLiquid: boolean;
   calPer100: number;
   protPer100: number;
   carbPer100: number;
@@ -135,10 +216,11 @@ interface OnlineFoodAverage {
 async function fetchOpenFoodFactsAverage(
   searchQuery: string,
   meaningfulWords: string[],
+  isLiquidHint: boolean,
 ): Promise<OnlineFoodAverage | null> {
   const endpoints = [
-    `https://br.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,product_name_pt,countries,countries_tags,categories_tags,lc,nutriments`,
-    `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,product_name_pt,countries,countries_tags,categories_tags,lc,nutriments`,
+    `https://br.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,product_name_pt,countries,countries_tags,categories_tags,quantity,serving_size,lc,nutriments`,
+    `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(searchQuery)}&search_simple=1&action=process&json=1&page_size=24&fields=code,product_name,product_name_pt,countries,countries_tags,categories_tags,quantity,serving_size,lc,nutriments`,
   ];
 
   const matchedSamples: {
@@ -147,6 +229,7 @@ async function fetchOpenFoodFactsAverage(
     carb: number;
     fat: number;
     brMatch: boolean;
+    liquidMatch: boolean;
     score: number;
   }[] = [];
 
@@ -164,8 +247,14 @@ async function fetchOpenFoodFactsAverage(
 
       for (const p of products) {
         const n = p.nutriments || {};
-        const kcal = Number(n['energy-kcal_100g'] || n['energy-kcal'] || 0);
-        if (kcal < 12 || kcal > 900) continue;
+        const rawKcal = n['energy-kcal_100g'] ?? n['energy-kcal'];
+        if (rawKcal === undefined || rawKcal === null || rawKcal === '') continue;
+        const kcal = Number(rawKcal);
+        if (!Number.isFinite(kcal) || kcal > 900) continue;
+
+        const liquidMatch = isProductLiquid(p, isLiquidHint);
+        const minAllowedKcal = liquidMatch ? 0 : 12;
+        if (kcal < minAllowedKcal) continue;
 
         const rawTitle = (p.product_name_pt || p.product_name || '').trim();
         if (!rawTitle) continue;
@@ -197,7 +286,8 @@ async function fetchOpenFoodFactsAverage(
             carb,
             fat,
             brMatch,
-            score: titleHits * 2 + (brMatch ? 1 : 0),
+            liquidMatch,
+            score: titleHits * 2 + (brMatch ? 1 : 0) + (liquidMatch === isLiquidHint ? 1 : 0),
           });
         }
       }
@@ -221,12 +311,14 @@ async function fetchOpenFoodFactsAverage(
 
   const count = top.length;
   const brCount = top.filter((s) => s.brMatch).length;
+  const liquidCount = top.filter((s) => s.liquidMatch).length;
   const avg = (key: 'kcal' | 'prot' | 'carb' | 'fat') =>
     top.reduce((acc, s) => acc + s[key], 0) / count;
 
   return {
     count,
     brCount,
+    isLiquid: isLiquidHint || liquidCount >= Math.ceil(count / 2),
     calPer100: Math.round(avg('kcal')),
     protPer100: Math.round(avg('prot') * 10) / 10,
     carbPer100: Math.round(avg('carb') * 10) / 10,
@@ -303,6 +395,28 @@ const INGREDIENT_BASE_MAP: Record<string, { cal: number; prot: number; carb: num
   mamao: { cal: 43, prot: 0.5, carb: 11.0, fat: 0.1, weight: 0.9 },
   maca: { cal: 56, prot: 0.3, carb: 15.0, fat: 0.1, weight: 0.9 },
   leite: { cal: 60, prot: 3.2, carb: 4.6, fat: 3.2, weight: 1.0 },
+  suco: { cal: 46, prot: 0.4, carb: 11.0, fat: 0.1, weight: 1.5 },
+  refresco: { cal: 42, prot: 0.1, carb: 10.5, fat: 0.0, weight: 1.4 },
+  limonada: { cal: 35, prot: 0.2, carb: 8.5, fat: 0.0, weight: 1.4 },
+  refrigerante: { cal: 42, prot: 0.0, carb: 10.6, fat: 0.0, weight: 1.5 },
+  guarana: { cal: 40, prot: 0.0, carb: 10.0, fat: 0.0, weight: 1.5 },
+  cha: { cal: 15, prot: 0.0, carb: 3.8, fat: 0.0, weight: 1.4 },
+  cafe: { cal: 20, prot: 0.5, carb: 3.5, fat: 0.3, weight: 1.2 },
+  cappuccino: { cal: 75, prot: 2.5, carb: 10.5, fat: 2.4, weight: 1.4 },
+  achocolatado: { cal: 79, prot: 2.3, carb: 13.5, fat: 1.8, weight: 1.4 },
+  energetico: { cal: 45, prot: 0.0, carb: 11.0, fat: 0.0, weight: 1.4 },
+  isotonico: { cal: 24, prot: 0.0, carb: 6.0, fat: 0.0, weight: 1.4 },
+  cerveja: { cal: 43, prot: 0.3, carb: 3.5, fat: 0.0, weight: 1.4 },
+  vinho: { cal: 83, prot: 0.1, carb: 2.6, fat: 0.0, weight: 1.4 },
+  iogurte: { cal: 66, prot: 2.8, carb: 10.2, fat: 1.5, weight: 1.2 },
+  agua: { cal: 10, prot: 0.0, carb: 2.5, fat: 0.0, weight: 1.2 },
+  laranja: { cal: 45, prot: 0.9, carb: 11.2, fat: 0.1, weight: 0.9 },
+  uva: { cal: 67, prot: 0.6, carb: 17.0, fat: 0.2, weight: 0.9 },
+  maracuja: { cal: 68, prot: 2.2, carb: 12.3, fat: 2.1, weight: 0.9 },
+  abacaxi: { cal: 48, prot: 0.9, carb: 12.3, fat: 0.1, weight: 0.9 },
+  melancia: { cal: 33, prot: 0.9, carb: 8.1, fat: 0.0, weight: 0.9 },
+  goiaba: { cal: 54, prot: 1.1, carb: 13.0, fat: 0.4, weight: 0.9 },
+  morango: { cal: 32, prot: 0.7, carb: 7.7, fat: 0.3, weight: 0.9 },
   chocolate: { cal: 530, prot: 5.5, carb: 58.0, fat: 30.0, weight: 0.5 },
   coco: { cal: 354, prot: 3.3, carb: 15.2, fat: 33.5, weight: 0.5 },
 };
@@ -310,6 +424,7 @@ const INGREDIENT_BASE_MAP: Record<string, { cal: number; prot: number; carb: num
 function estimateRecipeFromIngredients(
   words: string[],
   displayLabel: string,
+  isLiquid: boolean,
 ): FoodCatalogItem | null {
   const matched = words.filter((w) => Boolean(INGREDIENT_BASE_MAP[w]));
   if (matched.length === 0) return null;
@@ -331,10 +446,10 @@ function estimateRecipeFromIngredients(
 
   return {
     id: `searched_comp_${Date.now()}`,
-    name: `${displayLabel} (média da receita)`,
-    unit: 'g',
+    name: isLiquid ? `${displayLabel} (média por 100ml)` : `${displayLabel} (média da receita)`,
+    unit: isLiquid ? 'ml' : 'g',
     step: 50,
-    quick: [80, 120, 150, 200],
+    quick: isLiquid ? [100, 200, 300, 500] : [80, 120, 150, 200],
     calPer100: Math.round(calSum / weightSum),
     protPer100: Math.round((protSum / weightSum) * 10) / 10,
     carbPer100: Math.round((carbSum / weightSum) * 10) / 10,
@@ -352,42 +467,56 @@ export interface FoodSearchResult {
 export async function searchFoodWithAI(query: string): Promise<FoodSearchResult> {
   const { correctedNorm, displayLabel, wasCorrected, meaningfulWords } =
     normalizeAndCorrectQuery(query);
+  const queryIsLiquid = isLiquidText(correctedNorm, meaningfulWords);
 
   const correctionPrefix = wasCorrected
     ? `Corrigido para "${displayLabel}" · `
     : '';
 
-  // 1. Verifica receitas caseiras conhecidas e alimentos simples
+  // 1. Verifica receitas caseiras conhecidas, líquidos e alimentos simples
   const recipeMatch = scoreKeywordMatch(correctedNorm, meaningfulWords, RECIPE_AVERAGES);
   const genericAvg =
-    meaningfulWords.length <= 2
+    meaningfulWords.length <= 3
       ? scoreKeywordMatch(correctedNorm, meaningfulWords, GENERIC_FOOD_AVERAGES)
       : null;
   const localFallback = scoreKeywordMatch(correctedNorm, meaningfulWords, LOCAL_AI_FOOD_FALLBACK);
 
-  // 2. Se for um alimento simples de 1 palavra já bem padronizado (ex: "arroz", "feijão", "banana"), usa média direta
-  if (genericAvg && !recipeMatch && meaningfulWords.length === 1) {
+  // 2. Se for um líquido conhecido ou alimento simples de 1 palavra já padronizado, usa média direta com unidade correta
+  if (genericAvg && !recipeMatch && (meaningfulWords.length === 1 || genericAvg.unit === 'ml')) {
     const item: FoodCatalogItem = { ...genericAvg, id: `searched_avg_${Date.now()}` };
+    const unitLabel = item.unit === 'ml' ? '100ml' : item.unit === 'un' ? 'un.' : '100g';
+    const defaultQty = item.unit === 'ml' ? 200 : genericAvg.quick[1] || genericAvg.quick[0] || 100;
     return {
       item,
-      defaultQuantity: genericAvg.quick[1] || genericAvg.quick[0] || 100,
+      defaultQuantity: defaultQty,
       statusType: 'success',
-      statusMessage: `${correctionPrefix}Média nutricional salva na lista: ${item.name} (${item.calPer100} kcal · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
+      statusMessage: `${correctionPrefix}Média nutricional salva na lista: ${item.name} (${item.calPer100} kcal/${unitLabel} · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
     };
   }
 
   // 3. Busca na internet e calcula a média de múltiplos resultados correspondentes
-  const onlineAvg = await fetchOpenFoodFactsAverage(correctedNorm, meaningfulWords);
+  const onlineAvg = await fetchOpenFoodFactsAverage(
+    correctedNorm,
+    meaningfulWords,
+    queryIsLiquid,
+  );
 
   if (onlineAvg) {
+    const resolvedLiquid = onlineAvg.isLiquid || queryIsLiquid;
+    const unit = resolvedLiquid ? 'ml' : 'g';
+    const unitTag = resolvedLiquid ? '100ml' : '100g';
+    const quick = resolvedLiquid ? [100, 200, 300, 500] : [50, 100, 150, 200];
+    const defaultQty = resolvedLiquid ? 200 : 100;
+
     // Se também houver receita caseira correspondente e poucos resultados online, pondera com a média da receita
     if (recipeMatch && onlineAvg.count < 3) {
+      const recipeUnit = recipeMatch.unit === 'ml' || resolvedLiquid ? 'ml' : 'g';
       const blended: FoodCatalogItem = {
         id: `searched_blend_${Date.now()}`,
         name: `${displayLabel} (média)`,
-        unit: 'g',
+        unit: recipeUnit,
         step: 50,
-        quick: recipeMatch.quick,
+        quick: recipeUnit === 'ml' ? [100, 200, 300, 500] : recipeMatch.quick,
         calPer100: Math.round((onlineAvg.calPer100 + recipeMatch.calPer100) / 2),
         protPer100: Math.round(((onlineAvg.protPer100 + recipeMatch.protPer100) / 2) * 10) / 10,
         carbPer100: Math.round(((onlineAvg.carbPer100 + recipeMatch.carbPer100) / 2) * 10) / 10,
@@ -395,18 +524,18 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
       };
       return {
         item: blended,
-        defaultQuantity: 100,
+        defaultQuantity: recipeUnit === 'ml' ? 200 : 100,
         statusType: 'success',
-        statusMessage: `${correctionPrefix}Média calculada (internet + receita caseira): ${blended.name} (${blended.calPer100} kcal/100g · P: ${blended.protPer100}g · C: ${blended.carbPer100}g · G: ${blended.fatPer100}g).`,
+        statusMessage: `${correctionPrefix}Média calculada (internet + receita caseira): ${blended.name} (${blended.calPer100} kcal/${recipeUnit === 'ml' ? '100ml' : '100g'} · P: ${blended.protPer100}g · C: ${blended.carbPer100}g · G: ${blended.fatPer100}g).`,
       };
     }
 
     const averagedItem: FoodCatalogItem = {
       id: `searched_net_${Date.now()}`,
       name: `${displayLabel} (média)`,
-      unit: 'g',
+      unit,
       step: 50,
-      quick: [50, 100, 150, 200],
+      quick,
       calPer100: onlineAvg.calPer100,
       protPer100: onlineAvg.protPer100,
       carbPer100: onlineAvg.carbPer100,
@@ -414,20 +543,21 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
     };
     return {
       item: averagedItem,
-      defaultQuantity: 100,
+      defaultQuantity: defaultQty,
       statusType: 'success',
-      statusMessage: `${correctionPrefix}Média de ${onlineAvg.count} ${onlineAvg.count === 1 ? 'resultado encontrado' : 'resultados encontrados'} na internet: ${averagedItem.name} (${averagedItem.calPer100} kcal/100g · P: ${averagedItem.protPer100}g · C: ${averagedItem.carbPer100}g · G: ${averagedItem.fatPer100}g).`,
+      statusMessage: `${correctionPrefix}Média de ${onlineAvg.count} ${onlineAvg.count === 1 ? 'resultado encontrado' : 'resultados encontrados'} na internet: ${averagedItem.name} (${averagedItem.calPer100} kcal/${unitTag} · P: ${averagedItem.protPer100}g · C: ${averagedItem.carbPer100}g · G: ${averagedItem.fatPer100}g).`,
     };
   }
 
   // 4. Receita caseira brasileira (quando a internet não tem ou está offline)
   if (recipeMatch) {
     const item: FoodCatalogItem = { ...recipeMatch, id: `searched_rec_${Date.now()}` };
+    const unitTag = item.unit === 'ml' ? '100ml' : '100g';
     return {
       item,
-      defaultQuantity: recipeMatch.quick[1] || recipeMatch.quick[0] || 100,
+      defaultQuantity: item.unit === 'ml' ? 200 : recipeMatch.quick[1] || recipeMatch.quick[0] || 100,
       statusType: 'success',
-      statusMessage: `${correctionPrefix}Média de receita caseira salva na lista: ${item.name} (${item.calPer100} kcal/100g · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
+      statusMessage: `${correctionPrefix}Média de receita caseira salva na lista: ${item.name} (${item.calPer100} kcal/${unitTag} · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
     };
   }
 
@@ -435,42 +565,46 @@ export async function searchFoodWithAI(query: string): Promise<FoodSearchResult>
   if (localFallback || genericAvg) {
     const chosen = localFallback || genericAvg!;
     const item: FoodCatalogItem = { ...chosen, id: `searched_local_${Date.now()}` };
+    const unitTag = item.unit === 'un' ? 'un.' : item.unit === 'ml' ? '100ml' : '100g';
     return {
       item,
-      defaultQuantity: chosen.quick[0] || 100,
+      defaultQuantity: item.unit === 'ml' ? 200 : chosen.quick[0] || 100,
       statusType: 'success',
-      statusMessage: `${correctionPrefix}Média salva na lista: ${item.name} (${item.calPer100} kcal por ${item.unit === 'un' ? 'un.' : '100g'}).`,
+      statusMessage: `${correctionPrefix}Média salva na lista: ${item.name} (${item.calPer100} kcal por ${unitTag}).`,
     };
   }
 
-  // 6. Composição automática por ingredientes da receita (ex: "torta de carne", "arroz com calabresa")
-  const composed = estimateRecipeFromIngredients(meaningfulWords, displayLabel);
+  // 6. Composição automática por ingredientes da receita ou bebida
+  const composed = estimateRecipeFromIngredients(meaningfulWords, displayLabel, queryIsLiquid);
   if (composed) {
+    const unitTag = composed.unit === 'ml' ? '100ml' : '100g';
     return {
       item: composed,
-      defaultQuantity: 100,
+      defaultQuantity: composed.unit === 'ml' ? 200 : 100,
       statusType: 'success',
-      statusMessage: `${correctionPrefix}Média calculada pelos ingredientes da receita: ${composed.name} (${composed.calPer100} kcal/100g · P: ${composed.protPer100}g · C: ${composed.carbPer100}g · G: ${composed.fatPer100}g).`,
+      statusMessage: `${correctionPrefix}Média calculada pelos ingredientes: ${composed.name} (${composed.calPer100} kcal/${unitTag} · P: ${composed.protPer100}g · C: ${composed.carbPer100}g · G: ${composed.fatPer100}g).`,
     };
   }
 
   // 7. Último recurso caso não haja nenhum termo reconhecido
+  const fallbackCalories = queryIsLiquid ? 45 : 180;
+  const fallbackUnit = queryIsLiquid ? 'ml' : 'g';
   const estimated: FoodCatalogItem = {
     id: `searched_est_${Date.now()}`,
     name: `${query.trim()} (média estimada)`,
-    unit: 'g',
+    unit: fallbackUnit,
     step: 50,
-    quick: [50, 100, 150, 200],
-    calPer100: 180,
-    protPer100: 6,
-    carbPer100: 22,
-    fatPer100: 7,
+    quick: queryIsLiquid ? [100, 200, 300, 500] : [50, 100, 150, 200],
+    calPer100: fallbackCalories,
+    protPer100: queryIsLiquid ? 0.5 : 6,
+    carbPer100: queryIsLiquid ? 10 : 22,
+    fatPer100: queryIsLiquid ? 0.2 : 7,
   };
   return {
     item: estimated,
-    defaultQuantity: 100,
+    defaultQuantity: queryIsLiquid ? 200 : 100,
     statusType: 'error',
-    statusMessage: `Não encontramos "${query}" na base online nem como receita conhecida. Aplicada média estimada de 180 kcal/100g — ajuste ou use "+ Alimento manual".`,
+    statusMessage: `Não encontramos "${query}" na base online nem como receita conhecida. Aplicada média estimada de ${fallbackCalories} kcal/100${fallbackUnit} — ajuste ou use "+ Alimento manual".`,
   };
 }
 
@@ -496,8 +630,8 @@ export async function lookupFoodByBarcode(barcode: string): Promise<FoodSearchRe
   }
 
   const urls = [
-    `https://br.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,nutriments,serving_quantity`,
-    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,nutriments,serving_quantity`,
+    `https://br.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,categories_tags,quantity,serving_size,nutriments,serving_quantity`,
+    `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cleanCode)}.json?fields=code,product_name,product_name_pt,categories_tags,quantity,serving_size,nutriments,serving_quantity`,
   ];
 
   for (const url of urls) {
@@ -508,48 +642,59 @@ export async function lookupFoodByBarcode(barcode: string): Promise<FoodSearchRe
       clearTimeout(timeoutId);
       if (!res.ok) continue;
 
-      const data = (await res.json()) as { status?: number; product?: OpenFoodFactsProduct & { serving_quantity?: number | string } };
+      const data = (await res.json()) as { status?: number; product?: OpenFoodFactsProduct };
       const p = data?.product;
       if (!p || data.status === 0) continue;
 
       const n = p.nutriments || {};
-      let kcal = Number(n['energy-kcal_100g'] || 0);
+      const liquidProduct = isProductLiquid(p, false);
+      const rawKcal = n['energy-kcal_100g'];
+      let kcal = rawKcal !== undefined && rawKcal !== '' ? Number(rawKcal) : -1;
       let prot = Number(n.proteins_100g || 0);
       let carb = Number(n.carbohydrates_100g || 0);
       let fat = Number(n.fat_100g || 0);
 
       // Se só vier por porção e houver tamanho de porção, converte para 100g/100ml
       const servingQty = Number(p.serving_quantity || 0);
-      if (kcal <= 0 && Number(n['energy-kcal_serving'] || 0) > 0 && servingQty > 0) {
+      if (kcal < 0 && n['energy-kcal_serving'] !== undefined && servingQty > 0) {
         const factor = 100 / servingQty;
         kcal = Number(n['energy-kcal_serving'] || 0) * factor;
         prot = Number(n.proteins_serving || 0) * factor;
         carb = Number(n.carbohydrates_serving || 0) * factor;
         fat = Number(n.fat_serving || 0) * factor;
-      } else if (kcal <= 0) {
-        kcal = Number(n['energy-kcal'] || 0);
+      } else if (kcal < 0 && n['energy-kcal'] !== undefined) {
+        kcal = Number(n['energy-kcal']);
       }
 
-      if (kcal <= 0 || kcal > 950) continue;
+      const minValidKcal = liquidProduct ? 0 : 1;
+      if (!Number.isFinite(kcal) || kcal < minValidKcal || kcal > 950) continue;
 
       const rawName = (p.product_name_pt || p.product_name || `Produto ${cleanCode}`).trim();
+      const unit = liquidProduct ? 'ml' : 'g';
       const item: FoodCatalogItem = {
         id: `barcode_${cleanCode}_${Date.now()}`,
         name: rawName,
-        unit: 'g',
+        unit,
         step: 50,
-        quick: [50, 100, 150, 200],
+        quick: liquidProduct ? [100, 200, 300, 500] : [50, 100, 150, 200],
         calPer100: Math.round(kcal),
         protPer100: Math.round(Math.max(0, prot) * 10) / 10,
         carbPer100: Math.round(Math.max(0, carb) * 10) / 10,
         fatPer100: Math.round(Math.max(0, fat) * 10) / 10,
       };
 
+      const defaultQty =
+        servingQty >= 10 && servingQty <= 600
+          ? Math.round(servingQty)
+          : liquidProduct
+            ? 200
+            : 100;
+
       return {
         item,
-        defaultQuantity: servingQty >= 10 && servingQty <= 500 ? Math.round(servingQty) : 100,
+        defaultQuantity: defaultQty,
         statusType: 'success',
-        statusMessage: `Código ${cleanCode} encontrado e salvo na lista: ${item.name} (${item.calPer100} kcal/100g · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
+        statusMessage: `Código ${cleanCode} encontrado e salvo na lista: ${item.name} (${item.calPer100} kcal/100${unit} · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g).`,
       };
     } catch {
       // Tenta próximo endpoint

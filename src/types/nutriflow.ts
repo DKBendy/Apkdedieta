@@ -1,4 +1,4 @@
-export type TabKey = 'dashboard' | 'bmi' | 'weight' | 'profile';
+export type TabKey = 'dashboard' | 'weight' | 'guides' | 'bmi' | 'profile';
 
 export type BiologicalSex = 'male' | 'female';
 
@@ -17,7 +17,28 @@ export interface UserProfile {
   activity: number;
   goal: GoalKey;
   waterTarget: number;
+  targetWeight?: number;
 }
+
+export interface WaterPreset {
+  ml: number;
+  label: string;
+}
+
+export interface SupplementItem {
+  id: string;
+  name: string;
+  dose: string;
+  timeHint?: string;
+}
+
+export type FoodCategoryFilter =
+  | 'todos'
+  | 'carnes_ovos'
+  | 'paes_graos'
+  | 'frutas_verduras'
+  | 'bebidas'
+  | 'salvos';
 
 export interface ReminderSettings {
   enabled: boolean;
@@ -74,6 +95,7 @@ export interface FavoriteMeal {
 export interface DayData {
   water: number;
   foods: LoggedFoodItem[];
+  takenSupplements?: string[];
 }
 
 export interface WeightLog {
@@ -91,6 +113,8 @@ export interface AppState {
   weightLogs: WeightLog[];
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
+  waterPresets: WaterPreset[];
+  supplements: SupplementItem[];
 }
 
 export interface GoalConfigItem {

@@ -4,6 +4,7 @@ import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, ExportActionMode, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets, formatDateBR, getBmiClassification, getTodayISO } from '../utils/calculations';
 import { exportNutritionPdf, exportNutritionPng, exportNutritionTxt, type ReportExportSummary } from '../utils/exportFiles';
+import { ThemedSelect } from './ThemedPickers';
 
 interface BmiReportTabProps {
   profile: UserProfile;
@@ -212,45 +213,47 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
               </div>
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Sexo Biológico</label>
-                <select
+                <ThemedSelect
+                  title="Sexo Biológico"
+                  ariaLabel="Sexo Biológico"
                   value={sex}
-                  onChange={(e) => setSex(e.target.value as BiologicalSex)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                >
-                  <option value="male">Masculino</option>
-                  <option value="female">Feminino</option>
-                </select>
+                  onChange={(val) => setSex(val as BiologicalSex)}
+                  options={[
+                    { value: 'male', label: 'Masculino' },
+                    { value: 'female', label: 'Feminino' },
+                  ]}
+                />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">Nível de Atividade Física</label>
-              <select
+              <ThemedSelect
+                title="Nível de Atividade Física"
+                ariaLabel="Nível de Atividade Física"
                 value={activity}
-                onChange={(e) => setActivity(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                {ACTIVITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={String(opt.value)}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setActivity}
+                options={ACTIVITY_OPTIONS.map((opt) => ({
+                  value: String(opt.value),
+                  label: opt.label,
+                }))}
+              />
             </div>
 
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">Objetivo Nutricional</label>
-              <select
+              <ThemedSelect
+                title="Objetivo Nutricional"
+                ariaLabel="Objetivo Nutricional"
                 value={goal}
-                onChange={(e) => setGoal(e.target.value as GoalKey)}
-                className="w-full bg-emerald-950/60 border border-emerald-500/40 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-emerald-300 focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                {(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => (
-                  <option key={key} value={key}>
-                    {GOAL_CONFIG[key].badge}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setGoal(val as GoalKey)}
+                options={(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => ({
+                  value: key,
+                  label: GOAL_CONFIG[key].badge,
+                  sublabel: GOAL_CONFIG[key].label,
+                }))}
+                className="bg-emerald-500/10 border-emerald-500/35 text-emerald-300 font-bold"
+              />
             </div>
           </div>
         </div>
@@ -317,7 +320,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
           <div
             className="bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-800 space-y-6 relative overflow-hidden"
           >
-            <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400 absolute top-0 left-0" />
+            <div className="h-1 w-full bg-emerald-500 absolute top-0 left-0" />
 
             <div className="flex flex-wrap items-start justify-between gap-4 pt-1 border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
@@ -416,7 +419,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-emerald-950/40 border border-emerald-500/30 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-4 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-emerald-400">Meta Calórica Diária</span>
                   <Flame className="w-4 h-4 text-orange-400" />
@@ -425,12 +428,12 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
                   <span className="text-3xl font-black text-white">{report.calc.targetCalories}</span>{' '}
                   <span className="text-xs font-bold text-emerald-400">kcal / dia</span>
                 </div>
-                <p className="text-[11px] text-slate-300 font-medium tabular-nums">
+                <p className="text-[11px] text-slate-400 font-medium tabular-nums">
                   TMB Basal: {report.calc.tmb} kcal · Gasto Total: {report.calc.tdee} kcal
                 </p>
               </div>
 
-              <div className="bg-sky-950/40 border border-sky-500/30 rounded-2xl p-4 flex flex-col justify-between">
+              <div className="bg-slate-950/80 border border-sky-500/25 rounded-2xl p-4 flex flex-col justify-between">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs font-bold text-sky-400">Ingestão de Água</span>
                   <Droplets className="w-4 h-4 text-sky-400" />
@@ -439,7 +442,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
                   <span className="text-3xl font-black text-white">{report.waterL} L</span>{' '}
                   <span className="text-xs font-bold text-sky-400">({report.waterMl} ml)</span>
                 </div>
-                <p className="text-[11px] text-slate-300 font-medium tabular-nums">
+                <p className="text-[11px] text-slate-400 font-medium tabular-nums">
                   Equivale a ~{report.cups} copos de 250 ml ao longo do dia
                 </p>
               </div>
@@ -448,30 +451,30 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
             <div>
               <h4 className="text-xs font-bold text-slate-400 mb-3">Distribuição Diária de Macronutrientes</h4>
               <div className="grid grid-cols-3 gap-3">
-                <div className="bg-rose-950/30 border border-rose-500/25 rounded-2xl p-3.5 text-center tabular-nums">
+                <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 text-center tabular-nums">
                   <span className="text-xs font-bold text-rose-400 block">Proteínas</span>
                   <span className="text-xl sm:text-2xl font-black text-white block mt-0.5">
                     {report.calc.proteinGrams}g
                   </span>
-                  <span className="text-[11px] font-medium text-rose-300">
+                  <span className="text-[11px] font-medium text-slate-400">
                     {report.pKcal} kcal ({report.pPct}%)
                   </span>
                 </div>
-                <div className="bg-amber-950/30 border border-amber-500/25 rounded-2xl p-3.5 text-center tabular-nums">
+                <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 text-center tabular-nums">
                   <span className="text-xs font-bold text-amber-400 block">Carboidratos</span>
                   <span className="text-xl sm:text-2xl font-black text-white block mt-0.5">
                     {report.calc.carbGrams}g
                   </span>
-                  <span className="text-[11px] font-medium text-amber-300">
+                  <span className="text-[11px] font-medium text-slate-400">
                     {report.cKcal} kcal ({report.cPct}%)
                   </span>
                 </div>
-                <div className="bg-indigo-950/30 border border-indigo-500/25 rounded-2xl p-3.5 text-center tabular-nums">
-                  <span className="text-xs font-bold text-indigo-400 block">Gorduras</span>
+                <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 text-center tabular-nums">
+                  <span className="text-xs font-bold text-teal-400 block">Gorduras</span>
                   <span className="text-xl sm:text-2xl font-black text-white block mt-0.5">
                     {report.calc.fatGrams}g
                   </span>
-                  <span className="text-[11px] font-medium text-indigo-300">
+                  <span className="text-[11px] font-medium text-slate-400">
                     {report.fKcal} kcal ({report.fPct}%)
                   </span>
                 </div>
@@ -484,15 +487,15 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
               </span>
               <p className="text-xs text-slate-300 leading-relaxed">{report.calc.goalCfg.advice}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <div className="bg-emerald-950/50 border border-emerald-500/25 rounded-xl p-3">
+                <div className="bg-slate-900 border border-emerald-500/25 rounded-xl p-3">
                   <span className="text-[11px] font-bold text-emerald-400 block mb-1">
                     Priorizar no dia a dia:
                   </span>
-                  <p className="text-[11px] text-slate-200 leading-relaxed">{report.calc.goalCfg.eatMore}</p>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{report.calc.goalCfg.eatMore}</p>
                 </div>
-                <div className="bg-rose-950/40 border border-rose-500/25 rounded-xl p-3">
+                <div className="bg-slate-900 border border-rose-500/25 rounded-xl p-3">
                   <span className="text-[11px] font-bold text-rose-400 block mb-1">Evitar ou reduzir:</span>
-                  <p className="text-[11px] text-slate-200 leading-relaxed">{report.calc.goalCfg.avoid}</p>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">{report.calc.goalCfg.avoid}</p>
                 </div>
               </div>
             </div>

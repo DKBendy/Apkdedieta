@@ -25,6 +25,23 @@ jobs:
           npm ci || npm install
           npm run build
 
+      - name: Preparar google-services.json (se configurado nos Secrets)
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          GS_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$GS_JSON" ]; then
+            printf '%s' "$GS_JSON" > android/app/google-services.json
+            echo "google-services.json aplicado via Secret GOOGLE_SERVICES_JSON."
+          elif [ -n "$GS_JSON_B64" ]; then
+            printf '%s' "$GS_JSON_B64" | tr -d '[:space:]' | base64 -d > android/app/google-services.json
+            echo "google-services.json aplicado via Secret GOOGLE_SERVICES_JSON_BASE64."
+          elif [ -f android/app/google-services.json ]; then
+            echo "Usando android/app/google-services.json do repositório."
+          else
+            echo "::notice::google-services.json não encontrado. Login nativo Google exigirá esse arquivo."
+          fi
+
       - name: Sincronizar projeto Android (Capacitor)
         run: npx cap sync android
 
@@ -80,6 +97,15 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+
+      - name: Exibir SHA-1 e SHA-256 do APK gerado (para Firebase Console)
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ -f "android/app/build/outputs/apk/release/app-release.apk" ]; then
+            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          echo "=== Impressões Digitais do Certificado ($APK_PATH) ==="
+          keytool -printcert -jarfile "$APK_PATH" | grep -E "SHA1:|SHA256:" || true
 
       - name: Publicar APK Release para download
         if: steps.check_signing.outputs.has_release_signing == 'true'

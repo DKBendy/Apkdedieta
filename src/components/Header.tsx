@@ -2,18 +2,21 @@ import React from 'react';
 import { Activity, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { TabKey } from '../types/nutriflow';
 import { getOffsetDateISO, getTodayISO } from '../utils/calculations';
+import { ThemedDatePicker } from './ThemedPickers';
 
 interface HeaderProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
   selectedDate: string;
   onChangeDate: (date: string) => void;
+  markedDates?: Set<string>;
 }
 
 const NAV_ITEMS: { key: TabKey; label: string }[] = [
-  { key: 'dashboard', label: 'Painel Diário' },
-  { key: 'bmi', label: 'IMC & Ficha' },
+  { key: 'dashboard', label: 'Hoje' },
   { key: 'weight', label: 'Evolução' },
+  { key: 'guides', label: 'Guias' },
+  { key: 'bmi', label: 'IMC' },
   { key: 'profile', label: 'Perfil' },
 ];
 
@@ -22,6 +25,7 @@ export const Header: React.FC<HeaderProps> = ({
   onSelectTab,
   selectedDate,
   onChangeDate,
+  markedDates,
 }) => {
   const todayISO = getTodayISO();
   const isToday = selectedDate === todayISO;
@@ -34,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={() => onSelectTab('dashboard')}
           className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-lg"
         >
-          <span className="bg-gradient-to-tr from-emerald-500 to-teal-400 text-slate-950 p-1.5 rounded-lg">
+          <span className="bg-emerald-500 text-slate-950 p-1.5 rounded-lg">
             <Activity className="w-4 h-4" />
           </span>
           <span className="font-extrabold text-base sm:text-lg tracking-tight text-white">
@@ -82,12 +86,13 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
-            <input
-              type="date"
-              aria-label="Data selecionada"
+            <ThemedDatePicker
+              compact
+              title="Escolher Dia"
+              ariaLabel="Data selecionada"
               value={selectedDate}
-              onChange={(e) => onChangeDate(e.target.value)}
-              className="text-[11px] sm:text-xs font-medium bg-transparent px-1 sm:px-1.5 min-h-[38px] text-slate-200 focus:outline-none cursor-pointer tabular-nums w-[108px] sm:w-auto"
+              onChange={onChangeDate}
+              markedDates={markedDates}
             />
             <button
               type="button"

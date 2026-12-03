@@ -1,56 +1,80 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeftRight,
+  Award,
   Barcode,
   Bell,
   BellRing,
   Bookmark,
   BookmarkPlus,
   Calculator,
+  Check,
+  CheckCircle2,
   Copy,
   Droplets,
   Flame,
+  Lightbulb,
   ListChecks,
-  Moon,
   Pencil,
+  Pill,
   PlusCircle,
   RotateCcw,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Utensils,
-  Volume2,
 } from 'lucide-react';
 import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
   DayData,
   FavoriteMeal,
   FoodCatalogItem,
+  FoodCategoryFilter,
   FoodUnit,
   LoggedFoodItem,
   MealCategory,
   NutritionTargets,
   ReminderSettings,
+  SupplementItem,
+  WaterPreset,
 } from '../types/nutriflow';
-import { formatDateBR, getHouseholdMeasures, normalizeSearchText } from '../utils/calculations';
+import {
+  formatDateBR,
+  getFoodCatalogCategory,
+  getHouseholdMeasures,
+  normalizeSearchText,
+} from '../utils/calculations';
 import { scanBarcodeFromImageFile, scanFoodBarcodeNative } from '../utils/barcodeScanner';
 import { lookupFoodByBarcode, searchFoodWithAI } from '../utils/foodSearch';
 import { isRunningInCapacitorNative } from '../utils/notifications';
 import {
   BarcodeModal,
+  CompareFoodsModal,
+  CopyMealModal,
   CustomFoodsModal,
   EditLoggedFoodModal,
   FavoriteMealsModal,
   SaveFavoriteModal,
+  SupplementsModal,
+  WaterPresetsModal,
+  WaterReminderModal,
 } from './FoodModals';
+import { ThemedSelect } from './ThemedPickers';
 
 interface DashboardTabProps {
   selectedDate: string;
   dayData: DayData;
+  days: Record<string, DayData>;
   yesterdayFoodsCount: number;
   targets: NutritionTargets;
   reminder: ReminderSettings;
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
+  waterPresets: WaterPreset[];
+  supplements: SupplementItem[];
+  pendingFoodSelection?: { foodId: string; qty: number; nonce: number } | null;
+  onPendingFoodSelectionConsumed?: () => void;
   closeModalsSignal: number;
   onHasOpenModalChange: (hasOpenModal: boolean) => void;
   onSaveSearchedFood: (item: FoodCatalogItem) => string;
@@ -58,6 +82,10 @@ interface DashboardTabProps {
   onDeleteCustomFood: (foodId: string) => void;
   onAddWater: (ml: number) => void;
   onResetWater: () => void;
+  onUpdateWaterPresets: (next: WaterPreset[]) => void;
+  onAddSupplement: (item: Omit<SupplementItem, 'id'>) => void;
+  onRemoveSupplement: (id: string) => void;
+  onToggleSupplementTaken: (id: string) => void;
   onToggleReminder: (enabled: boolean) => void;
   onChangeReminderInterval: (minutes: number) => void;
   onUpdateQuietHours: (quietHoursEnabled: boolean, startHour: number, endHour: number) => void;
@@ -68,19 +96,34 @@ interface DashboardTabProps {
   onRemoveFood: (foodId: string) => void;
   onRequestClearTodayFoods: () => void;
   onCopyFromYesterday: () => void;
+  onCopyMealFromDate: (sourceDate: string, sourceMeal: MealCategory, targetMeal: MealCategory) => void;
   onSaveFavoriteMeal: (name: string, defaultMeal: MealCategory, items: LoggedFoodItem[]) => void;
   onApplyFavoriteMeal: (fav: FavoriteMeal, targetMeal: MealCategory) => void;
   onDeleteFavoriteMeal: (favId: string) => void;
 }
 
+const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
+  { id: 'todos', label: 'Todos' },
+  { id: 'carnes_ovos', label: 'Carnes e Ovos' },
+  { id: 'paes_graos', label: 'Pães e Grãos' },
+  { id: 'frutas_verduras', label: 'Frutas e Verduras' },
+  { id: 'bebidas', label: 'Bebidas e Lácteos' },
+  { id: 'salvos', label: 'Salvos' },
+];
+
 export const DashboardTab: React.FC<DashboardTabProps> = ({
   selectedDate,
   dayData,
+  days,
   yesterdayFoodsCount,
   targets,
   reminder,
   customFoods,
   favoriteMeals,
+  waterPresets,
+  supplements,
+  pendingFoodSelection,
+  onPendingFoodSelectionConsumed,
   closeModalsSignal,
   onHasOpenModalChange,
   onSaveSearchedFood,
@@ -88,6 +131,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onDeleteCustomFood,
   onAddWater,
   onResetWater,
+  onUpdateWaterPresets,
+  onAddSupplement,
+  onRemoveSupplement,
+  onToggleSupplementTaken,
   onToggleReminder,
   onChangeReminderInterval,
   onUpdateQuietHours,
@@ -98,14 +145,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onRemoveFood,
   onRequestClearTodayFoods,
   onCopyFromYesterday,
+  onCopyMealFromDate,
   onSaveFavoriteMeal,
   onApplyFavoriteMeal,
   onDeleteFavoriteMeal,
 }) => {
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
-  const [isCustomMode, setIsCustomMode] = useState(false);
+  const [loggerMode, setLoggerMode] = useState<'catalog' | 'online' | 'manual'>('catalog');
+  const [loggerHighlighted, setLoggerHighlighted] = useState(false);
+  const foodLoggerRef = useRef<HTMLDivElement | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+  const isCustomMode = loggerMode === 'manual';
   const [searchFilter, setSearchFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState<FoodCategoryFilter>('todos');
   const [selectedCatalogId, setSelectedCatalogId] = useState(FOOD_CATALOG[0].id);
   const [activeAiFood, setActiveAiFood] = useState<FoodCatalogItem | null>(null);
   const [aiQuery, setAiQuery] = useState('');
@@ -118,13 +171,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [savingFavoriteMeal, setSavingFavoriteMeal] = useState<MealCategory | null>(null);
   const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
   const [barcodeBusy, setBarcodeBusy] = useState(false);
+  const [copyMealState, setCopyMealState] = useState<{ open: boolean; initialMeal: MealCategory | null }>({
+    open: false,
+    initialMeal: null,
+  });
+  const [waterPresetsOpen, setWaterPresetsOpen] = useState(false);
+  const [waterReminderOpen, setWaterReminderOpen] = useState(false);
+  const [supplementsModalOpen, setSupplementsModalOpen] = useState(false);
+  const [compareModalOpen, setCompareModalOpen] = useState(false);
 
   const hasAnyModalOpen = Boolean(
     editingLoggedItem ||
       customFoodsOpen ||
       favoritesOpen ||
       savingFavoriteMeal ||
-      barcodeModalOpen,
+      barcodeModalOpen ||
+      copyMealState.open ||
+      waterPresetsOpen ||
+      waterReminderOpen ||
+      supplementsModalOpen ||
+      compareModalOpen,
   );
 
   useEffect(() => {
@@ -138,12 +204,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setFavoritesOpen(false);
     setSavingFavoriteMeal(null);
     setBarcodeModalOpen(false);
+    setCopyMealState({ open: false, initialMeal: null });
+    setWaterPresetsOpen(false);
+    setWaterReminderOpen(false);
+    setSupplementsModalOpen(false);
+    setCompareModalOpen(false);
   }, [closeModalsSignal]);
 
   const [customFoodName, setCustomFoodName] = useState('');
   const [customBaseCal, setCustomBaseCal] = useState('150');
   const [customUnitType, setCustomUnitType] = useState<FoodUnit>('g');
   const [quantity, setQuantity] = useState('100');
+
+  const customIdsSet = useMemo(() => new Set(customFoods.map((c) => c.id)), [customFoods]);
 
   const fullCatalog = useMemo(() => {
     const seen = new Set<string>();
@@ -159,10 +232,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   }, [customFoods]);
 
   const filteredCatalog = useMemo(() => {
-    const q = searchFilter.toLowerCase().trim();
-    if (!q) return fullCatalog;
-    return fullCatalog.filter((item) => item.name.toLowerCase().includes(q));
-  }, [searchFilter, fullCatalog]);
+    const q = normalizeSearchText(searchFilter);
+    return fullCatalog.filter((item) => {
+      if (categoryFilter === 'salvos' && !customIdsSet.has(item.id)) {
+        return false;
+      }
+      if (
+        categoryFilter !== 'todos' &&
+        categoryFilter !== 'salvos' &&
+        getFoodCatalogCategory(item) !== categoryFilter
+      ) {
+        return false;
+      }
+      if (q && !normalizeSearchText(item.name).includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [searchFilter, categoryFilter, fullCatalog, customIdsSet]);
 
   const activeTemplate: FoodCatalogItem = useMemo(() => {
     if (isCustomMode) {
@@ -224,6 +311,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
   const waterRem = Math.max(0, targets.waterTarget - water);
 
+  const calGoalHit =
+    totals.kcal > 0 &&
+    totals.kcal >= targets.targetCalories * 0.9 &&
+    totals.kcal <= targets.targetCalories * 1.1;
+  const protGoalHit = targets.proteinGrams > 0 && totals.prot >= targets.proteinGrams;
+  const waterGoalHit = targets.waterTarget > 0 && water >= targets.waterTarget;
+  const completedGoalsCount = [calGoalHit, protGoalHit, waterGoalHit].filter(Boolean).length;
+
   const handleSelectCatalog = (id: string) => {
     setActiveAiFood(null);
     setSelectedCatalogId(id);
@@ -233,22 +328,88 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
   };
 
-  const handleSearchFilterChange = (val: string) => {
-    setActiveAiFood(null);
-    setSearchFilter(val);
-    const q = val.toLowerCase().trim();
-    const firstMatch = fullCatalog.find((item) => item.name.toLowerCase().includes(q));
+  const applyCatalogFilterMatch = (cat: FoodCategoryFilter, rawSearch: string) => {
+    const q = normalizeSearchText(rawSearch);
+    const firstMatch = fullCatalog.find((item) => {
+      if (cat === 'salvos' && !customIdsSet.has(item.id)) return false;
+      if (cat !== 'todos' && cat !== 'salvos' && getFoodCatalogCategory(item) !== cat) return false;
+      if (q && !normalizeSearchText(item.name).includes(q)) return false;
+      return true;
+    });
     if (firstMatch) {
       setSelectedCatalogId(firstMatch.id);
       setQuantity(String(firstMatch.unit === 'un' ? firstMatch.quick[0] || 1 : firstMatch.quick[1] || 100));
     }
   };
 
-  const handleToggleCustomMode = () => {
-    const next = !isCustomMode;
-    setIsCustomMode(next);
+  const handleSearchFilterChange = (val: string) => {
     setActiveAiFood(null);
-    setQuantity(next && customUnitType === 'un' ? '1' : '100');
+    setSearchFilter(val);
+    applyCatalogFilterMatch(categoryFilter, val);
+  };
+
+  const handleCategoryFilterChange = (cat: FoodCategoryFilter) => {
+    setActiveAiFood(null);
+    setCategoryFilter(cat);
+    applyCatalogFilterMatch(cat, searchFilter);
+  };
+
+  const scrollToFoodLogger = () => {
+    setLoggerHighlighted(true);
+    if (highlightTimerRef.current) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setLoggerHighlighted(false);
+    }, 1800);
+
+    window.setTimeout(() => {
+      const el = foodLoggerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const absoluteTop = rect.top + window.scrollY;
+      const headerOffset = 68;
+      const bottomBarOffset = window.innerWidth < 768 ? 72 : 20;
+      const availableHeight = window.innerHeight - headerOffset - bottomBarOffset;
+      const targetY =
+        rect.height >= availableHeight
+          ? absoluteTop - headerOffset
+          : absoluteTop - headerOffset - Math.max(0, (availableHeight - rect.height) / 2);
+      window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
+    }, 90);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingFoodSelection) return;
+    setLoggerMode('catalog');
+    setActiveAiFood(null);
+    setCategoryFilter('todos');
+    setSearchFilter('');
+    setSelectedCatalogId(pendingFoodSelection.foodId);
+    setQuantity(String(pendingFoodSelection.qty));
+    scrollToFoodLogger();
+    const clearTimer = window.setTimeout(() => {
+      onPendingFoodSelectionConsumed?.();
+    }, 120);
+    return () => window.clearTimeout(clearTimer);
+  }, [pendingFoodSelection, onPendingFoodSelectionConsumed]);
+
+  const handleSelectMode = (mode: 'catalog' | 'online' | 'manual') => {
+    setLoggerMode(mode);
+    if (mode !== 'online') {
+      setActiveAiFood(null);
+    }
+    if (mode === 'manual') {
+      setQuantity(customUnitType === 'un' ? '1' : '100');
+    }
   };
 
   const handleAiSearch = async () => {
@@ -261,7 +422,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       return;
     }
 
-    setIsCustomMode(false);
+    setLoggerMode('online');
     setAiSearching(true);
     setAiStatus({
       message: `Pesquisando "${query}" na internet e calculando a média...`,
@@ -273,6 +434,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       const savedId = onSaveSearchedFood(result.item);
       setActiveAiFood(null);
       setSearchFilter('');
+      setCategoryFilter('todos');
       setSelectedCatalogId(savedId);
     } else {
       setActiveAiFood(result.item);
@@ -284,7 +446,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const handleBarcodeLookup = async (code: string) => {
     setBarcodeBusy(true);
-    setIsCustomMode(false);
+    setLoggerMode('online');
     setAiStatus({
       message: `Consultando código de barras ${code}...`,
       type: 'info',
@@ -295,6 +457,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       const savedId = onSaveSearchedFood(result.item);
       setActiveAiFood(null);
       setSearchFilter('');
+      setCategoryFilter('todos');
       setSelectedCatalogId(savedId);
       setBarcodeModalOpen(false);
     } else {
@@ -439,11 +602,64 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <span className="text-slate-400">Progresso da meta</span>
                 <span className="text-emerald-400 tabular-nums">{calPct}%</span>
               </div>
-              <div className="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+              <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
                 <div
-                  className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-300"
+                  className="h-full bg-emerald-500 rounded-full transition-all duration-300"
                   style={{ width: `${calPct}%` }}
                 />
+              </div>
+            </div>
+
+            {/* Destaque de Metas Batidas no Dia */}
+            <div
+              className={`mt-4 rounded-2xl p-3 border transition ${
+                completedGoalsCount === 3
+                  ? 'bg-emerald-500/15 border-emerald-400/45'
+                  : completedGoalsCount > 0
+                    ? 'bg-slate-950/75 border-emerald-500/25'
+                    : 'bg-slate-950/50 border-slate-800/80'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                  <Award
+                    className={`w-3.5 h-3.5 ${
+                      completedGoalsCount === 3
+                        ? 'text-amber-300'
+                        : completedGoalsCount > 0
+                          ? 'text-emerald-400'
+                          : 'text-slate-500'
+                    }`}
+                  />
+                  {completedGoalsCount === 3
+                    ? 'Dia perfeito! Todas as metas de hoje batidas'
+                    : completedGoalsCount > 0
+                      ? `Metas de hoje concluídas (${completedGoalsCount}/3)`
+                      : 'Conquistas de hoje (0/3)'}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {[
+                  { label: 'Calorias na faixa', done: calGoalHit },
+                  { label: 'Proteína batida', done: protGoalHit },
+                  { label: 'Água 100%', done: waterGoalHit },
+                ].map((goalItem) => (
+                  <div
+                    key={goalItem.label}
+                    className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 border text-[10px] font-semibold transition ${
+                      goalItem.done
+                        ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                        : 'bg-slate-900/60 border-slate-800 text-slate-500'
+                    }`}
+                  >
+                    <CheckCircle2
+                      className={`w-3 h-3 shrink-0 ${
+                        goalItem.done ? 'text-emerald-400' : 'text-slate-600'
+                      }`}
+                    />
+                    <span className="truncate">{goalItem.label}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -461,7 +677,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   label: 'Proteínas',
                   val: totals.prot,
                   target: targets.proteinGrams,
-                  wrapCls: 'bg-rose-500/10 border-rose-500/20',
+                  wrapCls: 'bg-slate-950/75 border-slate-800',
                   valTextCls: 'text-rose-400',
                   barCls: 'bg-rose-400',
                 },
@@ -469,7 +685,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   label: 'Carboidratos',
                   val: totals.carb,
                   target: targets.carbGrams,
-                  wrapCls: 'bg-amber-500/10 border-amber-500/20',
+                  wrapCls: 'bg-slate-950/75 border-slate-800',
                   valTextCls: 'text-amber-400',
                   barCls: 'bg-amber-400',
                 },
@@ -477,9 +693,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   label: 'Gorduras',
                   val: totals.fat,
                   target: targets.fatGrams,
-                  wrapCls: 'bg-indigo-500/10 border-indigo-500/20',
-                  valTextCls: 'text-indigo-400',
-                  barCls: 'bg-indigo-400',
+                  wrapCls: 'bg-slate-950/75 border-slate-800',
+                  valTextCls: 'text-teal-400',
+                  barCls: 'bg-teal-400',
                 },
               ].map((m) => {
                 const safeTarget = Math.max(1, m.target);
@@ -511,262 +727,349 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 );
               })}
             </div>
+
+            {(() => {
+              const protRem = Math.round((targets.proteinGrams - totals.prot) * 10) / 10;
+              const carbRem = Math.round((targets.carbGrams - totals.carb) * 10) / 10;
+              const suggestions: string[] = [];
+
+              if (protRem >= 6) {
+                const chickenG = Math.max(30, Math.round(((protRem / 32) * 100) / 10) * 10);
+                const eggs = Math.max(1, Math.round(protRem / 6.3));
+                const meatG = Math.max(30, Math.round(((protRem / 26.5) * 100) / 10) * 10);
+                suggestions.push(
+                  `Faltam ${protRem}g de proteína ≈ ${chickenG}g de frango, ${meatG}g de carne ou ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'}`,
+                );
+              }
+
+              if (carbRem >= 15 && calDiff > 60) {
+                const riceG = Math.max(40, Math.round(((carbRem / 28) * 100) / 10) * 10);
+                const riceSpoons = Math.max(1, Math.round(riceG / 25));
+                const bananas = Math.max(1, Math.round(carbRem / 17));
+                suggestions.push(
+                  `Faltam ${carbRem}g de carbo ≈ ${riceSpoons} col. sopa de arroz (${riceG}g) ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
+                );
+              }
+
+              if (suggestions.length === 0 && calDiff >= 120) {
+                const eggSandwiches = Math.max(1, Math.round(calDiff / 245));
+                suggestions.push(
+                  `Ainda cabem ${calDiff} kcal hoje ≈ ${
+                    calDiff <= 220
+                      ? '1 pão com manteiga ou 1 banana com aveia'
+                      : `${eggSandwiches} ${eggSandwiches === 1 ? 'pão com ovo' : 'pães com ovo'} (~${eggSandwiches * 245} kcal)`
+                  }`,
+                );
+              }
+
+              if (suggestions.length === 0 && calDiff < -120) {
+                suggestions.push(
+                  `Você passou ${Math.abs(calDiff)} kcal da meta; priorize água e saladas leves até o fim do dia.`,
+                );
+              }
+
+              if (suggestions.length === 0) return null;
+
+              return (
+                <div className="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-1">
+                  <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    O que falta hoje em comida simples
+                  </span>
+                  {suggestions.map((line, i) => (
+                    <p key={i} className="text-[11px] text-slate-300 leading-snug tabular-nums">
+                      • {line}
+                    </p>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-gradient-to-br from-sky-950 via-slate-900 to-slate-900 border border-sky-500/30 text-white rounded-3xl p-6 flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold flex items-center gap-2">
-                <Droplets className="w-5 h-5 text-sky-400" />
-                <span>Hidratação Diária</span>
-              </h2>
-              <span className="text-xs font-bold text-sky-300 tabular-nums">{waterPct}%</span>
-            </div>
-
-            <div className="my-4 flex items-end justify-between gap-2">
-              <div>
-                <div className="flex items-baseline gap-1.5 tabular-nums">
-                  <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                    {water}
-                  </span>
-                  <span className="text-sky-300 text-sm font-medium">/ {targets.waterTarget} ml</span>
-                </div>
-                <p className="text-xs text-sky-200/80 mt-1 tabular-nums">
-                  {waterRem > 0
-                    ? `Faltam ${waterRem} ml para sua meta diária`
-                    : `Meta diária de ${targets.waterTarget} ml concluída!`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={onResetWater}
-                title="Zerar água de hoje"
-                aria-label="Zerar água de hoje"
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-900/70 hover:bg-slate-800 border border-sky-500/25 rounded-xl transition text-sky-300"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="w-full h-3 bg-slate-950/70 rounded-full overflow-hidden p-0.5 mb-5 border border-sky-500/20">
-              <div
-                className="h-full bg-gradient-to-r from-sky-400 to-cyan-300 rounded-full transition-all duration-300"
-                style={{ width: `${waterPct}%` }}
-              />
-            </div>
-
-            <div className="grid grid-cols-3 gap-2 mb-3">
-              {[
-                { ml: 200, label: 'Copo' },
-                { ml: 300, label: 'Caneca' },
-                { ml: 500, label: 'Garrafa' },
-              ].map((btn) => (
+        <div className="lg:col-span-5 flex flex-col gap-6">
+          <div className="bg-slate-900 border border-slate-800 text-white rounded-3xl p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-base font-bold flex items-center gap-2">
+                  <Droplets className="w-5 h-5 text-sky-400" />
+                  <span>Hidratação Diária</span>
+                </h2>
                 <button
-                  key={btn.ml}
                   type="button"
-                  onClick={() => onAddWater(btn.ml)}
-                  className="bg-sky-500/15 hover:bg-sky-500/25 active:scale-95 border border-sky-400/25 rounded-2xl py-2.5 px-2 min-h-[48px] flex flex-col items-center justify-center transition"
+                  onClick={() => setWaterReminderOpen(true)}
+                  className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 min-h-[36px] rounded-xl border transition whitespace-nowrap ${
+                    reminder.enabled
+                      ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                      : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
+                  }`}
                 >
-                  <span className="text-xs font-bold text-white tabular-nums">+{btn.ml} ml</span>
-                  <span className="text-[10px] text-sky-300">{btn.label}</span>
+                  {reminder.enabled ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5 text-sky-400" />}
+                  <span>{reminder.enabled ? `Ativo · ${reminder.intervalMinutes}m` : 'Lembretes'}</span>
                 </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleCustomWaterSubmit} className="flex gap-2">
-              <input
-                type="number"
-                min={10}
-                max={3000}
-                placeholder="Outro valor (ml)..."
-                value={customWater}
-                onChange={(e) => setCustomWater(e.target.value)}
-                className="w-full bg-slate-950/60 placeholder-sky-200/40 text-white text-xs rounded-xl px-3 py-2 min-h-[44px] border border-sky-500/25 focus:outline-none focus:border-sky-400 tabular-nums"
-              />
-              <button
-                type="submit"
-                className="bg-sky-400 text-slate-950 hover:bg-sky-300 font-bold text-xs px-4 py-2 min-h-[44px] rounded-xl transition shrink-0 whitespace-nowrap"
-              >
-                Adicionar
-              </button>
-            </form>
-          </div>
-
-          <div className="mt-5 pt-4 border-t border-sky-500/20">
-            <div className="flex items-center justify-between gap-2 mb-2.5">
-              <div className="flex items-center gap-1.5">
-                <BellRing className="w-4 h-4 text-sky-400" />
-                <span className="text-xs font-bold text-white">Notificações & Lembretes</span>
               </div>
-              <label className="inline-flex items-center cursor-pointer min-h-[44px] px-1">
-                <input
-                  type="checkbox"
-                  aria-label="Ativar lembretes de água"
-                  checked={reminder.enabled}
-                  onChange={(e) => onToggleReminder(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-10 h-6 bg-slate-800 rounded-full peer peer-checked:after:translate-x-4 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-4.5 after:w-4.5 after:transition-all relative peer-checked:bg-emerald-500" />
-              </label>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Intervalo do lembrete"
-                value={String(reminder.intervalMinutes)}
-                onChange={(e) => onChangeReminderInterval(Number(e.target.value))}
-                className="bg-slate-900/80 text-white text-xs rounded-xl px-2.5 py-2 min-h-[40px] border border-sky-500/25 focus:outline-none cursor-pointer"
-              >
-                <option value="15">A cada 15 min</option>
-                <option value="30">A cada 30 min</option>
-                <option value="45">A cada 45 min</option>
-                <option value="60">A cada 1 hora</option>
-                <option value="90">A cada 1h 30min</option>
-                <option value="120">A cada 2 horas</option>
-              </select>
-
-              <button
-                type="button"
-                onClick={onRequestPushPermission}
-                className="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-xs font-semibold px-3 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1 whitespace-nowrap"
-              >
-                <Bell className="w-3.5 h-3.5" /> Ativar Push
-              </button>
-
-              <button
-                type="button"
-                onClick={onTestReminder}
-                className="bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/25 text-sky-200 text-xs font-semibold px-3 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 ml-auto whitespace-nowrap"
-              >
-                <Volume2 className="w-3.5 h-3.5" /> Testar
-              </button>
-            </div>
-            <div className="mt-3 pt-2.5 border-t border-sky-500/15 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="inline-flex items-center gap-2 text-xs font-semibold text-sky-100 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={reminder.quietHoursEnabled}
-                    onChange={(e) =>
-                      onUpdateQuietHours(
-                        e.target.checked,
-                        reminder.startHour ?? 7,
-                        reminder.endHour ?? 22,
-                      )
-                    }
-                    className="rounded border-sky-500/40 bg-slate-950 text-emerald-500 focus:ring-emerald-500"
-                  />
-                  <Moon className="w-3.5 h-3.5 text-sky-300" />
-                  <span>Não perturbe à noite</span>
-                </label>
-
-                {reminder.quietHoursEnabled && (
-                  <div className="flex items-center gap-1.5 text-[11px] text-sky-200 tabular-nums">
-                    <select
-                      aria-label="Início dos lembretes"
-                      value={String(reminder.startHour ?? 7)}
-                      onChange={(e) =>
-                        onUpdateQuietHours(
-                          true,
-                          Number(e.target.value),
-                          reminder.endHour ?? 22,
-                        )
-                      }
-                      className="bg-slate-900/90 text-white rounded-lg px-2 py-1 border border-sky-500/25 outline-none"
-                    >
-                      {Array.from({ length: 24 }, (_, h) => (
-                        <option key={h} value={String(h)}>
-                          {String(h).padStart(2, '0')}h
-                        </option>
-                      ))}
-                    </select>
-                    <span>às</span>
-                    <select
-                      aria-label="Fim dos lembretes"
-                      value={String(reminder.endHour ?? 22)}
-                      onChange={(e) =>
-                        onUpdateQuietHours(
-                          true,
-                          reminder.startHour ?? 7,
-                          Number(e.target.value),
-                        )
-                      }
-                      className="bg-slate-900/90 text-white rounded-lg px-2 py-1 border border-sky-500/25 outline-none"
-                    >
-                      {Array.from({ length: 24 }, (_, h) => (
-                        <option key={h} value={String(h)}>
-                          {String(h).padStart(2, '0')}h
-                        </option>
-                      ))}
-                    </select>
+              <div className="my-4 flex items-end justify-between gap-2">
+                <div>
+                  <div className="flex items-baseline gap-1.5 tabular-nums">
+                    <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                      {water}
+                    </span>
+                    <span className="text-sky-400 text-sm font-semibold">/ {targets.waterTarget} ml</span>
                   </div>
-                )}
+                  <p className="text-xs text-slate-400 mt-1 tabular-nums">
+                    {waterRem > 0
+                      ? `Faltam ${waterRem} ml para sua meta (${waterPct}%)`
+                      : `Meta diária de ${targets.waterTarget} ml concluída!`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={onResetWater}
+                  title="Zerar água de hoje"
+                  aria-label="Zerar água de hoje"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl transition text-slate-400 hover:text-sky-300"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                </button>
               </div>
 
-              <p className="text-[11px] text-sky-200/75">
-                {reminder.enabled
-                  ? reminder.quietHoursEnabled
-                    ? `Ativos a cada ${reminder.intervalMinutes} min (${String(reminder.startHour ?? 7).padStart(2, '0')}h–${String(reminder.endHour ?? 22).padStart(2, '0')}h) · Botão +200 ml na notificação.`
-                    : `Ativos 24h a cada ${reminder.intervalMinutes} min · Botão +200 ml na notificação.`
-                  : 'Lembretes desativados no momento.'}
-              </p>
+              <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 mb-5 border border-slate-800">
+                <div
+                  className="h-full bg-sky-400 rounded-full transition-all duration-300"
+                  style={{ width: `${waterPct}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-[11px] font-semibold text-slate-400">Atalhos rápidos</span>
+                <button
+                  type="button"
+                  onClick={() => setWaterPresetsOpen(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:text-sky-300 px-2 py-1 rounded-lg hover:bg-sky-500/10 transition"
+                >
+                  <SlidersHorizontal className="w-3 h-3" /> Ajustar copos
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2 mb-3">
+                {waterPresets.map((btn, idx) => (
+                  <button
+                    key={`${btn.label}-${idx}`}
+                    type="button"
+                    onClick={() => onAddWater(btn.ml)}
+                    className="bg-slate-950/80 hover:bg-sky-500/15 active:scale-95 border border-sky-500/25 rounded-2xl py-2.5 px-2 min-h-[48px] flex flex-col items-center justify-center transition"
+                  >
+                    <span className="text-xs font-bold text-white tabular-nums">+{btn.ml} ml</span>
+                    <span className="text-[10px] text-sky-400 truncate max-w-full">{btn.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              <form onSubmit={handleCustomWaterSubmit} className="flex gap-2">
+                <input
+                  type="number"
+                  min={10}
+                  max={3000}
+                  placeholder="Outro valor (ml)..."
+                  value={customWater}
+                  onChange={(e) => setCustomWater(e.target.value)}
+                  className="w-full bg-slate-950 placeholder-slate-500 text-white text-xs rounded-xl px-3 py-2 min-h-[44px] border border-slate-800 focus:outline-none focus:border-sky-400 tabular-nums"
+                />
+                <button
+                  type="submit"
+                  className="bg-sky-400 text-slate-950 hover:bg-sky-300 font-bold text-xs px-4 py-2 min-h-[44px] rounded-xl transition shrink-0 whitespace-nowrap"
+                >
+                  Adicionar
+                </button>
+              </form>
             </div>
           </div>
+
+          {/* Checklist Diário de Suplementos e Vitaminas */}
+          {(() => {
+            const takenSet = new Set(dayData.takenSupplements || []);
+            const takenCount = supplements.filter((s) => takenSet.has(s.id)).length;
+            return (
+              <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 space-y-3 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Pill className="w-4 h-4 text-amber-400" />
+                        <span>Suplementos & Vitaminas</span>
+                      </h2>
+                      <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                        {supplements.length === 0
+                          ? 'Creatina, vitaminas ou remédios diários'
+                          : `${takenCount} de ${supplements.length} tomados em ${formatDateBR(selectedDate)}`}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSupplementsModalOpen(true)}
+                      className="text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-1.5 min-h-[36px] rounded-xl transition whitespace-nowrap shrink-0"
+                    >
+                      {supplements.length === 0 ? 'Configurar' : 'Gerenciar'}
+                    </button>
+                  </div>
+
+                  {supplements.length > 0 && (
+                    <div className="mt-3 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                      {supplements.map((sup) => {
+                        const taken = takenSet.has(sup.id);
+                        return (
+                          <button
+                            key={sup.id}
+                            type="button"
+                            onClick={() => onToggleSupplementTaken(sup.id)}
+                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[44px] rounded-xl border text-left transition ${
+                              taken
+                                ? 'bg-emerald-500/15 border-emerald-500/40'
+                                : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                                  taken
+                                    ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                    : 'bg-slate-900 border-slate-700 text-transparent'
+                                }`}
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                              </span>
+                              <div className="min-w-0">
+                                <p
+                                  className={`text-xs font-bold truncate ${
+                                    taken ? 'text-emerald-200 line-through' : 'text-white'
+                                  }`}
+                                >
+                                  {sup.name}
+                                </p>
+                                <p className="text-[10px] text-slate-400 truncate">
+                                  {sup.dose}{sup.timeHint ? ` · ${sup.timeHint}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`text-[10px] font-bold shrink-0 ${
+                                taken ? 'text-emerald-400' : 'text-slate-500'
+                              }`}
+                            >
+                              {taken ? 'Tomado' : 'Marcar'}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-5 bg-slate-900 rounded-3xl p-6 border border-slate-800">
-          <div className="flex items-center justify-between mb-4">
+        <div
+          ref={foodLoggerRef}
+          className={`lg:col-span-5 bg-slate-900 rounded-3xl p-6 border transition-all duration-300 scroll-mt-20 ${
+            loggerHighlighted
+              ? 'border-emerald-400/70 ring-2 ring-emerald-500/35'
+              : 'border-slate-800'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <h3 className="text-base font-bold text-white flex items-center gap-2">
               <Calculator className="w-5 h-5 text-emerald-400" />
               <span>Registrar Alimento</span>
             </h3>
-            <span className="text-xs font-medium text-emerald-400">Cálculo automático</span>
+            <div className="flex items-center gap-1.5">
+              {customFoods.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setCustomFoodsOpen(true)}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1.5 min-h-[34px] rounded-xl transition whitespace-nowrap"
+                >
+                  <ListChecks className="w-3.5 h-3.5" /> Salvos ({customFoods.length})
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCompareModalOpen(true)}
+                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-2.5 py-1.5 min-h-[34px] rounded-xl transition whitespace-nowrap"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" /> Comparar 2
+              </button>
+            </div>
           </div>
 
           <form onSubmit={handleAddFoodSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">1. Qual refeição?</label>
-              <select
+              <ThemedSelect
+                title="Qual refeição?"
+                ariaLabel="Qual refeição?"
                 value={mealCategory}
-                onChange={(e) => setMealCategory(e.target.value as MealCategory)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                {MEAL_CATEGORIES.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setMealCategory(val as MealCategory)}
+                options={MEAL_CATEGORIES.map((m) => ({
+                  value: m.value,
+                  label: m.label,
+                }))}
+              />
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label className="block text-xs font-semibold text-slate-300">2. Escolha o alimento</label>
-                <div className="flex items-center gap-2">
-                  {customFoods.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setCustomFoodsOpen(true)}
-                      className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1 rounded-lg transition"
-                    >
-                      <ListChecks className="w-3 h-3" /> Salvos ({customFoods.length})
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleToggleCustomMode}
-                    className="text-xs font-semibold text-sky-400 hover:text-sky-300 min-h-[32px]"
-                  >
-                    {isCustomMode ? '← Banco de alimentos' : '+ Alimento manual'}
-                  </button>
-                </div>
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="block text-xs font-semibold text-slate-300">2. Escolha como buscar</label>
               </div>
 
-              {!isCustomMode ? (
+              {/* Seletor enxuto de modo para reduzir rolagem */}
+              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+                {[
+                  { id: 'catalog' as const, label: 'Catálogo' },
+                  { id: 'online' as const, label: 'Online / Código' },
+                  { id: 'manual' as const, label: 'Manual' },
+                ].map((tab) => {
+                  const active = loggerMode === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => handleSelectMode(tab.id)}
+                      className={`py-2 px-2 min-h-[38px] rounded-lg text-xs font-bold transition whitespace-nowrap ${
+                        active
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {loggerMode === 'catalog' && (
                 <div className="space-y-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {CATEGORY_FILTERS.map((cat) => {
+                      const active = categoryFilter === cat.id;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => handleCategoryFilterChange(cat.id)}
+                          className={`text-[11px] font-bold px-2.5 py-1.5 rounded-xl border transition ${
+                            active
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
+                              : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                          }`}
+                        >
+                          {cat.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className="relative">
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                     <input
@@ -777,28 +1080,109 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl pl-9 pr-3 py-2.5 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
                     />
                   </div>
-                  <select
-                    value={activeTemplate.id}
-                    onChange={(e) => handleSelectCatalog(e.target.value)}
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[44px] text-sm font-medium text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-                  >
-                    {filteredCatalog.length === 0 ? (
-                      <option value="">Nenhum alimento encontrado no filtro</option>
-                    ) : (
-                      filteredCatalog.map((item) => {
-                        const unitSuffix =
-                          item.unit === 'un' ? 'por un.' : item.unit === 'ml' ? 'a cada 100ml' : 'a cada 100g';
-                        return (
-                          <option key={item.id} value={item.id}>
-                            {item.name} ({item.calPer100} kcal {unitSuffix})
-                          </option>
-                        );
-                      })
-                    )}
-                  </select>
+                  <ThemedSelect
+                    title="Escolher Alimento"
+                    subtitle={
+                      filteredCatalog.length > 0
+                        ? `${filteredCatalog.length} opções disponíveis`
+                        : 'Nenhum alimento encontrado neste filtro'
+                    }
+                    ariaLabel="Selecionar alimento"
+                    searchable
+                    searchPlaceholder="Buscar alimento pelo nome..."
+                    emptyText="Nenhum alimento nesta categoria ou filtro."
+                    value={
+                      filteredCatalog.some((i) => i.id === activeTemplate.id)
+                        ? activeTemplate.id
+                        : filteredCatalog[0]?.id || ''
+                    }
+                    onChange={handleSelectCatalog}
+                    options={filteredCatalog.map((item) => {
+                      const unitSuffix =
+                        item.unit === 'un'
+                          ? 'por unidade'
+                          : item.unit === 'ml'
+                            ? 'por 100 ml'
+                            : 'por 100 g';
+                      return {
+                        value: item.id,
+                        label: item.name,
+                        sublabel: `${unitSuffix} · P: ${item.protPer100}g · C: ${item.carbPer100}g · G: ${item.fatPer100}g`,
+                        badge: `${item.calPer100} kcal`,
+                      };
+                    })}
+                  />
                 </div>
-              ) : (
-                <div className="space-y-2.5 bg-slate-950/70 p-3 rounded-2xl border border-slate-800 mt-1">
+              )}
+
+              {loggerMode === 'online' && (
+                <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Busca Online & Código de Barras
+                    </span>
+                    <span className="text-[11px] text-slate-400">g ou ml automático</span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 leading-snug">
+                    Pesquise comidas, receitas ou bebidas (ex: suco de laranja, torta de frango) ou leia o rótulo.
+                  </p>
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                    <input
+                      type="text"
+                      value={aiQuery}
+                      onChange={(e) => setAiQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleAiSearch();
+                        }
+                      }}
+                      placeholder="Ex: torta de frango, suco de laranja, strogonoff..."
+                      className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+                    />
+                    <div className="flex gap-2 shrink-0 w-full sm:w-auto">
+                      <button
+                        type="button"
+                        disabled={aiSearching || barcodeBusy}
+                        onClick={handleAiSearch}
+                        className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                        <span>{aiSearching ? 'Buscando...' : 'Buscar'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        disabled={aiSearching || barcodeBusy}
+                        onClick={handleOpenBarcodeButton}
+                        title="Ler código de barras pela câmera"
+                        className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-sky-300 border border-sky-500/30 font-bold text-xs px-3 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      >
+                        <Barcode className="w-4 h-4" />
+                        <span>{barcodeBusy ? 'Lendo...' : 'Código'}</span>
+                      </button>
+                    </div>
+                  </div>
+                  {aiStatus && (
+                    <div
+                      className={`text-[11px] rounded-xl px-3 py-2 border leading-relaxed ${
+                        aiStatus.type === 'success'
+                          ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                          : aiStatus.type === 'error'
+                            ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+                            : 'bg-sky-950/60 border-sky-500/40 text-sky-200'
+                      }`}
+                    >
+                      {aiStatus.message}
+                    </div>
+                  )}
+                  <div className="text-[11px] text-slate-400 pt-0.5">
+                    Selecionado: <strong className="text-slate-200">{activeTemplate.name}</strong>
+                  </div>
+                </div>
+              )}
+
+              {loggerMode === 'manual' && (
+                <div className="space-y-2.5 bg-slate-950/70 p-3.5 rounded-2xl border border-slate-800">
                   <input
                     type="text"
                     value={customFoodName}
@@ -808,7 +1192,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-[11px] text-slate-400 mb-0.5">Kcal a cada 100g/un</label>
+                      <label className="block text-[11px] text-slate-400 mb-0.5">Kcal por base</label>
                       <input
                         type="number"
                         min={1}
@@ -820,84 +1204,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-400 mb-0.5">Medida base</label>
-                      <select
+                      <ThemedSelect
+                        title="Medida Base"
+                        ariaLabel="Medida base"
                         value={customUnitType}
-                        onChange={(e) => {
-                          const u = e.target.value as FoodUnit;
+                        onChange={(val) => {
+                          const u = val as FoodUnit;
                           setCustomUnitType(u);
                           setQuantity(u === 'un' ? '1' : '100');
                         }}
-                        className="w-full bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 min-h-[40px] text-xs text-white outline-none"
-                      >
-                        <option value="g">Por 100 gramas (g)</option>
-                        <option value="un">Por 1 unidade</option>
-                        <option value="ml">Por 100 ml</option>
-                      </select>
+                        options={[
+                          { value: 'g', label: 'Por 100 gramas (g)' },
+                          { value: 'un', label: 'Por 1 unidade' },
+                          { value: 'ml', label: 'Por 100 ml' },
+                        ]}
+                        className="bg-slate-900 border-slate-700 px-2.5 py-2 min-h-[40px] text-xs"
+                      />
                     </div>
                   </div>
                 </div>
               )}
-
-              <div className="mt-3 bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                    <Sparkles className="w-3.5 h-3.5" /> Busca de Alimentos & Receitas
-                  </span>
-                  <span className="text-[11px] text-slate-400">Média automática</span>
-                </div>
-                <p className="text-[11px] text-slate-400 leading-snug">
-                  Pesquise alimentos ou receitas na internet com cálculo de média nutricional e salvamento na lista.
-                </p>
-                <div className="flex flex-wrap sm:flex-nowrap gap-2">
-                  <input
-                    type="text"
-                    value={aiQuery}
-                    onChange={(e) => setAiQuery(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAiSearch();
-                      }
-                    }}
-                    placeholder="Ex: torta de frango, strogonoff, bolo de fubá..."
-                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
-                  />
-                  <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                    <button
-                      type="button"
-                      disabled={aiSearching || barcodeBusy}
-                      onClick={handleAiSearch}
-                      className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                      <span>{aiSearching ? 'Buscando...' : 'Buscar'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={aiSearching || barcodeBusy}
-                      onClick={handleOpenBarcodeButton}
-                      title="Ler código de barras pela câmera"
-                      className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-sky-300 border border-sky-500/30 font-bold text-xs px-3 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
-                    >
-                      <Barcode className="w-4 h-4" />
-                      <span>{barcodeBusy ? 'Lendo...' : 'Código'}</span>
-                    </button>
-                  </div>
-                </div>
-                {aiStatus && (
-                  <div
-                    className={`text-[11px] rounded-xl px-3 py-2 border leading-relaxed ${
-                      aiStatus.type === 'success'
-                        ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
-                        : aiStatus.type === 'error'
-                          ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
-                          : 'bg-sky-950/60 border-sky-500/40 text-sky-200'
-                    }`}
-                  >
-                    {aiStatus.message}
-                  </div>
-                )}
-              </div>
             </div>
 
             <div>
@@ -952,7 +1278,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <span className="text-slate-600">·</span>
                   <span className="text-amber-400">Carb: {previewCarb}g</span>
                   <span className="text-slate-600">·</span>
-                  <span className="text-indigo-400">Gord: {previewFat}g</span>
+                  <span className="text-teal-400">Gord: {previewFat}g</span>
                 </div>
               </div>
               <div className="text-right shrink-0">
@@ -994,6 +1320,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() => setCopyMealState({ open: true, initialMeal: null })}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 py-2 min-h-[38px] rounded-xl transition"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                <span>Copiar refeição</span>
+              </button>
+              <button
+                type="button"
                 onClick={onCopyFromYesterday}
                 title={
                   yesterdayFoodsCount > 0
@@ -1003,7 +1337,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3 py-2 min-h-[38px] rounded-xl transition"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>Copiar de ontem</span>
+                <span>Dia inteiro de ontem</span>
               </button>
               {dayData.foods.length > 0 && (
                 <button
@@ -1021,7 +1355,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             <div className="text-center py-10 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl">
               <p className="text-sm font-semibold text-slate-300">Nenhum alimento registrado neste dia</p>
               <p className="text-xs text-slate-500 mt-1">
-                Use o formulário ao lado, favoritos ou "Copiar de ontem" para preencher o dia.
+                Use o formulário ao lado, Favoritos ou Copiar refeição para preencher o dia.
               </p>
             </div>
           ) : (
@@ -1034,7 +1368,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <div key={mealName} className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 space-y-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
                       <span className="text-xs font-bold text-emerald-400">{mealName}</span>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setCopyMealState({ open: true, initialMeal: mealName })}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:text-sky-200 bg-sky-500/10 px-2 py-1 rounded-lg transition"
+                        >
+                          <Copy className="w-3 h-3" /> Repetir de outro dia
+                        </button>
                         <button
                           type="button"
                           onClick={() => setSavingFavoriteMeal(mealName)}
@@ -1139,6 +1480,56 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         onScanCamera={handleScanBarcodeFromCameraInModal}
         onLookupCode={handleBarcodeLookup}
         onScanImageFile={handleScanBarcodeImageFile}
+      />
+
+      <CopyMealModal
+        open={copyMealState.open}
+        selectedDate={selectedDate}
+        initialMeal={copyMealState.initialMeal}
+        days={days}
+        onClose={() => setCopyMealState({ open: false, initialMeal: null })}
+        onCopyMeal={onCopyMealFromDate}
+      />
+
+      <WaterPresetsModal
+        open={waterPresetsOpen}
+        presets={waterPresets}
+        onClose={() => setWaterPresetsOpen(false)}
+        onSavePresets={onUpdateWaterPresets}
+      />
+
+      <WaterReminderModal
+        open={waterReminderOpen}
+        reminder={reminder}
+        onClose={() => setWaterReminderOpen(false)}
+        onToggleReminder={onToggleReminder}
+        onChangeReminderInterval={onChangeReminderInterval}
+        onUpdateQuietHours={onUpdateQuietHours}
+        onRequestPushPermission={onRequestPushPermission}
+        onTestReminder={onTestReminder}
+      />
+
+      <SupplementsModal
+        open={supplementsModalOpen}
+        supplements={supplements}
+        onClose={() => setSupplementsModalOpen(false)}
+        onAddSupplement={onAddSupplement}
+        onRemoveSupplement={onRemoveSupplement}
+      />
+
+      <CompareFoodsModal
+        open={compareModalOpen}
+        catalog={fullCatalog}
+        onClose={() => setCompareModalOpen(false)}
+        onSelectFood={(foodId, qty) => {
+          setLoggerMode('catalog');
+          setActiveAiFood(null);
+          setCategoryFilter('todos');
+          setSearchFilter('');
+          setSelectedCatalogId(foodId);
+          setQuantity(String(qty));
+          scrollToFoodLogger();
+        }}
       />
     </section>
   );

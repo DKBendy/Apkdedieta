@@ -1,15 +1,32 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
+import type { User } from 'firebase/auth';
 import { AlertBanner } from './components/AlertBanner';
 import { BmiReportTab } from './components/BmiReportTab';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardTab } from './components/DashboardTab';
+import { GuidesTab } from './components/GuidesTab';
 import { Header } from './components/Header';
 import { MobileNav } from './components/MobileNav';
 import { OnboardingScreen } from './components/OnboardingScreen';
-import { ProfileTab } from './components/ProfileTab';
+import {
+  ProfileTab,
+  type CloudAccountInfo,
+  type CloudSyncStatus,
+} from './components/ProfileTab';
 import { SplashScreen } from './components/SplashScreen';
 import { WeightTab } from './components/WeightTab';
+import { isQuotaExceededError } from './firebase';
+import {
+  type CloudKnownDocs,
+  createEmptyKnownDocs,
+  initializeCloudSessionForUser,
+  signInWithGoogleAccount,
+  signOutGoogleAccount,
+  subscribeToAuthState,
+  subscribeToCloudState,
+  syncStateDiffToCloud,
+} from './services/cloudSync';
 import type {
   AlertBannerState,
   AppState,
@@ -18,12 +35,15 @@ import type {
   FoodCatalogItem,
   LoggedFoodItem,
   MealCategory,
+  SupplementItem,
   TabKey,
   UserProfile,
+  WaterPreset,
   WeightLog,
 } from './types/nutriflow';
 import {
   calculateNutritionTargets,
+  computeConsistencyAchievements,
   formatDateBR,
   getDefaultState,
   getPreviousDateISO,
@@ -70,12 +90,32 @@ export default function App() {
     mode: 'water',
   });
 
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [pendingFoodSelection, setPendingFoodSelection] = useState<{
+    foodId: string;
+    qty: number;
+    nonce: number;
+  } | null>(null);
   const [hasDashboardModalOpen, setHasDashboardModalOpen] = useState(false);
   const [closeModalsSignal, setCloseModalsSignal] = useState(0);
 
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [cloudSessionReady, setCloudSessionReady] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('local');
+  const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = useState<string | undefined>(undefined);
+  const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
+  const [, setFatalCloudError] = useState<unknown>(null);
+
   const alertTimerRef = useRef<number | null>(null);
   const lastBackPressRef = useRef<number>(0);
+  const appStateRef = useRef(appState);
+  appStateRef.current = appState;
+  const knownDocsRef = useRef<CloudKnownDocs>(createEmptyKnownDocs());
+  const lastSyncedStateRef = useRef<AppState | null>(null);
+  const lastSyncedJsonRef = useRef<string>('');
+  const manualSignInRef = useRef(false);
+
+  const formatSyncTime = () =>
+    new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
   useEffect(() => {
     const fadeTimer = window.setTimeout(() => setSplashPhase('fading'), 1400);
@@ -107,13 +147,256 @@ export default function App() {
     setAlert((prev) => ({ ...prev, visible: false }));
   }, []);
 
+  // Autenticação Google + Sessão e Escuta em Tempo Real no Firestore
+  useEffect(() => {
+    let active = true;
+    let unsubCloud: (() => void) | null = null;
+
+    const unsubAuth = subscribeToAuthState((user) => {
+      unsubCloud?.();
+      unsubCloud = null;
+
+      if (!active) return;
+
+      if (!user || !user.emailVerified) {
+        setFirebaseUser(null);
+        setCloudSessionReady(false);
+        setCloudSyncStatus('local');
+        setCloudLastSyncedLabel(undefined);
+        knownDocsRef.current = createEmptyKnownDocs();
+        lastSyncedStateRef.current = null;
+        lastSyncedJsonRef.current = '';
+        return;
+      }
+
+      setFirebaseUser(user);
+      setCloudSessionReady(false);
+      setCloudSyncStatus('connecting');
+
+      initializeCloudSessionForUser(user, appStateRef.current)
+        .then((session) => {
+          if (!active) return;
+          knownDocsRef.current = session.knownDocs;
+          lastSyncedStateRef.current = session.mergedState;
+          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+          setAppState(session.mergedState);
+          setCloudSessionReady(true);
+          setCloudSyncStatus('synced');
+          setCloudLastSyncedLabel(formatSyncTime());
+
+          if (manualSignInRef.current) {
+            manualSignInRef.current = false;
+            showBanner(
+              session.hadCloudAccount ? 'Conta Google Conectada' : 'Sincronização Ativada',
+              session.hadCloudAccount
+                ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
+                : 'Seus registros locais foram salvos com segurança na sua conta Google.',
+              'water',
+            );
+          }
+
+          unsubCloud = subscribeToCloudState(user, {
+            knownDocs: knownDocsRef.current,
+            onPatchFromCloud: (updater) => {
+              setAppState((prev) => {
+                const next = updater(prev);
+                const nextJson = JSON.stringify(next);
+                if (nextJson === JSON.stringify(prev)) {
+                  lastSyncedJsonRef.current = nextJson;
+                  return prev;
+                }
+                lastSyncedJsonRef.current = nextJson;
+                lastSyncedStateRef.current = next;
+                return next;
+              });
+              setCloudSyncStatus('synced');
+              setCloudLastSyncedLabel(formatSyncTime());
+            },
+            onSyncError: (msg) => {
+              setCloudSyncStatus('error');
+              showBanner('Sincronização na Nuvem', msg, 'info');
+            },
+          });
+        })
+        .catch((error) => {
+          if (!active) return;
+          if (isQuotaExceededError(error)) {
+            setCloudSyncStatus('error');
+            showBanner(
+              'Limite Diário Atingido',
+              'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.',
+              'info',
+            );
+            return;
+          }
+          setCloudSyncStatus('error');
+          setFatalCloudError(() => {
+            throw error;
+          });
+        });
+    });
+
+    return () => {
+      active = false;
+      unsubCloud?.();
+      unsubAuth();
+    };
+  }, [showBanner]);
+
+  // Envio incremental debounced das alterações locais para o Firestore
+  useEffect(() => {
+    if (!firebaseUser || !firebaseUser.emailVerified || !cloudSessionReady) return;
+    const currentJson = JSON.stringify(appState);
+    if (currentJson === lastSyncedJsonRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      setCloudSyncStatus('syncing');
+      syncStateDiffToCloud(
+        firebaseUser,
+        appState,
+        lastSyncedStateRef.current,
+        knownDocsRef.current,
+      )
+        .then(() => {
+          lastSyncedStateRef.current = appState;
+          lastSyncedJsonRef.current = currentJson;
+          setCloudSyncStatus('synced');
+          setCloudLastSyncedLabel(formatSyncTime());
+        })
+        .catch((error) => {
+          if (isQuotaExceededError(error)) {
+            setCloudSyncStatus('error');
+            showBanner(
+              'Limite Diário Atingido',
+              'Cota diária do Firestore excedida. Suas alterações continuam salvas localmente.',
+              'info',
+            );
+            return;
+          }
+          setCloudSyncStatus('error');
+          setFatalCloudError(() => {
+            throw error;
+          });
+        });
+    }, 550);
+
+    return () => window.clearTimeout(timer);
+  }, [appState, firebaseUser, cloudSessionReady, showBanner]);
+
+  const handleGoogleSignIn = useCallback(async () => {
+    setCloudAuthBusy(true);
+    manualSignInRef.current = true;
+    try {
+      const result = await signInWithGoogleAccount();
+      if (result.cancelled || result.errorMessage) {
+        manualSignInRef.current = false;
+      }
+      if (result.errorMessage) {
+        showBanner('Login Google', result.errorMessage, 'info');
+      }
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [showBanner]);
+
+  const handleGoogleSignOut = useCallback(async () => {
+    setCloudAuthBusy(true);
+    try {
+      await signOutGoogleAccount();
+      showBanner(
+        'Conta Desconectada',
+        'Você saiu da conta Google. Seus registros continuam salvos localmente neste dispositivo.',
+        'info',
+      );
+    } catch {
+      showBanner('Erro ao Sair', 'Não foi possível desconectar da conta Google agora.', 'info');
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [showBanner]);
+
+  const handleForceCloudSync = useCallback(async () => {
+    if (!firebaseUser || !firebaseUser.emailVerified) return;
+    setCloudSyncStatus('syncing');
+    try {
+      const current = appStateRef.current;
+      await syncStateDiffToCloud(
+        firebaseUser,
+        current,
+        lastSyncedStateRef.current,
+        knownDocsRef.current,
+      );
+      lastSyncedStateRef.current = current;
+      lastSyncedJsonRef.current = JSON.stringify(current);
+      setCloudSyncStatus('synced');
+      setCloudLastSyncedLabel(formatSyncTime());
+      showBanner('Nuvem Atualizada', 'Todos os seus registros foram sincronizados com sua conta Google.', 'water');
+    } catch (error) {
+      if (isQuotaExceededError(error)) {
+        setCloudSyncStatus('error');
+        showBanner(
+          'Limite Diário Atingido',
+          'Cota diária gratuita do Firestore excedida. Tente novamente amanhã.',
+          'info',
+        );
+        return;
+      }
+      setCloudSyncStatus('error');
+      setFatalCloudError(() => {
+        throw error;
+      });
+    }
+  }, [firebaseUser, showBanner]);
+
+  const cloudAccountInfo: CloudAccountInfo | null = useMemo(() => {
+    if (!firebaseUser || !firebaseUser.emailVerified) return null;
+    return {
+      uid: firebaseUser.uid,
+      email: firebaseUser.email || '',
+      displayName: firebaseUser.displayName || '',
+      photoURL: firebaseUser.photoURL || '',
+    };
+  }, [firebaseUser]);
+
   const targets = useMemo(
     () => calculateNutritionTargets(appState.profile),
     [appState.profile],
   );
 
-  const selectedDay = appState.days[appState.selectedDate] || { water: 0, foods: [] };
+  const selectedDay = appState.days[appState.selectedDate] || {
+    water: 0,
+    foods: [],
+    takenSupplements: [],
+  };
   const todayWater = appState.days[getTodayISO()]?.water || 0;
+
+  const fullCatalog = useMemo(() => {
+    const merged: FoodCatalogItem[] = [...appState.customFoods];
+    const seen = new Set(appState.customFoods.map((f) => normalizeSearchText(f.name)));
+    FOOD_CATALOG.forEach((item) => {
+      const key = normalizeSearchText(item.name);
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push(item);
+      }
+    });
+    return merged;
+  }, [appState.customFoods]);
+
+  const achievements = useMemo(
+    () => computeConsistencyAchievements(appState),
+    [appState],
+  );
+
+  const loggedDatesSet = useMemo(() => {
+    const set = new Set<string>();
+    Object.entries(appState.days).forEach(([iso, day]) => {
+      if ((day.foods?.length || 0) > 0 || (Number(day.water) || 0) > 0) {
+        set.add(iso);
+      }
+    });
+    return set;
+  }, [appState.days]);
 
   const yesterdayDate = useMemo(
     () => getPreviousDateISO(appState.selectedDate),
@@ -176,10 +459,6 @@ export default function App() {
         setConfirmState((prev) => ({ ...prev, open: false, onConfirm: null }));
         return;
       }
-      if (mobileNavOpen) {
-        setMobileNavOpen(false);
-        return;
-      }
       if (hasDashboardModalOpen) {
         setCloseModalsSignal((n) => n + 1);
         return;
@@ -202,7 +481,6 @@ export default function App() {
     };
   }, [
     confirmState.open,
-    mobileNavOpen,
     hasDashboardModalOpen,
     activeTab,
     showBanner,
@@ -249,7 +527,9 @@ export default function App() {
     setAppState((prev) => ({
       ...prev,
       selectedDate: nextDate,
-      days: prev.days[nextDate] ? prev.days : { ...prev.days, [nextDate]: { water: 0, foods: [] } },
+      days: prev.days[nextDate]
+        ? prev.days
+        : { ...prev.days, [nextDate]: { water: 0, foods: [], takenSupplements: [] } },
     }));
   };
 
@@ -257,7 +537,7 @@ export default function App() {
     const amount = Math.round(Number(ml) || 0);
     if (amount <= 0) return;
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
       return {
         ...prev,
         days: {
@@ -274,7 +554,7 @@ export default function App() {
 
   const handleResetWater = () => {
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
       return {
         ...prev,
         days: {
@@ -284,6 +564,65 @@ export default function App() {
       };
     });
   };
+
+  const handleUpdateWaterPresets = (nextPresets: WaterPreset[]) => {
+    setAppState((prev) => ({
+      ...prev,
+      waterPresets: nextPresets,
+    }));
+    showBanner('Botões de Água Atualizados', 'Seus atalhos rápidos de hidratação foram salvos.', 'water');
+  };
+
+  const handleAddSupplement = (item: Omit<SupplementItem, 'id'>) => {
+    const cleanName = item.name.trim();
+    if (!cleanName) return;
+    const newItem: SupplementItem = {
+      ...item,
+      name: cleanName,
+      dose: item.dose.trim() || '1 dose',
+      id: `sup_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+    };
+    setAppState((prev) => ({
+      ...prev,
+      supplements: [...prev.supplements, newItem],
+    }));
+    showBanner('Suplemento Adicionado', `"${newItem.name}" adicionado ao seu checklist diário.`, 'info');
+  };
+
+  const handleRemoveSupplement = (id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      supplements: prev.supplements.filter((s) => s.id !== id),
+    }));
+  };
+
+  const handleToggleSupplementTaken = (id: string) => {
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
+      const existing = current.takenSupplements || [];
+      const exists = existing.includes(id);
+      const nextTaken = exists ? existing.filter((x) => x !== id) : [...existing, id];
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            takenSupplements: nextTaken,
+          },
+        },
+      };
+    });
+  };
+
+  const handleQuickSelectFoodForToday = (foodId: string, qty: number) => {
+    setPendingFoodSelection({ foodId, qty, nonce: Date.now() });
+    setActiveTab('dashboard');
+  };
+
+  const handlePendingFoodSelectionConsumed = useCallback(() => {
+    setPendingFoodSelection(null);
+  }, []);
 
   const handleToggleReminder = (enabled: boolean) => {
     if (enabled && 'Notification' in window && Notification.permission === 'default') {
@@ -353,11 +692,28 @@ export default function App() {
   const handleSaveSearchedFood = (item: FoodCatalogItem): string => {
     const cleanName = item.name.trim();
     const targetNorm = normalizeSearchText(cleanName);
-    const existing = [...appState.customFoods, ...FOOD_CATALOG].find(
+    const existingCatalog = FOOD_CATALOG.find(
       (f) => normalizeSearchText(f.name) === targetNorm,
     );
-    if (existing) {
-      return existing.id;
+    if (existingCatalog) {
+      return existingCatalog.id;
+    }
+
+    const existingCustom = appState.customFoods.find(
+      (f) => normalizeSearchText(f.name) === targetNorm,
+    );
+    if (existingCustom) {
+      if (existingCustom.unit !== item.unit) {
+        setAppState((prev) => ({
+          ...prev,
+          customFoods: prev.customFoods.map((f) =>
+            f.id === existingCustom.id
+              ? { ...f, unit: item.unit, quick: item.quick, step: item.step }
+              : f,
+          ),
+        }));
+      }
+      return existingCustom.id;
     }
 
     const newItem: FoodCatalogItem = {
@@ -477,6 +833,50 @@ export default function App() {
     );
   };
 
+  const handleCopyMealFromDate = (
+    sourceDate: string,
+    sourceMeal: MealCategory,
+    targetMeal: MealCategory,
+  ) => {
+    const sourceFoods = (appState.days[sourceDate]?.foods || []).filter(
+      (f) => f.meal === sourceMeal,
+    );
+    if (sourceFoods.length === 0) {
+      showBanner(
+        'Refeição vazia',
+        `Não há itens em ${sourceMeal} no dia ${formatDateBR(sourceDate)}.`,
+        'info',
+      );
+      return;
+    }
+
+    const copiedItems: LoggedFoodItem[] = sourceFoods.map((item, idx) => ({
+      ...item,
+      meal: targetMeal,
+      id: `food_copy_meal_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+    }));
+
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: [...current.foods, ...copiedItems],
+          },
+        },
+      };
+    });
+
+    showBanner(
+      'Refeição Copiada',
+      `${sourceMeal} (${copiedItems.length} ${copiedItems.length === 1 ? 'item' : 'itens'}) de ${formatDateBR(sourceDate)} copiada para ${targetMeal}.`,
+      'water',
+    );
+  };
+
   const handleSaveFavoriteMeal = (
     name: string,
     defaultMeal: MealCategory,
@@ -554,18 +954,51 @@ export default function App() {
   };
 
   const handleAddWeightLog = (log: WeightLog) => {
+    const oldWeight = Number(appState.profile.weight) || log.weight;
+    const oldTargets = calculateNutritionTargets(appState.profile);
+    const simulatedNextProfile: UserProfile = {
+      ...appState.profile,
+      weight: log.weight,
+    };
+    const nextTargets = calculateNutritionTargets(simulatedNextProfile);
+    simulatedNextProfile.waterTarget = nextTargets.recommendedWater;
+
     setAppState((prev) => {
       const nextLogs = [...prev.weightLogs, log].sort((a, b) => a.date.localeCompare(b.date));
-      const nextProfile: UserProfile = { ...prev.profile, weight: log.weight };
-      const nextTargets = calculateNutritionTargets(nextProfile);
-      nextProfile.waterTarget = nextTargets.recommendedWater;
+      const nextProfile: UserProfile = {
+        ...prev.profile,
+        weight: log.weight,
+        waterTarget: nextTargets.recommendedWater,
+      };
       return {
         ...prev,
         profile: nextProfile,
         weightLogs: nextLogs,
       };
     });
-    showBanner('Peso Registrado', 'Seu histórico de peso e suas metas diárias foram atualizados.', 'water');
+
+    const wDelta = Math.round((log.weight - oldWeight) * 10) / 10;
+    const kcalDelta = nextTargets.targetCalories - oldTargets.targetCalories;
+    const protDelta = nextTargets.proteinGrams - oldTargets.proteinGrams;
+    const waterDelta = nextTargets.recommendedWater - oldTargets.waterTarget;
+
+    const fmtSigned = (v: number, unit: string) =>
+      v > 0 ? `+${v}${unit}` : `${v}${unit}`;
+
+    if (kcalDelta !== 0 || waterDelta !== 0 || protDelta !== 0) {
+      const wLabel = wDelta !== 0 ? ` (${wDelta > 0 ? `+${wDelta.toFixed(1)}` : wDelta.toFixed(1)} kg)` : '';
+      showBanner(
+        'Metabolismo Recalculado',
+        `Novo peso: ${log.weight.toFixed(1)} kg${wLabel} · Meta ajustada: ${fmtSigned(kcalDelta, ' kcal')}, ${fmtSigned(protDelta, 'g')} prot. e ${fmtSigned(waterDelta, ' ml')} água.`,
+        'water',
+      );
+    } else {
+      showBanner(
+        'Peso Registrado',
+        `Peso atualizado para ${log.weight.toFixed(1)} kg · Meta mantida em ${nextTargets.targetCalories} kcal e ${nextTargets.recommendedWater} ml de água.`,
+        'water',
+      );
+    }
   };
 
   const handleDeleteWeightLog = (index: number) => {
@@ -587,6 +1020,23 @@ export default function App() {
       profile: nextProfile,
     }));
     showBanner('Perfil Salvo', 'Suas metas de calorias, macronutrientes e água foram atualizadas.', 'water');
+  };
+
+  const handleUpdateTargetWeight = (nextTarget?: number) => {
+    setAppState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        targetWeight: nextTarget,
+      },
+    }));
+    showBanner(
+      nextTarget ? 'Meta de Peso Salva' : 'Meta de Peso Removida',
+      nextTarget
+        ? `Peso desejado definido em ${nextTarget.toFixed(1)} kg.`
+        : 'A linha de meta foi removida do gráfico de peso.',
+      'water',
+    );
   };
 
   const handleCompleteOnboarding = (initialProfile: UserProfile) => {
@@ -656,13 +1106,22 @@ export default function App() {
     return (
       <>
         {splashPhase !== 'hidden' && <SplashScreen fadingOut={splashPhase === 'fading'} />}
-        <OnboardingScreen onComplete={handleCompleteOnboarding} />
+        <AlertBanner
+          alert={alert}
+          onQuickAddWater={() => dismissBanner()}
+          onDismiss={dismissBanner}
+        />
+        <OnboardingScreen
+          onComplete={handleCompleteOnboarding}
+          onGoogleSignIn={handleGoogleSignIn}
+          googleSigningIn={cloudAuthBusy}
+        />
       </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-10">
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 md:pb-10">
       {splashPhase !== 'hidden' && <SplashScreen fadingOut={splashPhase === 'fading'} />}
       <AlertBanner
         alert={alert}
@@ -678,18 +1137,24 @@ export default function App() {
         onSelectTab={setActiveTab}
         selectedDate={appState.selectedDate}
         onChangeDate={handleChangeDate}
+        markedDates={loggedDatesSet}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6">
         {activeTab === 'dashboard' && (
           <DashboardTab
             selectedDate={appState.selectedDate}
             dayData={selectedDay}
+            days={appState.days}
             yesterdayFoodsCount={yesterdayFoods.length}
             targets={targets}
             reminder={appState.reminder}
             customFoods={appState.customFoods}
             favoriteMeals={appState.favoriteMeals}
+            waterPresets={appState.waterPresets}
+            supplements={appState.supplements}
+            pendingFoodSelection={pendingFoodSelection}
+            onPendingFoodSelectionConsumed={handlePendingFoodSelectionConsumed}
             closeModalsSignal={closeModalsSignal}
             onHasOpenModalChange={setHasDashboardModalOpen}
             onSaveSearchedFood={handleSaveSearchedFood}
@@ -697,6 +1162,10 @@ export default function App() {
             onDeleteCustomFood={handleDeleteCustomFood}
             onAddWater={handleAddWater}
             onResetWater={handleResetWater}
+            onUpdateWaterPresets={handleUpdateWaterPresets}
+            onAddSupplement={handleAddSupplement}
+            onRemoveSupplement={handleRemoveSupplement}
+            onToggleSupplementTaken={handleToggleSupplementTaken}
             onToggleReminder={handleToggleReminder}
             onChangeReminderInterval={handleChangeReminderInterval}
             onUpdateQuietHours={handleUpdateQuietHours}
@@ -707,9 +1176,38 @@ export default function App() {
             onRemoveFood={handleRemoveFood}
             onRequestClearTodayFoods={handleRequestClearTodayFoods}
             onCopyFromYesterday={handleCopyFromYesterday}
+            onCopyMealFromDate={handleCopyMealFromDate}
             onSaveFavoriteMeal={handleSaveFavoriteMeal}
             onApplyFavoriteMeal={handleApplyFavoriteMeal}
             onDeleteFavoriteMeal={handleDeleteFavoriteMeal}
+          />
+        )}
+
+        {activeTab === 'weight' && (
+          <WeightTab
+            weightLogs={appState.weightLogs}
+            days={appState.days}
+            targets={targets}
+            profile={appState.profile}
+            supplements={appState.supplements}
+            heightCm={appState.profile.height}
+            targetWeight={appState.profile.targetWeight}
+            onUpdateTargetWeight={handleUpdateTargetWeight}
+            onAddWeightLog={handleAddWeightLog}
+            onDeleteWeightLog={handleDeleteWeightLog}
+            onOpenDay={(isoDate) => {
+              handleChangeDate(isoDate);
+              setActiveTab('dashboard');
+            }}
+            onFeedback={(title, message) => showBanner(title, message, 'water')}
+          />
+        )}
+
+        {activeTab === 'guides' && (
+          <GuidesTab
+            profile={appState.profile}
+            catalog={fullCatalog}
+            onQuickSelectFoodForToday={handleQuickSelectFoodForToday}
           />
         )}
 
@@ -720,26 +1218,20 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'weight' && (
-          <WeightTab
-            weightLogs={appState.weightLogs}
-            days={appState.days}
-            targets={targets}
-            onAddWeightLog={handleAddWeightLog}
-            onDeleteWeightLog={handleDeleteWeightLog}
-            onOpenDay={(isoDate) => {
-              handleChangeDate(isoDate);
-              setActiveTab('dashboard');
-            }}
-          />
-        )}
-
         {activeTab === 'profile' && (
           <ProfileTab
             profile={appState.profile}
+            achievements={achievements}
             totalTrackedDays={Object.keys(appState.days).length}
             totalCustomFoods={appState.customFoods.length}
             totalFavoriteMeals={appState.favoriteMeals.length}
+            cloudUser={cloudAccountInfo}
+            cloudSyncStatus={cloudSyncStatus}
+            cloudLastSyncedLabel={cloudLastSyncedLabel}
+            cloudAuthBusy={cloudAuthBusy}
+            onGoogleSignIn={handleGoogleSignIn}
+            onGoogleSignOut={handleGoogleSignOut}
+            onForceCloudSync={handleForceCloudSync}
             onSaveProfile={handleSaveProfile}
             onExportBackup={handleExportBackup}
             onImportBackupJson={handleImportBackupJson}
@@ -748,12 +1240,7 @@ export default function App() {
         )}
       </main>
 
-      <MobileNav
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        isOpen={mobileNavOpen}
-        onOpenChange={setMobileNavOpen}
-      />
+      <MobileNav activeTab={activeTab} onSelectTab={setActiveTab} />
 
       <ConfirmModal
         open={confirmState.open}

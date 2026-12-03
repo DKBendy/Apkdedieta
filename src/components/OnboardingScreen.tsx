@@ -3,12 +3,19 @@ import { ArrowRight, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets } from '../utils/calculations';
+import { ThemedSelect } from './ThemedPickers';
 
 interface OnboardingScreenProps {
   onComplete: (profile: UserProfile) => void;
+  onGoogleSignIn?: () => void;
+  googleSigningIn?: boolean;
 }
 
-export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }) => {
+export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
+  onComplete,
+  onGoogleSignIn,
+  googleSigningIn = false,
+}) => {
   const [name, setName] = useState('');
   const [sex, setSex] = useState<BiologicalSex>('male');
   const [age, setAge] = useState('');
@@ -80,6 +87,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
           </div>
         </div>
 
+        {onGoogleSignIn && (
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
+              <p className="text-[11px] text-slate-400">Entre com sua conta Google para restaurar seu histórico.</p>
+            </div>
+            <button
+              type="button"
+              disabled={googleSigningIn}
+              onClick={onGoogleSignIn}
+              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap"
+            >
+              {googleSigningIn ? 'Conectando...' : 'Entrar com Google'}
+            </button>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -96,14 +120,16 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
             <div>
               <label className="block text-xs font-bold text-slate-300 mb-1">Sexo Biológico</label>
-              <select
+              <ThemedSelect
+                title="Sexo Biológico"
+                ariaLabel="Sexo Biológico"
                 value={sex}
-                onChange={(e) => setSex(e.target.value as BiologicalSex)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-              >
-                <option value="male">Masculino</option>
-                <option value="female">Feminino</option>
-              </select>
+                onChange={(val) => setSex(val as BiologicalSex)}
+                options={[
+                  { value: 'male', label: 'Masculino' },
+                  { value: 'female', label: 'Feminino' },
+                ]}
+              />
             </div>
           </div>
 
@@ -154,32 +180,32 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ onComplete }
 
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Nível de Atividade Física</label>
-            <select
+            <ThemedSelect
+              title="Nível de Atividade Física"
+              ariaLabel="Nível de Atividade Física"
               value={activity}
-              onChange={(e) => setActivity(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white focus:ring-2 focus:ring-emerald-500 outline-none"
-            >
-              {ACTIVITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={String(opt.value)}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              onChange={setActivity}
+              options={ACTIVITY_OPTIONS.map((opt) => ({
+                value: String(opt.value),
+                label: opt.label,
+              }))}
+            />
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-300 mb-1">Qual seu objetivo?</label>
-            <select
+            <ThemedSelect
+              title="Qual seu objetivo?"
+              ariaLabel="Qual seu objetivo?"
               value={goal}
-              onChange={(e) => setGoal(e.target.value as GoalKey)}
-              className="w-full bg-emerald-950/50 border border-emerald-500/35 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-emerald-300 focus:ring-2 focus:ring-emerald-500 outline-none"
-            >
-              {(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => (
-                <option key={key} value={key}>
-                  {GOAL_CONFIG[key].badge}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setGoal(val as GoalKey)}
+              options={(Object.keys(GOAL_CONFIG) as GoalKey[]).map((key) => ({
+                value: key,
+                label: GOAL_CONFIG[key].badge,
+                sublabel: GOAL_CONFIG[key].label,
+              }))}
+              className="bg-emerald-500/10 border-emerald-500/35 text-emerald-300 font-bold"
+            />
           </div>
 
           {previewTargets && (

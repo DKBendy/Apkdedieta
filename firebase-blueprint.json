@@ -1,0 +1,352 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private authenticated NutriFlow user account, nutrition goals, preferences, hydration presets, and supplement list.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email (strictly owner-only PII).",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Google display name shown in account settings.",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile avatar URL.",
+          "maxLength": 512
+        },
+        "onboardingCompleted": {
+          "type": "boolean",
+          "description": "Whether initial profile onboarding has been completed."
+        },
+        "selectedDate": {
+          "type": "string",
+          "description": "Most recently selected ISO calendar date (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "profile": {
+          "type": "object",
+          "description": "Biometric profile and daily targets map."
+        },
+        "reminder": {
+          "type": "object",
+          "description": "Water reminder interval and quiet hours settings map."
+        },
+        "waterPresets": {
+          "type": "array",
+          "description": "Bounded list (max 5) of quick hydration button presets."
+        },
+        "supplements": {
+          "type": "array",
+          "description": "Bounded list (max 30) of daily supplement checklist definitions."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of account creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last account update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "onboardingCompleted",
+        "selectedDate",
+        "profile",
+        "reminder",
+        "waterPresets",
+        "supplements",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DayRecord": {
+      "title": "DayRecord",
+      "description": "Single calendar day record of water intake, logged foods, and taken supplements.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date matching the document ID (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "water": {
+          "type": "number",
+          "description": "Total water consumed in milliliters for the day."
+        },
+        "foods": {
+          "type": "array",
+          "description": "Bounded list (max 120) of logged food entries for the day."
+        },
+        "takenSupplements": {
+          "type": "array",
+          "description": "Bounded list (max 30) of supplement IDs marked taken on this date."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the day document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last day update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "water",
+        "foods",
+        "takenSupplements",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeightLogEntry": {
+      "title": "WeightLogEntry",
+      "description": "Recorded body weight entry used for trend tracking and automatic metabolism recalculation.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date of the weigh-in (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "weight": {
+          "type": "number",
+          "description": "Body weight in kilograms."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about the weigh-in.",
+          "maxLength": 160
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Deterministic sequence index for sorting logs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "date",
+        "weight",
+        "note",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomFood": {
+      "title": "CustomFood",
+      "description": "User-saved custom or barcode-scanned food item for quick logging.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Food identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the food.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "unit": {
+          "type": "string",
+          "description": "Measurement unit.",
+          "enum": ["g", "un", "ml"]
+        },
+        "step": {
+          "type": "number",
+          "description": "Increment step size."
+        },
+        "quick": {
+          "type": "array",
+          "description": "Bounded list (1 to 6) of quick portion quantities."
+        },
+        "calPer100": {
+          "type": "number",
+          "description": "Calories per 100g/100ml or per unit."
+        },
+        "protPer100": {
+          "type": "number",
+          "description": "Protein grams per 100g/100ml or per unit."
+        },
+        "carbPer100": {
+          "type": "number",
+          "description": "Carbohydrate grams per 100g/100ml or per unit."
+        },
+        "fatPer100": {
+          "type": "number",
+          "description": "Fat grams per 100g/100ml or per unit."
+        },
+        "keywords": {
+          "type": "array",
+          "description": "Bounded list (max 12) of optional search keywords."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "unit",
+        "step",
+        "quick",
+        "calPer100",
+        "protPer100",
+        "carbPer100",
+        "fatPer100",
+        "keywords",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FavoriteMealRecord": {
+      "title": "FavoriteMealRecord",
+      "description": "Reusable saved meal combination belonging to the user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Favorite meal identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Favorite meal title.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "defaultMeal": {
+          "type": "string",
+          "description": "Default meal slot name.",
+          "enum": ["Café da Manhã", "Almoço", "Jantar", "Lanches"]
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list (1 to 40) of meal items."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "defaultMeal",
+        "items",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Owner-only user account document storing profile, hydration presets, reminder settings, and supplements."
+    },
+    "/users/{userId}/days/{dateId}": {
+      "schema": { "$ref": "#/entities/DayRecord" },
+      "description": "Daily nutrition and hydration logs keyed by YYYY-MM-DD."
+    },
+    "/users/{userId}/weightLogs/{logId}": {
+      "schema": { "$ref": "#/entities/WeightLogEntry" },
+      "description": "Historical body weight log entries."
+    },
+    "/users/{userId}/customFoods/{foodId}": {
+      "schema": { "$ref": "#/entities/CustomFood" },
+      "description": "Custom or scanned foods saved by the user."
+    },
+    "/users/{userId}/favoriteMeals/{mealId}": {
+      "schema": { "$ref": "#/entities/FavoriteMealRecord" },
+      "description": "Reusable favorite meals saved by the user."
+    }
+  }
+}
