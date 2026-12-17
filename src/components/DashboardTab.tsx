@@ -8,6 +8,7 @@ import {
   Bookmark,
   BookmarkPlus,
   Calculator,
+  CalendarPlus,
   Camera,
   Check,
   CheckCircle2,
@@ -32,6 +33,7 @@ import {
 import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
   DayData,
+  FastingState,
   FavoriteMeal,
   FoodCatalogItem,
   FoodCategoryFilter,
@@ -44,6 +46,9 @@ import type {
   ShoppingListItem,
   SupplementItem,
   WaterPreset,
+  WeekdayIndex,
+  WeeklyPlanItem,
+  WorkoutLog,
 } from '../types/nutriflow';
 import {
   computeActiveStreaks,
@@ -77,6 +82,13 @@ import {
   WaterPresetsModal,
   WaterReminderModal,
 } from './FoodModals';
+import { WeeklyPlanModal } from './WeeklyPlanModal';
+import {
+  FastingMiniClockBadge,
+  FastingModal,
+  WorkoutModal,
+  WorkoutSummaryQuickButton,
+} from './WorkoutFastingModals';
 import { ThemedSelect } from './ThemedPickers';
 
 interface DashboardTabProps {
@@ -85,13 +97,19 @@ interface DashboardTabProps {
   days: Record<string, DayData>;
   yesterdayFoodsCount: number;
   targets: NutritionTargets;
+  userWeightKg: number;
   reminder: ReminderSettings;
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
   waterPresets: WaterPreset[];
   supplements: SupplementItem[];
+  fasting: FastingState;
+  workoutCalorieCredit: boolean;
+  weeklyPlan: WeeklyPlanItem[];
   pendingFoodSelection?: { foodId: string; qty: number; nonce: number } | null;
   onPendingFoodSelectionConsumed?: () => void;
+  pendingShortcutAction?: { type: 'barcode' | 'workout' | 'fasting'; nonce: number } | null;
+  onPendingShortcutConsumed?: () => void;
   closeModalsSignal: number;
   onHasOpenModalChange: (hasOpenModal: boolean) => void;
   onSaveSearchedFood: (item: FoodCatalogItem) => string;
@@ -124,6 +142,18 @@ interface DashboardTabProps {
   onAddManualShoppingItem: (name: string, quantityHint: string, category: ShoppingCategory) => void;
   onDeleteShoppingItem: (id: string) => void;
   onClearCheckedShoppingItems: () => void;
+  onToggleWorkoutCalorieCredit: (enabled: boolean) => void;
+  onAddWorkout: (entry: Omit<WorkoutLog, 'id'>) => void;
+  onRemoveWorkout: (id: string) => void;
+  onStartFast: (protocolHours: number) => void;
+  onStopFast: () => void;
+  onChangeFastProtocol: (protocolHours: number) => void;
+  onUpdateFastStartTime: (startedAtMs: number) => void;
+  onAddWeeklyItem: (item: Omit<WeeklyPlanItem, 'id'>) => void;
+  onRemoveWeeklyItem: (id: string) => void;
+  onCopyDayFoodsToWeekday: (dayOfWeek: WeekdayIndex, foods: LoggedFoodItem[]) => void;
+  onApplyWeekdayToSelectedDate: (dayOfWeek: WeekdayIndex) => void;
+  onGenerateShoppingFromPlan: () => void;
 }
 
 const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
@@ -141,13 +171,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   days,
   yesterdayFoodsCount,
   targets,
+  userWeightKg,
   reminder,
   customFoods,
   favoriteMeals,
   waterPresets,
   supplements,
+  fasting,
+  workoutCalorieCredit,
+  weeklyPlan,
   pendingFoodSelection,
   onPendingFoodSelectionConsumed,
+  pendingShortcutAction,
+  onPendingShortcutConsumed,
   closeModalsSignal,
   onHasOpenModalChange,
   onSaveSearchedFood,
@@ -180,6 +216,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onAddManualShoppingItem,
   onDeleteShoppingItem,
   onClearCheckedShoppingItems,
+  onToggleWorkoutCalorieCredit,
+  onAddWorkout,
+  onRemoveWorkout,
+  onStartFast,
+  onStopFast,
+  onChangeFastProtocol,
+  onUpdateFastStartTime,
+  onAddWeeklyItem,
+  onRemoveWeeklyItem,
+  onCopyDayFoodsToWeekday,
+  onApplyWeekdayToSelectedDate,
+  onGenerateShoppingFromPlan,
 }) => {
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
@@ -227,6 +275,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [smartSuggestionsOpen, setSmartSuggestionsOpen] = useState(false);
   const [recipeModalOpen, setRecipeModalOpen] = useState(false);
   const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
+  const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
+  const [fastingModalOpen, setFastingModalOpen] = useState(false);
+  const [weeklyPlanOpen, setWeeklyPlanOpen] = useState(false);
 
   const hasAnyModalOpen = Boolean(
     editingLoggedItem ||
@@ -241,7 +292,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       compareModalOpen ||
       smartSuggestionsOpen ||
       recipeModalOpen ||
-      shoppingModalOpen,
+      shoppingModalOpen ||
+      workoutModalOpen ||
+      fastingModalOpen ||
+      weeklyPlanOpen,
   );
 
   useEffect(() => {
@@ -263,6 +317,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setSmartSuggestionsOpen(false);
     setRecipeModalOpen(false);
     setShoppingModalOpen(false);
+    setWorkoutModalOpen(false);
+    setFastingModalOpen(false);
+    setWeeklyPlanOpen(false);
   }, [closeModalsSignal]);
 
   const [customFoodName, setCustomFoodName] = useState('');
@@ -358,8 +415,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     };
   }, [dayData.foods]);
 
-  const calDiff = targets.targetCalories - totals.kcal;
-  const calPct = Math.min(100, Math.round((totals.kcal / Math.max(1, targets.targetCalories)) * 100));
+  const dayWorkouts = useMemo(() => dayData.workouts || [], [dayData.workouts]);
+  const burnedKcal = useMemo(
+    () => dayWorkouts.reduce((acc, w) => acc + (Number(w.caloriesBurned) || 0), 0),
+    [dayWorkouts],
+  );
+  const effectiveCalorieTarget =
+    targets.targetCalories + (workoutCalorieCredit ? burnedKcal : 0);
+
+  const calDiff = effectiveCalorieTarget - totals.kcal;
+  const calPct = Math.min(100, Math.round((totals.kcal / Math.max(1, effectiveCalorieTarget)) * 100));
 
   const water = Number(dayData.water) || 0;
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
@@ -367,8 +432,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const calGoalHit =
     totals.kcal > 0 &&
-    totals.kcal >= targets.targetCalories * 0.9 &&
-    totals.kcal <= targets.targetCalories * 1.1;
+    totals.kcal >= effectiveCalorieTarget * 0.9 &&
+    totals.kcal <= effectiveCalorieTarget * 1.1;
   const protGoalHit = targets.proteinGrams > 0 && totals.prot >= targets.proteinGrams;
   const waterGoalHit = targets.waterTarget > 0 && water >= targets.waterTarget;
   const completedGoalsCount = [calGoalHit, protGoalHit, waterGoalHit].filter(Boolean).length;
@@ -630,6 +695,24 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setBarcodeModalOpen(true);
   };
 
+  const openBarcodeRef = useRef(handleOpenBarcodeButton);
+  openBarcodeRef.current = handleOpenBarcodeButton;
+
+  useEffect(() => {
+    if (!pendingShortcutAction) return;
+    if (pendingShortcutAction.type === 'workout') {
+      setWorkoutModalOpen(true);
+    } else if (pendingShortcutAction.type === 'fasting') {
+      setFastingModalOpen(true);
+    } else if (pendingShortcutAction.type === 'barcode') {
+      void openBarcodeRef.current();
+    }
+    const timer = window.setTimeout(() => {
+      onPendingShortcutConsumed?.();
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [pendingShortcutAction, onPendingShortcutConsumed]);
+
   const handleScanBarcodeFromCameraInModal = async () => {
     setBarcodeBusy(true);
     const outcome = await scanFoodBarcodeNative();
@@ -746,6 +829,22 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <WorkoutSummaryQuickButton
+            workoutsCount={dayWorkouts.length}
+            burnedKcal={burnedKcal}
+            onClick={() => setWorkoutModalOpen(true)}
+          />
+          <FastingMiniClockBadge
+            fasting={fasting}
+            onClick={() => setFastingModalOpen(true)}
+          />
+          <button
+            type="button"
+            onClick={() => setWeeklyPlanOpen(true)}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-200 bg-slate-950/80 hover:bg-slate-800 border border-slate-700 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+          >
+            <CalendarPlus className="w-3.5 h-3.5 text-emerald-400" /> Cardápio
+          </button>
           <button
             type="button"
             onClick={() => setRecipeModalOpen(true)}
@@ -760,7 +859,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           >
             <ShoppingBasket className="w-3.5 h-3.5" />
             <span>
-              Lista de Compras{pendingShoppingCount > 0 ? ` (${pendingShoppingCount})` : ''}
+              Compras{pendingShoppingCount > 0 ? ` (${pendingShoppingCount})` : ''}
             </span>
           </button>
         </div>
@@ -769,23 +868,38 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between">
           <div>
-            <div className="mb-4">
-              <h2 className="text-base font-bold text-white flex items-center gap-2">
-                <Flame className="w-5 h-5 text-orange-400" />
-                <span>Balanço Calórico Diário</span>
-              </h2>
-              <p className="text-xs text-slate-400 mt-0.5">
-                {targets.goalCfg.label} · Cálculo automático com base na TMB
-              </p>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Flame className="w-5 h-5 text-orange-400" />
+                  <span>Balanço Calórico Diário</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {targets.goalCfg.label} · Cálculo automático com base na TMB
+                </p>
+              </div>
+              {burnedKcal > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setWorkoutModalOpen(true)}
+                  className="text-[11px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-2.5 py-1 rounded-xl transition tabular-nums"
+                >
+                  {workoutCalorieCredit ? `+${burnedKcal} kcal treino ativo` : `Treino: -${burnedKcal} kcal`}
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-3 gap-3 my-4 text-center">
               <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
                 <span className="text-xs text-slate-400 block font-medium">Meta Diária</span>
                 <span className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
-                  {targets.targetCalories}
+                  {effectiveCalorieTarget}
                 </span>
-                <span className="text-[11px] text-slate-500 block">kcal</span>
+                <span className="text-[11px] text-slate-500 block">
+                  {burnedKcal > 0 && workoutCalorieCredit
+                    ? `kcal (${targets.targetCalories}+${burnedKcal})`
+                    : 'kcal'}
+                </span>
               </div>
               <div className="bg-emerald-500/10 rounded-2xl p-3 border border-emerald-500/25">
                 <span className="text-xs text-emerald-400 block font-medium">Consumidas</span>
@@ -1157,7 +1271,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                               <span
                                 className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
                                   taken
-                                    ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                    ? 'bg-emerald-500 border-emerald-400 text-white'
                                     : 'bg-slate-900 border-slate-700 text-transparent'
                                 }`}
                               >
@@ -1265,7 +1379,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       onClick={() => handleSelectMode(tab.id)}
                       className={`py-2 px-2 min-h-[38px] rounded-lg text-xs font-bold transition whitespace-nowrap ${
                         active
-                          ? 'bg-emerald-500 text-slate-950'
+                          ? 'bg-emerald-500 text-white'
                           : 'text-slate-400 hover:text-white'
                       }`}
                     >
@@ -1339,7 +1453,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       type="button"
                       disabled={smartAnalyzing}
                       onClick={handleAnalyzeSmartMeal}
-                      className="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                      className="flex-1 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-3.5 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>{smartAnalyzing ? 'Analisando...' : 'Analisar Refeição'}</span>
@@ -1389,7 +1503,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                               <span
                                 className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
                                   det.selected
-                                    ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                    ? 'bg-emerald-500 border-emerald-400 text-white'
                                     : 'bg-slate-950 border-slate-700 text-transparent'
                                 }`}
                               >
@@ -1411,7 +1525,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         type="button"
                         onClick={handleAddSmartItems}
                         disabled={!smartDetectedItems.some((i) => i.selected)}
-                        className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs py-3 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5"
+                        className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-xs py-3 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5"
                       >
                         <PlusCircle className="w-4 h-4" />
                         <span>
@@ -1520,7 +1634,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         type="button"
                         disabled={aiSearching || barcodeBusy}
                         onClick={handleAiSearch}
-                        className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-3.5 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
                       >
                         <Search className="w-3.5 h-3.5" />
                         <span>{aiSearching ? 'Buscando...' : 'Buscar'}</span>
@@ -1666,7 +1780,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
                 <button
                   type="submit"
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
                 >
                   <PlusCircle className="w-4 h-4" /> Adicionar Alimento à Refeição
                 </button>
@@ -1941,6 +2055,42 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         onAddManualItem={onAddManualShoppingItem}
         onDeleteItem={onDeleteShoppingItem}
         onClearChecked={onClearCheckedShoppingItems}
+      />
+
+      <WorkoutModal
+        open={workoutModalOpen}
+        selectedDateLabel={formatDateBR(selectedDate)}
+        userWeightKg={userWeightKg}
+        workouts={dayWorkouts}
+        workoutCalorieCredit={workoutCalorieCredit}
+        onToggleCalorieCredit={onToggleWorkoutCalorieCredit}
+        onAddWorkout={onAddWorkout}
+        onRemoveWorkout={onRemoveWorkout}
+        onClose={() => setWorkoutModalOpen(false)}
+      />
+
+      <FastingModal
+        open={fastingModalOpen}
+        fasting={fasting}
+        onStartFast={onStartFast}
+        onStopFast={onStopFast}
+        onChangeProtocol={onChangeFastProtocol}
+        onUpdateStartTime={onUpdateFastStartTime}
+        onClose={() => setFastingModalOpen(false)}
+      />
+
+      <WeeklyPlanModal
+        open={weeklyPlanOpen}
+        selectedDate={selectedDate}
+        selectedDayFoods={dayData.foods}
+        weeklyPlan={weeklyPlan}
+        catalog={fullCatalog}
+        onAddWeeklyItem={onAddWeeklyItem}
+        onRemoveWeeklyItem={onRemoveWeeklyItem}
+        onCopyDayFoodsToWeekday={onCopyDayFoodsToWeekday}
+        onApplyWeekdayToSelectedDate={onApplyWeekdayToSelectedDate}
+        onGenerateShoppingFromPlan={onGenerateShoppingFromPlan}
+        onClose={() => setWeeklyPlanOpen(false)}
       />
     </section>
   );

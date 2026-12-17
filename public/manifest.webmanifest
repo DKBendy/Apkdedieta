@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0c0d",
-  "theme_color": "#0a0c0d",
+  "background_color": "#13151a",
+  "theme_color": "#13151a",
   "icons": [
     {
       "src": "/pwa-192x192.png",
@@ -27,6 +27,36 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "+200 ml de Água",
+      "short_name": "+200ml Água",
+      "description": "Registrar 200 ml de água rapidamente",
+      "url": "/?shortcut=water200",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Ler Código de Barras",
+      "short_name": "Escanear",
+      "description": "Abrir leitor de código de barras de alimentos",
+      "url": "/?shortcut=barcode",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Registrar Treino",
+      "short_name": "Treinos",
+      "description": "Adicionar atividade física e gasto calórico",
+      "url": "/?shortcut=workout",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Jejum Intermitente",
+      "short_name": "Jejum",
+      "description": "Iniciar ou acompanhar cronômetro de jejum",
+      "url": "/?shortcut=fasting",
+      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     }
   ]
 }

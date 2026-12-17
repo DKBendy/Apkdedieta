@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Cloud,
   CloudOff,
   Download,
@@ -80,6 +82,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onRequestResetAll,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
+  const [showEmailAuth, setShowEmailAuth] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(profile.name);
   const [sex, setSex] = useState<BiologicalSex>(profile.sex);
@@ -160,7 +163,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition shrink-0"
+                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition shrink-0"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Editar</span>
@@ -398,7 +401,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   </button>
                   <button
                     type="submit"
-                    className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
+                    className="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
                   >
                     <CheckCircle2 className="w-4 h-4" /> Salvar Perfil e Metas
                   </button>
@@ -427,7 +430,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">
                   {cloudUser
                     ? 'Seus dados ficam salvos na sua conta e sincronizam automaticamente.'
-                    : 'Entre com E-mail e Senha (Web e APK) ou Google para manter seus registros seguros na nuvem.'}
+                    : 'Entre com sua conta Google para manter seus registros salvos e sincronizados na nuvem.'}
                 </p>
               </div>
             </div>
@@ -491,26 +494,8 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                <EmailAuthPanel
-                  busy={cloudAuthBusy}
-                  pendingVerificationEmail={pendingVerificationEmail}
-                  defaultName={profile.name}
-                  onEmailSignIn={onEmailSignIn}
-                  onEmailSignUp={onEmailSignUp}
-                  onCheckEmailVerified={onCheckEmailVerified}
-                  onResendVerification={onResendVerification}
-                  onSendPasswordReset={onSendPasswordReset}
-                  onSignOutPending={onGoogleSignOut}
-                />
-
-                {pendingVerificationEmail === null && (
+                {pendingVerificationEmail === null ? (
                   <>
-                    <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                      <span className="flex-1 h-px bg-slate-800" />
-                      <span>ou entre com Google</span>
-                      <span className="flex-1 h-px bg-slate-800" />
-                    </div>
-
                     <button
                       type="button"
                       disabled={cloudAuthBusy}
@@ -540,7 +525,50 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     <p className="text-[11px] text-slate-400 leading-relaxed">
                       Ao entrar, seus dados deste aparelho são combinados e salvos com segurança na sua conta.
                     </p>
+
+                    <div className="pt-2 border-t border-slate-800/80">
+                      <button
+                        type="button"
+                        onClick={() => setShowEmailAuth((prev) => !prev)}
+                        className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 py-1.5 transition"
+                      >
+                        <span>Outras opções de entrada (e-mail e senha)</span>
+                        {showEmailAuth ? (
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+
+                      {showEmailAuth && (
+                        <div className="mt-2.5">
+                          <EmailAuthPanel
+                            busy={cloudAuthBusy}
+                            pendingVerificationEmail={pendingVerificationEmail}
+                            defaultName={profile.name}
+                            onEmailSignIn={onEmailSignIn}
+                            onEmailSignUp={onEmailSignUp}
+                            onCheckEmailVerified={onCheckEmailVerified}
+                            onResendVerification={onResendVerification}
+                            onSendPasswordReset={onSendPasswordReset}
+                            onSignOutPending={onGoogleSignOut}
+                          />
+                        </div>
+                      )}
+                    </div>
                   </>
+                ) : (
+                  <EmailAuthPanel
+                    busy={cloudAuthBusy}
+                    pendingVerificationEmail={pendingVerificationEmail}
+                    defaultName={profile.name}
+                    onEmailSignIn={onEmailSignIn}
+                    onEmailSignUp={onEmailSignUp}
+                    onCheckEmailVerified={onCheckEmailVerified}
+                    onResendVerification={onResendVerification}
+                    onSendPasswordReset={onSendPasswordReset}
+                    onSignOutPending={onGoogleSignOut}
+                  />
                 )}
               </div>
             )}
@@ -567,7 +595,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <button
                 type="button"
                 onClick={() => onExportBackup('save_and_share')}
-                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+                className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
               >
                 <Download className="w-4 h-4" /> Exportar e Compartilhar Backup
               </button>

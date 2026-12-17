@@ -42,6 +42,7 @@ import {
   exportMonthlyReportPng,
   exportMonthlyReportTxt,
 } from '../utils/exportFiles';
+import { ProgressPhotosPanel } from './ProgressPhotosPanel';
 import { ThemedDatePicker } from './ThemedPickers';
 
 interface WeightTabProps {
@@ -71,8 +72,8 @@ const METRIC_META: Record<
   kcal: {
     label: 'Calorias',
     unit: 'kcal',
-    color: '#24c084',
-    bg: 'rgba(36, 192, 132, 0.72)',
+    color: '#6350f2',
+    bg: 'rgba(99, 80, 242, 0.78)',
     badgeCls: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/35',
   },
   prot: {
@@ -141,7 +142,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   onOpenDay,
   onFeedback,
 }) => {
-  const [subView, setSubView] = useState<'charts' | 'measurements' | 'monthly'>('charts');
+  const [subView, setSubView] = useState<'charts' | 'measurements' | 'photos' | 'monthly'>('charts');
   const [selectedMonth, setSelectedMonth] = useState(() => getTodayISO().slice(0, 7));
   const [exportMode, setExportMode] = useState<ExportActionMode>('save_and_share');
   const [exportingMonthly, setExportingMonthly] = useState<'png' | 'pdf' | null>(null);
@@ -268,8 +269,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       {
         label: 'Peso (kg)',
         data: weightLogs.map((l) => l.weight),
-        borderColor: '#10b981',
-        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+        borderColor: '#6350f2',
+        backgroundColor: 'rgba(99, 80, 242, 0.18)',
         tension: 0.3,
         fill: true,
         pointRadius: 4,
@@ -403,8 +404,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           {
             label: 'Cintura (cm)',
             data: sortedMeasurements.map((m) => m.waistCm ?? null),
-            borderColor: '#10b981',
-            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            borderColor: '#6350f2',
+            backgroundColor: 'rgba(99, 80, 242, 0.18)',
             tension: 0.3,
             spanGaps: true,
             pointRadius: 4,
@@ -656,13 +657,13 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl p-2 border border-slate-800">
-        <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setSubView('charts')}
             className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
               subView === 'charts'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
             }`}
           >
@@ -673,7 +674,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             onClick={() => setSubView('measurements')}
             className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
               subView === 'measurements'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
             }`}
           >
@@ -681,10 +682,21 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setSubView('photos')}
+            className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+              subView === 'photos'
+                ? 'bg-emerald-500 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            Fotos Progresso
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView('monthly')}
             className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
               subView === 'monthly'
-                ? 'bg-emerald-500 text-slate-950'
+                ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
             }`}
           >
@@ -696,11 +708,18 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             ? 'Acompanhe semanas, consumo diário e registre seu peso'
             : subView === 'measurements'
               ? 'Circunferências corporais e Relação Cintura-Estatura (RCE)'
-              : 'Resumo completo do mês pronto para salvar ou compartilhar'}
+              : subView === 'photos'
+                ? 'Galeria privada no aparelho para comparar Antes e Depois'
+                : 'Resumo completo do mês pronto para salvar ou compartilhar'}
         </span>
       </div>
 
-      {subView === 'measurements' ? (
+      {subView === 'photos' ? (
+        <ProgressPhotosPanel
+          currentWeightKg={latest?.weight ?? profile.weight}
+          onFeedback={onFeedback}
+        />
+      ) : subView === 'measurements' ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           <div className="lg:col-span-5 bg-slate-900 rounded-3xl p-6 border border-slate-800">
             <h2 className="text-base font-bold text-white mb-1 flex items-center gap-2">
@@ -818,7 +837,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
               <button
                 type="submit"
-                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+                className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" /> Salvar Medidas
               </button>
@@ -1063,7 +1082,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                   type="button"
                   disabled={exportingMonthly !== null}
                   onClick={() => handleExportMonthly('png')}
-                  className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[42px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
+                  className="bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold px-3.5 py-2 min-h-[42px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <ImageIcon className="w-3.5 h-3.5" /> {exportingMonthly === 'png' ? 'Gerando PNG...' : 'Baixar Foto (PNG)'}
                 </button>
@@ -1342,7 +1361,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
             <button
               type="submit"
-              className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+              className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
             >
               <Plus className="w-4 h-4" /> Salvar Peso
             </button>

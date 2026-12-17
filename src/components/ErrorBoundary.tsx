@@ -72,7 +72,7 @@ export class ErrorBoundary extends React.Component<
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition"
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Recarregar Aplicativo</span>

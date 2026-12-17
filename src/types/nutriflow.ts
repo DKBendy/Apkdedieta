@@ -8,6 +8,59 @@ export type MealCategory = 'Café da Manhã' | 'Almoço' | 'Jantar' | 'Lanches';
 
 export type FoodUnit = 'g' | 'un' | 'ml';
 
+export type WorkoutCategory =
+  | 'musculacao'
+  | 'corrida'
+  | 'caminhada'
+  | 'ciclismo'
+  | 'hiit'
+  | 'futebol'
+  | 'natacao'
+  | 'outro';
+
+export interface WorkoutLog {
+  id: string;
+  name: string;
+  category: WorkoutCategory;
+  durationMin: number;
+  caloriesBurned: number;
+}
+
+export interface FastingState {
+  isFasting: boolean;
+  protocolHours: number;
+  startedAt: number;
+  lastCompletedMinutes: number;
+  lastCompletedAt: number;
+}
+
+export type WeekdayIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+
+export interface WeeklyPlanItem {
+  id: string;
+  dayOfWeek: WeekdayIndex;
+  meal: MealCategory;
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export type ProgressPhotoPose = 'frente' | 'lado' | 'costas';
+
+export interface ProgressPhotoEntry {
+  id: string;
+  date: string;
+  pose: ProgressPhotoPose;
+  weightKg?: number;
+  note: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
 export interface UserProfile {
   name: string;
   sex: BiologicalSex;
@@ -18,6 +71,7 @@ export interface UserProfile {
   goal: GoalKey;
   waterTarget: number;
   targetWeight?: number;
+  workoutCalorieCredit?: boolean;
 }
 
 export interface WaterPreset {
@@ -96,6 +150,7 @@ export interface DayData {
   water: number;
   foods: LoggedFoodItem[];
   takenSupplements?: string[];
+  workouts?: WorkoutLog[];
 }
 
 export interface WeightLog {
@@ -136,12 +191,14 @@ export interface AppState {
   onboardingCompleted: boolean;
   profile: UserProfile;
   reminder: ReminderSettings;
+  fasting: FastingState;
   selectedDate: string;
   days: Record<string, DayData>;
   weightLogs: WeightLog[];
   bodyMeasurements: BodyMeasurementLog[];
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
+  weeklyPlan: WeeklyPlanItem[];
   waterPresets: WaterPreset[];
   supplements: SupplementItem[];
   shoppingList: ShoppingListItem[];
@@ -174,5 +231,5 @@ export interface AlertBannerState {
   visible: boolean;
   title: string;
   message: string;
-  mode: 'water' | 'info';
+  mode: 'water' | 'info' | 'sync';
 }

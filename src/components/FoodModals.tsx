@@ -158,7 +158,7 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
           </button>
           <button
             type="submit"
-            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 transition"
+            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 text-white transition"
           >
             Salvar Alterações
           </button>
@@ -359,7 +359,7 @@ export const CustomFoodsModal: React.FC<CustomFoodsModalProps> = ({
                         <button
                           type="button"
                           onClick={() => handleSaveEdit(item)}
-                          className="text-xs px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold inline-flex items-center gap-1"
+                          className="text-xs px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold inline-flex items-center gap-1 transition"
                         >
                           <Check className="w-3.5 h-3.5" /> Salvar
                         </button>
@@ -483,7 +483,7 @@ export const FavoriteMealsModal: React.FC<FavoriteMealsModalProps> = ({
                         onApplyFavorite(fav, chosenMeal);
                         onClose();
                       }}
-                      className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[38px] rounded-xl transition ml-auto"
+                      className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-3.5 py-2 min-h-[38px] rounded-xl transition ml-auto"
                     >
                       <Plus className="w-3.5 h-3.5" /> Lançar no Dia
                     </button>
@@ -645,7 +645,7 @@ export const BarcodeModal: React.FC<BarcodeModalProps> = ({
           type="button"
           disabled={busy}
           onClick={onScanCamera}
-          className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+          className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
         >
           <Camera className="w-4 h-4" />
           <span>{busy ? 'Lendo código...' : 'Abrir Câmera do Celular (APK)'}</span>
@@ -903,7 +903,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
           <button
             type="submit"
             disabled={itemsInMeal.length === 0}
-            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 transition"
+            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white transition"
           >
             Copiar Refeição
           </button>

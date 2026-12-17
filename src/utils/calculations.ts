@@ -3,17 +3,23 @@ import type {
   AppState,
   BodyMeasurementLog,
   DayData,
+  FastingState,
   FavoriteMeal,
   FoodCatalogItem,
   FoodCategoryFilter,
   FoodUnit,
+  MealCategory,
   NutritionTargets,
   ShoppingCategory,
   ShoppingListItem,
   SupplementItem,
   UserProfile,
   WaterPreset,
+  WeekdayIndex,
+  WeeklyPlanItem,
   WeightLog,
+  WorkoutCategory,
+  WorkoutLog,
 } from '../types/nutriflow';
 
 export const STORAGE_KEY = 'nutriflow_data_v1';
@@ -23,6 +29,55 @@ export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
   { ml: 300, label: 'Caneca' },
   { ml: 500, label: 'Garrafa' },
 ];
+
+export interface WorkoutPresetMeta {
+  category: WorkoutCategory;
+  label: string;
+  met: number;
+  defaultDurationMin: number;
+}
+
+export const WORKOUT_PRESETS: WorkoutPresetMeta[] = [
+  { category: 'musculacao', label: 'Musculação', met: 5.0, defaultDurationMin: 50 },
+  { category: 'caminhada', label: 'Caminhada', met: 3.5, defaultDurationMin: 40 },
+  { category: 'corrida', label: 'Corrida', met: 8.5, defaultDurationMin: 30 },
+  { category: 'ciclismo', label: 'Ciclismo / Bike', met: 6.8, defaultDurationMin: 45 },
+  { category: 'hiit', label: 'HIIT / Funcional', met: 8.0, defaultDurationMin: 25 },
+  { category: 'futebol', label: 'Futebol / Esporte', met: 7.5, defaultDurationMin: 60 },
+  { category: 'natacao', label: 'Natação', met: 7.0, defaultDurationMin: 40 },
+  { category: 'outro', label: 'Outro Treino', met: 4.5, defaultDurationMin: 30 },
+];
+
+export const WEEKDAY_ORDER_BR: Array<{ index: WeekdayIndex; short: string; full: string }> = [
+  { index: 1, short: 'Seg', full: 'Segunda-feira' },
+  { index: 2, short: 'Ter', full: 'Terça-feira' },
+  { index: 3, short: 'Qua', full: 'Quarta-feira' },
+  { index: 4, short: 'Qui', full: 'Quinta-feira' },
+  { index: 5, short: 'Sex', full: 'Sexta-feira' },
+  { index: 6, short: 'Sáb', full: 'Sábado' },
+  { index: 0, short: 'Dom', full: 'Domingo' },
+];
+
+export function estimateWorkoutCalories(
+  category: WorkoutCategory,
+  durationMin: number,
+  weightKg: number,
+): number {
+  const preset = WORKOUT_PRESETS.find((w) => w.category === category) || WORKOUT_PRESETS[0];
+  const safeWeight = Math.max(30, Math.min(250, Number(weightKg) || 70));
+  const safeMins = Math.max(1, Math.min(600, Number(durationMin) || 30));
+  // kcal ≈ MET * peso(kg) * duração(h)
+  return Math.max(5, Math.round(preset.met * safeWeight * (safeMins / 60)));
+}
+
+export function getWeekdayIndexFromISO(isoDate: string): WeekdayIndex {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return new Date().getDay() as WeekdayIndex;
+  }
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.getDay() as WeekdayIndex;
+}
 
 export function getTodayISO(): string {
   const now = new Date();
@@ -67,6 +122,7 @@ export function getDefaultState(): AppState {
       activity: 1.55,
       goal: 'maintain',
       waterTarget: 2450,
+      workoutCalorieCredit: false,
     },
     reminder: {
       enabled: false,
@@ -75,18 +131,27 @@ export function getDefaultState(): AppState {
       startHour: 7,
       endHour: 22,
     },
+    fasting: {
+      isFasting: false,
+      protocolHours: 16,
+      startedAt: 0,
+      lastCompletedMinutes: 0,
+      lastCompletedAt: 0,
+    },
     selectedDate: today,
     days: {
       [today]: {
         water: 0,
         foods: [],
         takenSupplements: [],
+        workouts: [],
       },
     },
     weightLogs: [],
     bodyMeasurements: [],
     customFoods: [],
     favoriteMeals: [],
+    weeklyPlan: [],
     waterPresets: DEFAULT_WATER_PRESETS.map((p) => ({ ...p })),
     supplements: [],
     shoppingList: [],
@@ -129,22 +194,46 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
       ? Boolean(parsed.onboardingCompleted)
       : hasLegacyCustomProfile;
 
+  const validWorkoutCats = new Set<WorkoutCategory>([
+    'musculacao',
+    'corrida',
+    'caminhada',
+    'ciclismo',
+    'hiit',
+    'futebol',
+    'natacao',
+    'outro',
+  ]);
+
   const mergedDays: Record<string, AppState['days'][string]> = {};
   if (parsed.days && typeof parsed.days === 'object') {
     for (const [k, v] of Object.entries(parsed.days)) {
       if (v && typeof v === 'object') {
+        const workouts: WorkoutLog[] = Array.isArray(v.workouts)
+          ? v.workouts
+              .filter((w): w is WorkoutLog => Boolean(w && typeof w === 'object' && typeof w.name === 'string' && w.name.trim()))
+              .slice(0, 20)
+              .map((w, idx) => ({
+                id: typeof w.id === 'string' && w.id ? w.id : `wkt_${k}_${idx}`,
+                name: w.name.trim().slice(0, 80),
+                category: validWorkoutCats.has(w.category) ? w.category : 'outro',
+                durationMin: Math.max(1, Math.min(600, Math.round(Number(w.durationMin) || 30))),
+                caloriesBurned: Math.max(0, Math.min(5000, Math.round(Number(w.caloriesBurned) || 0))),
+              }))
+          : [];
         mergedDays[k] = {
           water: Math.max(0, Number(v.water) || 0),
           foods: Array.isArray(v.foods) ? v.foods : [],
           takenSupplements: Array.isArray(v.takenSupplements)
             ? v.takenSupplements.filter((id): id is string => typeof id === 'string')
             : [],
+          workouts,
         };
       }
     }
   }
   if (!mergedDays[def.selectedDate]) {
-    mergedDays[def.selectedDate] = { water: 0, foods: [], takenSupplements: [] };
+    mergedDays[def.selectedDate] = { water: 0, foods: [], takenSupplements: [], workouts: [] };
   }
 
   const rawTargetWeight = Number(parsed.profile?.targetWeight);
@@ -218,18 +307,60 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
         }))
     : [];
 
+  const validMeals = new Set<MealCategory>(['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']);
+  const validUnits = new Set<FoodUnit>(['g', 'un', 'ml']);
+
+  const normalizedWeeklyPlan: WeeklyPlanItem[] = Array.isArray(parsed.weeklyPlan)
+    ? parsed.weeklyPlan
+        .filter((item): item is WeeklyPlanItem => Boolean(item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim()))
+        .slice(0, 200)
+        .map((item, idx) => {
+          const dayNum = Math.round(Number(item.dayOfWeek));
+          const safeDay = (dayNum >= 0 && dayNum <= 6 ? dayNum : 1) as WeekdayIndex;
+          return {
+            id: typeof item.id === 'string' && item.id ? item.id : `wp_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            dayOfWeek: safeDay,
+            meal: validMeals.has(item.meal) ? item.meal : 'Almoço',
+            name: item.name.trim().slice(0, 140),
+            quantity: Math.max(0.1, Math.min(10000, Number(item.quantity) || 100)),
+            unit: validUnits.has(item.unit) ? item.unit : 'g',
+            calories: Math.max(0, Math.min(20000, Math.round(Number(item.calories) || 0))),
+            protein: Math.max(0, Math.min(2000, Math.round((Number(item.protein) || 0) * 10) / 10)),
+            carbs: Math.max(0, Math.min(2000, Math.round((Number(item.carbs) || 0) * 10) / 10)),
+            fat: Math.max(0, Math.min(2000, Math.round((Number(item.fat) || 0) * 10) / 10)),
+          };
+        })
+    : [];
+
+  const rawFasting: Partial<FastingState> =
+    parsed.fasting && typeof parsed.fasting === 'object' ? parsed.fasting : {};
+  const fasting: FastingState = {
+    isFasting: Boolean(rawFasting.isFasting),
+    protocolHours: Math.max(8, Math.min(36, Math.round(Number(rawFasting.protocolHours) || 16))),
+    startedAt: Math.max(0, Math.round(Number(rawFasting.startedAt) || 0)),
+    lastCompletedMinutes: Math.max(0, Math.min(10000, Math.round(Number(rawFasting.lastCompletedMinutes) || 0))),
+    lastCompletedAt: Math.max(0, Math.round(Number(rawFasting.lastCompletedAt) || 0)),
+  };
+
   return {
     ...def,
     ...parsed,
     onboardingCompleted,
     selectedDate: typeof parsed.selectedDate === 'string' && parsed.selectedDate ? parsed.selectedDate : def.selectedDate,
-    profile: { ...def.profile, ...(parsed.profile || {}), targetWeight },
+    profile: {
+      ...def.profile,
+      ...(parsed.profile || {}),
+      targetWeight,
+      workoutCalorieCredit: Boolean(parsed.profile?.workoutCalorieCredit),
+    },
     reminder: { ...def.reminder, ...(parsed.reminder || {}) },
+    fasting,
     days: mergedDays,
     weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
     bodyMeasurements: normalizedMeasurements,
     customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
     favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
+    weeklyPlan: normalizedWeeklyPlan,
     waterPresets: normalizeWaterPresets(parsed.waterPresets),
     supplements: normalizedSupplements,
     shoppingList: normalizedShoppingList,
@@ -1225,6 +1356,8 @@ export function generateAutoShoppingList(
   days: Record<string, DayData>,
   favoriteMeals: FavoriteMeal[],
   existingList: ShoppingListItem[],
+  weeklyPlan: WeeklyPlanItem[] = [],
+  preferWeeklyPlan = false,
 ): ShoppingListItem[] {
   const today = getTodayISO();
   const minIso = getOffsetDateISO(today, -14);
@@ -1241,44 +1374,82 @@ export function generateAutoShoppingList(
 
   let foodDaysObserved = 0;
 
-  for (const [iso, day] of Object.entries(days)) {
-    if (!day || iso < minIso || iso > today) continue;
-    const foods = Array.isArray(day.foods) ? day.foods : [];
-    if (foods.length > 0) foodDaysObserved += 1;
-    for (const f of foods) {
-      const cleanName = cleanShoppingBaseName(f.name);
-      if (!cleanName) continue;
-      const key = `${normalizeSearchText(cleanName)}__${f.unit}`;
-      const cur = tally.get(key);
-      if (cur) {
-        cur.totalQty += Number(f.quantity) || 0;
-        cur.hits += 1;
-      } else {
-        tally.set(key, {
-          displayName: cleanName,
-          totalQty: Number(f.quantity) || 0,
-          unit: f.unit,
-          hits: 1,
-        });
-      }
-    }
-  }
-
-  for (const fav of favoriteMeals) {
-    for (const item of fav.items || []) {
+  if (preferWeeklyPlan && weeklyPlan.length > 0) {
+    for (const item of weeklyPlan) {
       const cleanName = cleanShoppingBaseName(item.name);
       if (!cleanName) continue;
       const key = `${normalizeSearchText(cleanName)}__${item.unit}`;
       const cur = tally.get(key);
       if (cur) {
         cur.totalQty += Number(item.quantity) || 0;
-        cur.hits += 2;
+        cur.hits += 1;
       } else {
         tally.set(key, {
           displayName: cleanName,
           totalQty: Number(item.quantity) || 0,
           unit: item.unit,
-          hits: 2,
+          hits: 1,
+        });
+      }
+    }
+  } else {
+    for (const [iso, day] of Object.entries(days)) {
+      if (!day || iso < minIso || iso > today) continue;
+      const foods = Array.isArray(day.foods) ? day.foods : [];
+      if (foods.length > 0) foodDaysObserved += 1;
+      for (const f of foods) {
+        const cleanName = cleanShoppingBaseName(f.name);
+        if (!cleanName) continue;
+        const key = `${normalizeSearchText(cleanName)}__${f.unit}`;
+        const cur = tally.get(key);
+        if (cur) {
+          cur.totalQty += Number(f.quantity) || 0;
+          cur.hits += 1;
+        } else {
+          tally.set(key, {
+            displayName: cleanName,
+            totalQty: Number(f.quantity) || 0,
+            unit: f.unit,
+            hits: 1,
+          });
+        }
+      }
+    }
+
+    for (const fav of favoriteMeals) {
+      for (const item of fav.items || []) {
+        const cleanName = cleanShoppingBaseName(item.name);
+        if (!cleanName) continue;
+        const key = `${normalizeSearchText(cleanName)}__${item.unit}`;
+        const cur = tally.get(key);
+        if (cur) {
+          cur.totalQty += Number(item.quantity) || 0;
+          cur.hits += 2;
+        } else {
+          tally.set(key, {
+            displayName: cleanName,
+            totalQty: Number(item.quantity) || 0,
+            unit: item.unit,
+            hits: 2,
+          });
+        }
+      }
+    }
+
+    for (const item of weeklyPlan) {
+      const cleanName = cleanShoppingBaseName(item.name);
+      if (!cleanName) continue;
+      const key = `${normalizeSearchText(cleanName)}__${item.unit}`;
+      const cur = tally.get(key);
+      if (cur) {
+        cur.totalQty += Number(item.quantity) || 0;
+        cur.hits += 1;
+      } else {
+        tally.set(key, {
+          displayName: cleanName,
+          totalQty: Number(item.quantity) || 0,
+          unit: item.unit,
+          hits: 1,
         });
       }
     }
@@ -1315,7 +1486,12 @@ export function generateAutoShoppingList(
   const manualItems = existingList.filter((i) => i.source === 'manual');
   const manualNamesSet = new Set(manualItems.map((i) => normalizeSearchText(i.name)));
 
-  const weekMultiplier = foodDaysObserved > 0 ? Math.min(7, Math.max(1, 7 / foodDaysObserved)) : 3;
+  const weekMultiplier =
+    preferWeeklyPlan && weeklyPlan.length > 0
+      ? 1
+      : foodDaysObserved > 0
+        ? Math.min(7, Math.max(1, 7 / foodDaysObserved))
+        : 3;
 
   const autoEntries = Array.from(tally.values())
     .filter((entry) => !manualNamesSet.has(normalizeSearchText(entry.displayName)))

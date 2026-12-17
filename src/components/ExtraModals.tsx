@@ -184,7 +184,7 @@ export const SmartMacroSuggestionsModal: React.FC<SmartMacroSuggestionsModalProp
                     <button
                       type="button"
                       onClick={() => handleAddCombo(combo)}
-                      className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3 py-2 min-h-[36px] rounded-xl transition flex items-center gap-1 shrink-0"
+                      className="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-3 py-2 min-h-[36px] rounded-xl transition flex items-center gap-1 shrink-0"
                     >
                       <Plus className="w-3.5 h-3.5" /> Lançar Combo
                     </button>
@@ -465,7 +465,7 @@ export const RecipeBuilderModal: React.FC<RecipeBuilderModalProps> = ({
                 <button
                   type="button"
                   onClick={handleAddIngredient}
-                  className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3 py-2 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1"
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-3 py-2 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1"
                 >
                   <Plus className="w-3.5 h-3.5" /> Incluir
                 </button>
@@ -521,7 +521,7 @@ export const RecipeBuilderModal: React.FC<RecipeBuilderModalProps> = ({
                   onClick={() => setYieldMode('portions')}
                   className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${
                     yieldMode === 'portions'
-                      ? 'bg-emerald-500 text-slate-950'
+                      ? 'bg-emerald-500 text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -532,7 +532,7 @@ export const RecipeBuilderModal: React.FC<RecipeBuilderModalProps> = ({
                   onClick={() => setYieldMode('grams')}
                   className={`py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${
                     yieldMode === 'grams'
-                      ? 'bg-emerald-500 text-slate-950'
+                      ? 'bg-emerald-500 text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -620,7 +620,7 @@ export const RecipeBuilderModal: React.FC<RecipeBuilderModalProps> = ({
           <button
             type="submit"
             disabled={!recipeName.trim() || ingredients.length === 0}
-            className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm py-3 min-h-[46px] rounded-xl transition flex items-center justify-center gap-2"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white font-extrabold text-sm py-3 min-h-[46px] rounded-xl transition flex items-center justify-center gap-2"
           >
             <UtensilsCrossed className="w-4 h-4" />
             <span>Salvar Receita nos Meus Alimentos</span>
@@ -733,7 +733,7 @@ export const ShoppingListModal: React.FC<ShoppingListModalProps> = ({
             <button
               type="button"
               onClick={onGenerateAuto}
-              className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 min-h-[40px] rounded-xl transition flex items-center gap-1.5"
+              className="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-3.5 py-2.5 min-h-[40px] rounded-xl transition flex items-center gap-1.5"
             >
               <ListRestart className="w-4 h-4" />
               <span>{items.length > 0 ? 'Atualizar com meu histórico' : 'Gerar lista da semana'}</span>
@@ -804,7 +804,7 @@ export const ShoppingListModal: React.FC<ShoppingListModalProps> = ({
                           <span
                             className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
                               item.checked
-                                ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                ? 'bg-emerald-500 border-emerald-400 text-white'
                                 : 'bg-slate-900 border-slate-700 text-transparent'
                             }`}
                           >

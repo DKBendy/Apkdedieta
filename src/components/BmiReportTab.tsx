@@ -294,7 +294,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
                 type="button"
                 disabled={exportingType !== null}
                 onClick={handleDownloadPng}
-                className="bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
+                className="bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold px-3.5 py-2 min-h-[40px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
               >
                 <ImageIcon className="w-3.5 h-3.5" /> {exportingType === 'png' ? 'Gerando PNG...' : 'Baixar Foto (PNG)'}
               </button>
@@ -324,7 +324,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
 
             <div className="flex flex-wrap items-start justify-between gap-4 pt-1 border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
-                <div className="bg-emerald-500 text-slate-950 p-2.5 rounded-2xl shrink-0">
+                <div className="bg-emerald-500 text-white p-2.5 rounded-2xl shrink-0">
                   <Activity className="w-6 h-6" />
                 </div>
                 <div>

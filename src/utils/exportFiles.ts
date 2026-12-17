@@ -248,7 +248,7 @@ function wrapCanvasLines(
 
 function getBmiBadgeColors(bmiVal: number): { bg: string; border: string; text: string } {
   if (bmiVal < 18.5) return { bg: 'rgba(14,165,233,0.18)', border: 'rgba(56,189,248,0.45)', text: '#7dd3fc' };
-  if (bmiVal < 25) return { bg: 'rgba(16,185,129,0.18)', border: 'rgba(52,211,153,0.45)', text: '#6ee7b7' };
+  if (bmiVal < 25) return { bg: 'rgba(99,80,242,0.20)', border: 'rgba(167,150,255,0.45)', text: '#c4b5fd' };
   if (bmiVal < 30) return { bg: 'rgba(245,158,11,0.18)', border: 'rgba(251,191,36,0.45)', text: '#fcd34d' };
   if (bmiVal < 35) return { bg: 'rgba(249,115,22,0.18)', border: 'rgba(251,146,60,0.45)', text: '#fdba74' };
   return { bg: 'rgba(244,63,94,0.18)', border: 'rgba(251,113,133,0.45)', text: '#fda4af' };
@@ -285,18 +285,18 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('Contexto 2D indisponível');
 
-  // 1. Fundo principal slate-950 -> slate-900
+  // 1. Fundo principal grafite
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, '#0a0c0d');
-  bgGrad.addColorStop(0.5, '#0f1214');
-  bgGrad.addColorStop(1, '#0a0c0d');
+  bgGrad.addColorStop(0, '#13151a');
+  bgGrad.addColorStop(0.5, '#171a21');
+  bgGrad.addColorStop(1, '#13151a');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
   // Brilhos sutis do tema NutriFlow
   const glowLeft = ctx.createRadialGradient(160, 140, 10, 160, 140, 420);
-  glowLeft.addColorStop(0, 'rgba(16, 185, 129, 0.14)');
-  glowLeft.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  glowLeft.addColorStop(0, 'rgba(99, 80, 242, 0.16)');
+  glowLeft.addColorStop(1, 'rgba(99, 80, 242, 0)');
   ctx.fillStyle = glowLeft;
   ctx.fillRect(0, 0, W, H);
 
@@ -310,10 +310,10 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   const CARD_Y = 48;
   const CARD_H = H - 96;
   drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
-  ctx.fillStyle = '#131618';
+  ctx.fillStyle = '#1b1e26';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   // Faixa superior gradiente (clippada dentro do cartão)
@@ -321,8 +321,8 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
   ctx.clip();
   const topBarGrad = ctx.createLinearGradient(CARD_X, 0, CARD_X + CARD_W, 0);
-  topBarGrad.addColorStop(0, '#34d399');
-  topBarGrad.addColorStop(0.5, '#2dd4bf');
+  topBarGrad.addColorStop(0, '#a796ff');
+  topBarGrad.addColorStop(0.5, '#6350f2');
   topBarGrad.addColorStop(1, '#38bdf8');
   ctx.fillStyle = topBarGrad;
   ctx.fillRect(CARD_X, CARD_Y, CARD_W, 10);
@@ -331,15 +331,15 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 3. Cabeçalho da marca + usuário
   let y = CARD_Y + 50;
 
-  // Ícone NutriFlow (quadrado esmeralda com linha de pulso)
+  // Ícone NutriFlow (quadrado índigo com linha de pulso)
   const logoGrad = ctx.createLinearGradient(INNER_X, y, INNER_X + 64, y + 64);
-  logoGrad.addColorStop(0, '#10b981');
-  logoGrad.addColorStop(1, '#2dd4bf');
+  logoGrad.addColorStop(0, '#6350f2');
+  logoGrad.addColorStop(1, '#38bdf8');
   drawRoundedRect(ctx, INNER_X, y, 64, 64, 18);
   ctx.fillStyle = logoGrad;
   ctx.fill();
 
-  ctx.strokeStyle = '#0a0c0d';
+  ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 4.5;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
@@ -360,7 +360,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
 
   // Texto da marca & nome do usuário
   ctx.font = `800 22px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.textBaseline = 'top';
   ctx.fillText('NutriFlow · Ficha Nutricional & IMC', INNER_X + 84, y + 2);
 
@@ -376,12 +376,12 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.textAlign = 'right';
   ctx.font = `700 18px ${FONT}`;
   drawRoundedRect(ctx, INNER_X + INNER_W - badgeW, y + 2, badgeW, 34, 10);
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+  ctx.fillStyle = 'rgba(99, 80, 242, 0.18)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(52, 211, 153, 0.35)';
+  ctx.strokeStyle = 'rgba(167, 150, 255, 0.4)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
-  ctx.fillStyle = '#6ee7b7';
+  ctx.fillStyle = '#c4b5fd';
   ctx.fillText(badgeText, INNER_X + INNER_W - 16, y + 9);
 
   ctx.font = `600 19px ${FONT}`;
@@ -390,7 +390,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.textAlign = 'left';
 
   y += 96;
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(INNER_X, y);
@@ -400,16 +400,16 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 4. Dados corporais (4 colunas)
   y += 28;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 104, 22);
-  ctx.fillStyle = '#0c0e10';
+  ctx.fillStyle = '#161920';
   ctx.fill();
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   const stats = [
     { label: 'PESO ATUAL', val: summary.weightText, color: '#ffffff' },
     { label: 'ALTURA', val: summary.heightText, color: '#ffffff' },
     { label: 'IDADE', val: summary.ageText, color: '#ffffff' },
-    { label: 'PESO IDEAL', val: summary.idealWeightText, color: '#34d399' },
+    { label: 'PESO IDEAL', val: summary.idealWeightText, color: '#a796ff' },
   ];
   const statW = INNER_W / 4;
   ctx.textAlign = 'center';
@@ -427,9 +427,9 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 5. Card do IMC + barra colorida
   y += 130;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 200, 24);
-  ctx.fillStyle = '#0c0e10';
+  ctx.fillStyle = '#161920';
   ctx.fill();
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   ctx.font = `700 18px ${FONT}`;
@@ -469,7 +469,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   const gaugeH = 18;
   const segments = [
     { pct: 0.185, color: '#38bdf8' },
-    { pct: 0.265, color: '#10b981' },
+    { pct: 0.265, color: '#6350f2' },
     { pct: 0.20, color: '#fbbf24' },
     { pct: 0.175, color: '#f97316' },
     { pct: 0.175, color: '#e11d48' },
@@ -492,7 +492,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.fillStyle = '#ffffff';
   ctx.fill();
   ctx.lineWidth = 3;
-  ctx.strokeStyle = '#0a0c0d';
+  ctx.strokeStyle = '#13151a';
   ctx.stroke();
 
   ctx.font = `600 15px ${FONT}`;
@@ -511,14 +511,14 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
 
   // Card Calorias
   drawRoundedRect(ctx, INNER_X, y, halfW, 166, 24);
-  ctx.fillStyle = 'rgba(6, 78, 59, 0.35)';
+  ctx.fillStyle = 'rgba(55, 48, 163, 0.30)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(16, 185, 129, 0.38)';
+  ctx.strokeStyle = 'rgba(139, 124, 248, 0.40)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   ctx.font = `700 18px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.fillText('META CALÓRICA DIÁRIA', INNER_X + 26, y + 26);
 
   ctx.font = `900 48px ${FONT}`;
@@ -526,7 +526,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   ctx.fillText(summary.targetCalories, INNER_X + 26, y + 60);
   const calW = ctx.measureText(summary.targetCalories).width;
   ctx.font = `700 20px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.fillText('kcal / dia', INNER_X + 36 + calW, y + 82);
 
   ctx.font = `600 17px ${FONT}`;
@@ -623,14 +623,14 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
   // 8. Estratégia & Recomendações
   y += 162;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, strategyBoxH, 24);
-  ctx.fillStyle = '#0c0e10';
+  ctx.fillStyle = '#161920';
   ctx.fill();
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
   ctx.font = `800 19px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.fillText('ESTRATÉGIA & PORÇÕES PRÁTICAS', INNER_X + 28, y + 24);
 
   let textY = y + 60;
@@ -646,13 +646,13 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
 
   // Box Priorizar
   drawRoundedRect(ctx, INNER_X + 28, tipsY, tipBoxW, tipsRowsHeight, 18);
-  ctx.fillStyle = 'rgba(6, 78, 59, 0.38)';
+  ctx.fillStyle = 'rgba(55, 48, 163, 0.30)';
   ctx.fill();
-  ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+  ctx.strokeStyle = 'rgba(139, 124, 248, 0.35)';
   ctx.stroke();
 
   ctx.font = `800 17px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.fillText('Priorizar no dia a dia:', INNER_X + 46, tipsY + 18);
   ctx.font = `500 20px ${FONT}`;
   ctx.fillStyle = '#e2e8f0';
@@ -822,25 +822,25 @@ function renderMonthlyReportCanvas(
   if (!ctx) throw new Error('Contexto 2D indisponível');
 
   const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-  bgGrad.addColorStop(0, '#0a0c0d');
-  bgGrad.addColorStop(0.5, '#0f1214');
-  bgGrad.addColorStop(1, '#0a0c0d');
+  bgGrad.addColorStop(0, '#13151a');
+  bgGrad.addColorStop(0.5, '#171a21');
+  bgGrad.addColorStop(1, '#13151a');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
   drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
-  ctx.fillStyle = '#131618';
+  ctx.fillStyle = '#1b1e26';
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   ctx.save();
   drawRoundedRect(ctx, CARD_X, CARD_Y, CARD_W, CARD_H, 36);
   ctx.clip();
   const topBarGrad = ctx.createLinearGradient(CARD_X, 0, CARD_X + CARD_W, 0);
-  topBarGrad.addColorStop(0, '#34d399');
-  topBarGrad.addColorStop(0.5, '#2dd4bf');
+  topBarGrad.addColorStop(0, '#a796ff');
+  topBarGrad.addColorStop(0.5, '#6350f2');
   topBarGrad.addColorStop(1, '#38bdf8');
   ctx.fillStyle = topBarGrad;
   ctx.fillRect(CARD_X, CARD_Y, CARD_W, 10);
@@ -849,7 +849,7 @@ function renderMonthlyReportCanvas(
   let y = CARD_Y + 52;
   ctx.textBaseline = 'top';
   ctx.font = `800 22px ${FONT}`;
-  ctx.fillStyle = '#34d399';
+  ctx.fillStyle = '#a796ff';
   ctx.fillText('NutriFlow · Relatório Mensal de Evolução', INNER_X, y);
 
   ctx.font = `800 40px ${FONT}`;
@@ -866,7 +866,7 @@ function renderMonthlyReportCanvas(
   ctx.textAlign = 'left';
 
   y += 102;
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(INNER_X, y);
@@ -887,7 +887,7 @@ function renderMonthlyReportCanvas(
     {
       label: 'DIAS ATIVOS',
       val: `${summary.activeDays}/${summary.totalDaysInMonth}`,
-      color: '#34d399',
+      color: '#a796ff',
     },
     {
       label: 'PESO NO MÊS',
@@ -909,9 +909,9 @@ function renderMonthlyReportCanvas(
   topStats.forEach((st, idx) => {
     const bx = INNER_X + idx * (col4W + 16);
     drawRoundedRect(ctx, bx, y, col4W, 118, 20);
-    ctx.fillStyle = '#0c0e10';
+    ctx.fillStyle = '#161920';
     ctx.fill();
-    ctx.strokeStyle = '#1f2427';
+    ctx.strokeStyle = '#262a35';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
@@ -939,9 +939,9 @@ function renderMonthlyReportCanvas(
       title: 'Calorias Médias',
       val: summary.foodLoggedDays > 0 ? `${summary.avgCalories} kcal` : '--',
       sub: `Meta atual: ${targets.targetCalories} kcal/dia`,
-      color: '#34d399',
-      bg: 'rgba(6, 78, 59, 0.3)',
-      border: 'rgba(16, 185, 129, 0.35)',
+      color: '#a796ff',
+      bg: 'rgba(55, 48, 163, 0.30)',
+      border: 'rgba(139, 124, 248, 0.38)',
     },
     {
       title: 'Água Média',
@@ -1000,13 +1000,13 @@ function renderMonthlyReportCanvas(
   y += 32;
 
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 250, 24);
-  ctx.fillStyle = '#0c0e10';
+  ctx.fillStyle = '#161920';
   ctx.fill();
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   const rows = [
-    { label: 'Calorias dentro da faixa (±10%)', count: summary.caloriesHitDays, total: summary.totalDaysInMonth, color: '#34d399' },
+    { label: 'Calorias dentro da faixa (±10%)', count: summary.caloriesHitDays, total: summary.totalDaysInMonth, color: '#a796ff' },
     { label: 'Meta de proteínas atingida', count: summary.proteinHitDays, total: summary.totalDaysInMonth, color: '#fb7185' },
     { label: 'Meta de água 100% concluída', count: summary.waterHitDays, total: summary.totalDaysInMonth, color: '#38bdf8' },
   ];
@@ -1033,7 +1033,7 @@ function renderMonthlyReportCanvas(
     const barY = ry + 30;
     const barW = INNER_W - 56;
     drawRoundedRect(ctx, INNER_X + 28, barY, barW, 10, 5);
-    ctx.fillStyle = '#131618';
+    ctx.fillStyle = '#1b1e26';
     ctx.fill();
     const fillW = Math.max(0, Math.min(barW, (barW * r.count) / Math.max(1, r.total)));
     if (fillW > 0) {
@@ -1046,9 +1046,9 @@ function renderMonthlyReportCanvas(
   // Evolução de peso no mês
   y += 276;
   drawRoundedRect(ctx, INNER_X, y, INNER_W, 104, 22);
-  ctx.fillStyle = '#0c0e10';
+  ctx.fillStyle = '#161920';
   ctx.fill();
-  ctx.strokeStyle = '#1f2427';
+  ctx.strokeStyle = '#262a35';
   ctx.stroke();
 
   ctx.font = `700 18px ${FONT}`;

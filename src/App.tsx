@@ -47,7 +47,10 @@ import type {
   TabKey,
   UserProfile,
   WaterPreset,
+  WeekdayIndex,
+  WeeklyPlanItem,
   WeightLog,
+  WorkoutLog,
 } from './types/nutriflow';
 import {
   calculateNutritionTargets,
@@ -66,14 +69,17 @@ import {
 import { FOOD_CATALOG } from './data/foods';
 import { exportBackupJson } from './utils/exportFiles';
 import {
+  cancelFastingNotification,
   ensureCapacitorNotificationPermission,
   isRunningInCapacitorNative,
   isWithinReminderWindow,
   playNotificationTone,
   registerWaterNotificationActionListener,
   scheduleCapacitorWaterReminders,
+  scheduleFastingEndNotification,
   sendSystemNotification,
 } from './utils/notifications';
+import { clearAllProgressPhotos } from './utils/progressPhotosDb';
 
 interface ConfirmState {
   open: boolean;
@@ -102,6 +108,10 @@ export default function App() {
   const [pendingFoodSelection, setPendingFoodSelection] = useState<{
     foodId: string;
     qty: number;
+    nonce: number;
+  } | null>(null);
+  const [pendingShortcutAction, setPendingShortcutAction] = useState<{
+    type: 'barcode' | 'workout' | 'fasting';
     nonce: number;
   } | null>(null);
   const [hasDashboardModalOpen, setHasDashboardModalOpen] = useState(false);
@@ -145,15 +155,18 @@ export default function App() {
     saveAppState(appState);
   }, [appState]);
 
-  const showBanner = useCallback((title: string, message: string, mode: 'water' | 'info' = 'water') => {
-    setAlert({ visible: true, title, message, mode });
-    if (alertTimerRef.current) {
-      window.clearTimeout(alertTimerRef.current);
-    }
-    alertTimerRef.current = window.setTimeout(() => {
-      setAlert((prev) => ({ ...prev, visible: false }));
-    }, 8000);
-  }, []);
+  const showBanner = useCallback(
+    (title: string, message: string, mode: 'water' | 'info' | 'sync' = 'water') => {
+      setAlert({ visible: true, title, message, mode });
+      if (alertTimerRef.current) {
+        window.clearTimeout(alertTimerRef.current);
+      }
+      alertTimerRef.current = window.setTimeout(() => {
+        setAlert((prev) => ({ ...prev, visible: false }));
+      }, 8000);
+    },
+    [],
+  );
 
   const dismissBanner = useCallback(() => {
     if (alertTimerRef.current) {
@@ -220,7 +233,7 @@ export default function App() {
             session.hadCloudAccount
               ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
               : 'Seus registros locais foram salvos com segurança na sua conta na nuvem.',
-            'water',
+            'sync',
           );
         }
 
@@ -466,11 +479,22 @@ export default function App() {
         lastSyncedStateRef.current,
         knownDocsRef.current,
       );
+      const syncTime = formatSyncTime();
       lastSyncedStateRef.current = current;
       lastSyncedJsonRef.current = JSON.stringify(current);
       setCloudSyncStatus('synced');
-      setCloudLastSyncedLabel(formatSyncTime());
-      showBanner('Nuvem Atualizada', 'Todos os seus registros foram sincronizados com a sua conta.', 'water');
+      setCloudLastSyncedLabel(syncTime);
+      showBanner(
+        'Sincronização Manual Concluída',
+        `Seus dados foram salvos e atualizados na nuvem às ${syncTime}.`,
+        'sync',
+      );
+      void sendSystemNotification(
+        'NutriFlow · Nuvem Sincronizada',
+        `Sincronização manual concluída com sucesso às ${syncTime}.`,
+        false,
+      );
+      playNotificationTone('info');
     } catch (error) {
       if (isQuotaExceededError(error)) {
         setCloudSyncStatus('error');
@@ -590,6 +614,76 @@ export default function App() {
       cleanup?.();
     };
   }, [showBanner]);
+
+  const executeShortcutAction = useCallback(
+    (action: string | null) => {
+      if (!action) return;
+      const clean = action.trim().toLowerCase();
+      if (clean === 'water200') {
+        const todayKey = getTodayISO();
+        setAppState((prev) => {
+          const current = prev.days[todayKey] || { water: 0, foods: [], takenSupplements: [] };
+          return {
+            ...prev,
+            selectedDate: todayKey,
+            days: {
+              ...prev.days,
+              [todayKey]: {
+                ...current,
+                water: Math.max(0, (Number(current.water) || 0) + 200),
+              },
+            },
+          };
+        });
+        setActiveTab('dashboard');
+        playNotificationTone('water');
+        showBanner('+200 ml pelo Atalho', 'Hidratação de hoje atualizada com +200 ml.', 'water');
+        return;
+      }
+      if (clean === 'barcode' || clean === 'workout' || clean === 'fasting') {
+        setActiveTab('dashboard');
+        setPendingShortcutAction({ type: clean, nonce: Date.now() });
+      }
+    },
+    [showBanner],
+  );
+
+  // Atalhos rápidos via URL (?shortcut=...) e Deep Link Android (nutriflow://shortcut?action=...)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const webShortcut = params.get('shortcut');
+    if (webShortcut) {
+      executeShortcutAction(webShortcut);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+
+    if (!isRunningInCapacitorNative()) return;
+
+    const handleDeepLinkUrl = (urlStr?: string) => {
+      if (!urlStr) return;
+      try {
+        const parsed = new URL(urlStr);
+        const actionParam = parsed.searchParams.get('action') || parsed.searchParams.get('shortcut');
+        if (actionParam) {
+          executeShortcutAction(actionParam);
+        }
+      } catch {
+        // Ignore malformed deep-link URLs
+      }
+    };
+
+    CapApp.getLaunchUrl()
+      .then((res) => handleDeepLinkUrl(res?.url))
+      .catch(() => {});
+
+    const listenerPromise = CapApp.addListener('appUrlOpen', (event) => {
+      handleDeepLinkUrl(event.url);
+    });
+
+    return () => {
+      listenerPromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, [executeShortcutAction]);
 
   // Botão "Voltar" nativo do Android
   useEffect(() => {
@@ -1196,9 +1290,15 @@ export default function App() {
   const handleGenerateAutoShoppingList = () => {
     setAppState((prev) => ({
       ...prev,
-      shoppingList: generateAutoShoppingList(prev.days, prev.favoriteMeals, prev.shoppingList),
+      shoppingList: generateAutoShoppingList(
+        prev.days,
+        prev.favoriteMeals,
+        prev.shoppingList,
+        prev.weeklyPlan,
+        false,
+      ),
     }));
-    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas e favoritos.', 'water');
+    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas, cardápio e favoritos.', 'water');
   };
 
   const handleToggleShoppingItem = (id: string) => {
@@ -1243,6 +1343,232 @@ export default function App() {
       ...prev,
       shoppingList: prev.shoppingList.filter((item) => !item.checked),
     }));
+  };
+
+  const handlePendingShortcutConsumed = useCallback(() => {
+    setPendingShortcutAction(null);
+  }, []);
+
+  const handleToggleWorkoutCalorieCredit = (enabled: boolean) => {
+    setAppState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        workoutCalorieCredit: enabled,
+      },
+    }));
+    showBanner(
+      enabled ? 'Crédito de Treino Ativado' : 'Crédito de Treino Desligado',
+      enabled
+        ? 'As calorias gastas nos treinos agora somam à sua meta calórica do dia.'
+        : 'Sua meta calórica diária agora ignora as calorias gastas nos treinos.',
+      'info',
+    );
+  };
+
+  const handleAddWorkout = (entry: Omit<WorkoutLog, 'id'>) => {
+    const newWorkout: WorkoutLog = {
+      ...entry,
+      id: `wk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            workouts: [...(current.workouts || []), newWorkout],
+          },
+        },
+      };
+    });
+    showBanner(
+      'Treino Registrado',
+      `${entry.name} (${entry.durationMin} min · -${entry.caloriesBurned} kcal) salvo.`,
+      'water',
+    );
+  };
+
+  const handleRemoveWorkout = (id: string) => {
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            workouts: (current.workouts || []).filter((w) => w.id !== id),
+          },
+        },
+      };
+    });
+  };
+
+  const handleStartFast = (protocolHours: number) => {
+    const startedAt = Date.now();
+    const safeHours = Math.max(8, Math.min(36, Math.round(protocolHours)));
+    setAppState((prev) => ({
+      ...prev,
+      fasting: {
+        ...prev.fasting,
+        isFasting: true,
+        startedAt,
+        protocolHours: safeHours,
+      },
+    }));
+    void scheduleFastingEndNotification(startedAt + safeHours * 3600 * 1000, safeHours);
+    showBanner(
+      `Jejum ${safeHours}:${24 - safeHours} Iniciado`,
+      'Cronômetro iniciado! Você receberá um aviso ao concluir a meta.',
+      'water',
+    );
+  };
+
+  const handleStopFast = () => {
+    setAppState((prev) => {
+      const elapsedMins =
+        prev.fasting.isFasting && prev.fasting.startedAt > 0
+          ? Math.max(1, Math.round((Date.now() - prev.fasting.startedAt) / 60000))
+          : prev.fasting.lastCompletedMinutes;
+      return {
+        ...prev,
+        fasting: {
+          ...prev.fasting,
+          isFasting: false,
+          startedAt: 0,
+          lastCompletedMinutes: elapsedMins,
+        },
+      };
+    });
+    void cancelFastingNotification();
+    showBanner('Jejum Encerrado', 'Ciclo de jejum finalizado e registrado.', 'info');
+  };
+
+  const handleChangeFastProtocol = (protocolHours: number) => {
+    const safeHours = Math.max(8, Math.min(36, Math.round(protocolHours)));
+    const cur = appStateRef.current.fasting;
+    setAppState((prev) => ({
+      ...prev,
+      fasting: {
+        ...prev.fasting,
+        protocolHours: safeHours,
+      },
+    }));
+    if (cur.isFasting && cur.startedAt > 0) {
+      void scheduleFastingEndNotification(cur.startedAt + safeHours * 3600 * 1000, safeHours);
+    }
+  };
+
+  const handleUpdateFastStartTime = (startedAtMs: number) => {
+    const safeHours = appStateRef.current.fasting.protocolHours;
+    setAppState((prev) => ({
+      ...prev,
+      fasting: {
+        ...prev.fasting,
+        startedAt: startedAtMs,
+      },
+    }));
+    if (appStateRef.current.fasting.isFasting) {
+      void scheduleFastingEndNotification(startedAtMs + safeHours * 3600 * 1000, safeHours);
+    }
+  };
+
+  const handleAddWeeklyItem = (item: Omit<WeeklyPlanItem, 'id'>) => {
+    const newItem: WeeklyPlanItem = {
+      ...item,
+      id: `wp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    };
+    setAppState((prev) => ({
+      ...prev,
+      weeklyPlan: [...prev.weeklyPlan, newItem],
+    }));
+  };
+
+  const handleRemoveWeeklyItem = (id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      weeklyPlan: prev.weeklyPlan.filter((i) => i.id !== id),
+    }));
+  };
+
+  const handleCopyDayFoodsToWeekday = (dayOfWeek: WeekdayIndex, foods: LoggedFoodItem[]) => {
+    if (foods.length === 0) return;
+    const copies: WeeklyPlanItem[] = foods.map((f, idx) => ({
+      id: `wp_cp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      dayOfWeek,
+      meal: f.meal,
+      name: f.name,
+      quantity: f.quantity,
+      unit: f.unit,
+      calories: f.calories,
+      protein: f.protein,
+      carbs: f.carbs,
+      fat: f.fat,
+    }));
+    setAppState((prev) => ({
+      ...prev,
+      weeklyPlan: [...prev.weeklyPlan, ...copies],
+    }));
+    showBanner(
+      'Cardápio Atualizado',
+      `${copies.length} ${copies.length === 1 ? 'item copiado' : 'itens copiados'} para o cardápio semanal.`,
+      'water',
+    );
+  };
+
+  const handleApplyWeekdayToSelectedDate = (dayOfWeek: WeekdayIndex) => {
+    const items = appState.weeklyPlan.filter((i) => i.dayOfWeek === dayOfWeek);
+    if (items.length === 0) return;
+    const logged: LoggedFoodItem[] = items.map((item, idx) => ({
+      id: `food_wp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      meal: item.meal,
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      calories: item.calories,
+      protein: item.protein,
+      carbs: item.carbs,
+      fat: item.fat,
+    }));
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: [...current.foods, ...logged],
+          },
+        },
+      };
+    });
+    showBanner(
+      'Cardápio Lançado',
+      `${logged.length} ${logged.length === 1 ? 'alimento lançado' : 'alimentos lançados'} em ${formatDateBR(appState.selectedDate)}.`,
+      'water',
+    );
+  };
+
+  const handleGenerateShoppingFromPlan = () => {
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: generateAutoShoppingList(
+        prev.days,
+        prev.favoriteMeals,
+        prev.shoppingList,
+        prev.weeklyPlan,
+        true,
+      ),
+    }));
+    showBanner(
+      'Lista de Compras Pronta',
+      'Lista de supermercado gerada diretamente a partir do seu Cardápio da Semana.',
+      'water',
+    );
   };
 
   const handleSaveProfile = (nextProfile: UserProfile) => {
@@ -1327,6 +1653,8 @@ export default function App() {
       message: 'Isso apagará seu histórico de refeições, água, pesagens e configurações salvas neste dispositivo. Deseja continuar?',
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
+        void clearAllProgressPhotos();
+        void cancelFastingNotification();
         const fresh = getDefaultState();
         setAppState(fresh);
       },
@@ -1386,13 +1714,19 @@ export default function App() {
             days={appState.days}
             yesterdayFoodsCount={yesterdayFoods.length}
             targets={targets}
+            userWeightKg={appState.profile.weight}
             reminder={appState.reminder}
             customFoods={appState.customFoods}
             favoriteMeals={appState.favoriteMeals}
             waterPresets={appState.waterPresets}
             supplements={appState.supplements}
+            fasting={appState.fasting}
+            workoutCalorieCredit={Boolean(appState.profile.workoutCalorieCredit)}
+            weeklyPlan={appState.weeklyPlan}
             pendingFoodSelection={pendingFoodSelection}
             onPendingFoodSelectionConsumed={handlePendingFoodSelectionConsumed}
+            pendingShortcutAction={pendingShortcutAction}
+            onPendingShortcutConsumed={handlePendingShortcutConsumed}
             closeModalsSignal={closeModalsSignal}
             onHasOpenModalChange={setHasDashboardModalOpen}
             onSaveSearchedFood={handleSaveSearchedFood}
@@ -1425,6 +1759,18 @@ export default function App() {
             onAddManualShoppingItem={handleAddManualShoppingItem}
             onDeleteShoppingItem={handleDeleteShoppingItem}
             onClearCheckedShoppingItems={handleClearCheckedShoppingItems}
+            onToggleWorkoutCalorieCredit={handleToggleWorkoutCalorieCredit}
+            onAddWorkout={handleAddWorkout}
+            onRemoveWorkout={handleRemoveWorkout}
+            onStartFast={handleStartFast}
+            onStopFast={handleStopFast}
+            onChangeFastProtocol={handleChangeFastProtocol}
+            onUpdateFastStartTime={handleUpdateFastStartTime}
+            onAddWeeklyItem={handleAddWeeklyItem}
+            onRemoveWeeklyItem={handleRemoveWeeklyItem}
+            onCopyDayFoodsToWeekday={handleCopyDayFoodsToWeekday}
+            onApplyWeekdayToSelectedDate={handleApplyWeekdayToSelectedDate}
+            onGenerateShoppingFromPlan={handleGenerateShoppingFromPlan}
           />
         )}
 

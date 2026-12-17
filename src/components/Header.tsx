@@ -38,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({
           onClick={() => onSelectTab('dashboard')}
           className="flex items-center gap-2 text-left whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded-lg"
         >
-          <span className="bg-emerald-500 text-slate-950 p-1.5 rounded-lg">
+          <span className="bg-emerald-500 text-white p-1.5 rounded-lg">
             <Activity className="w-4 h-4" />
           </span>
           <span className="font-extrabold text-base sm:text-lg tracking-tight text-white">

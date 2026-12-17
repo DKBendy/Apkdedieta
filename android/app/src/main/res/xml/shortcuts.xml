@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="water_200"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_water"
+        android:shortcutShortLabel="@string/shortcut_water_short"
+        android:shortcutLongLabel="@string/shortcut_water_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nutriflow.app"
+            android:targetClass="com.nutriflow.app.MainActivity"
+            android:data="nutriflow://shortcut?action=water200" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="scan_barcode"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_barcode"
+        android:shortcutShortLabel="@string/shortcut_barcode_short"
+        android:shortcutLongLabel="@string/shortcut_barcode_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nutriflow.app"
+            android:targetClass="com.nutriflow.app.MainActivity"
+            android:data="nutriflow://shortcut?action=barcode" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="log_workout"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_workout"
+        android:shortcutShortLabel="@string/shortcut_workout_short"
+        android:shortcutLongLabel="@string/shortcut_workout_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nutriflow.app"
+            android:targetClass="com.nutriflow.app.MainActivity"
+            android:data="nutriflow://shortcut?action=workout" />
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="fasting_timer"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_fasting"
+        android:shortcutShortLabel="@string/shortcut_fasting_short"
+        android:shortcutLongLabel="@string/shortcut_fasting_long">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.nutriflow.app"
+            android:targetClass="com.nutriflow.app.MainActivity"
+            android:data="nutriflow://shortcut?action=fasting" />
+    </shortcut>
+</shortcuts>

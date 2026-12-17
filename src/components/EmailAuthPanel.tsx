@@ -64,7 +64,7 @@ export const EmailAuthPanel: React.FC<EmailAuthPanelProps> = ({
             type="button"
             disabled={busy}
             onClick={onCheckEmailVerified}
-            className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition"
+            className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition"
           >
             <CheckCircle2 className="w-4 h-4" />
             <span>{busy ? 'Verificando...' : 'Já confirmei meu e-mail'}</span>
@@ -112,7 +112,7 @@ export const EmailAuthPanel: React.FC<EmailAuthPanelProps> = ({
           onClick={() => setMode('login')}
           className={`inline-flex items-center justify-center gap-1.5 py-2 min-h-[38px] rounded-lg text-xs font-extrabold transition ${
             mode === 'login'
-              ? 'bg-emerald-500 text-slate-950'
+              ? 'bg-emerald-500 text-white'
               : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -124,7 +124,7 @@ export const EmailAuthPanel: React.FC<EmailAuthPanelProps> = ({
           onClick={() => setMode('register')}
           className={`inline-flex items-center justify-center gap-1.5 py-2 min-h-[38px] rounded-lg text-xs font-extrabold transition ${
             mode === 'register'
-              ? 'bg-emerald-500 text-slate-950'
+              ? 'bg-emerald-500 text-white'
               : 'text-slate-300 hover:text-white'
           }`}
         >
@@ -204,7 +204,7 @@ export const EmailAuthPanel: React.FC<EmailAuthPanelProps> = ({
         <button
           type="submit"
           disabled={busy}
-          className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition"
+          className="w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition"
         >
           {mode === 'register' ? (
             <>

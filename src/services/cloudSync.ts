@@ -40,6 +40,7 @@ import type {
   BiologicalSex,
   BodyMeasurementLog,
   DayData,
+  FastingState,
   FavoriteMeal,
   FoodCatalogItem,
   FoodUnit,
@@ -51,7 +52,11 @@ import type {
   SupplementItem,
   UserProfile,
   WaterPreset,
+  WeekdayIndex,
+  WeeklyPlanItem,
   WeightLog,
+  WorkoutCategory,
+  WorkoutLog,
 } from '../types/nutriflow';
 import {
   DEFAULT_WATER_PRESETS,
@@ -77,6 +82,16 @@ const VALID_MEALS = new Set<MealCategory>([
   'Lanches',
 ]);
 const VALID_UNITS = new Set<FoodUnit>(['g', 'un', 'ml']);
+const VALID_WORKOUT_CATEGORIES = new Set<WorkoutCategory>([
+  'musculacao',
+  'corrida',
+  'caminhada',
+  'ciclismo',
+  'hiit',
+  'futebol',
+  'natacao',
+  'outro',
+]);
 const VALID_SHOPPING_CATEGORIES = new Set<ShoppingCategory>([
   'proteinas',
   'carbos',
@@ -120,12 +135,23 @@ function sanitizeProfileForCloud(profile: UserProfile): Record<string, unknown> 
     activity: clampNum(profile.activity, 1.55, 1.0, 2.5),
     goal,
     waterTarget: Math.round(clampNum(profile.waterTarget, 2450, 300, 15000)),
+    workoutCalorieCredit: Boolean(profile.workoutCalorieCredit),
   };
   const targetWeight = Number(profile.targetWeight);
   if (Number.isFinite(targetWeight) && targetWeight >= 20 && targetWeight <= 400) {
     result.targetWeight = Math.round(targetWeight * 10) / 10;
   }
   return result;
+}
+
+function sanitizeFastingForCloud(fasting?: FastingState): Record<string, unknown> {
+  return {
+    isFasting: Boolean(fasting?.isFasting),
+    protocolHours: Math.round(clampNum(fasting?.protocolHours, 16, 8, 36)),
+    startedAt: Math.round(clampNum(fasting?.startedAt, 0, 0, 4102444800000)),
+    lastCompletedMinutes: Math.round(clampNum(fasting?.lastCompletedMinutes, 0, 0, 10000)),
+    lastCompletedAt: Math.round(clampNum(fasting?.lastCompletedAt, 0, 0, 4102444800000)),
+  };
 }
 
 function sanitizeReminderForCloud(reminder: AppState['reminder']): Record<string, unknown> {
@@ -183,6 +209,18 @@ function sanitizeLoggedFood(item: LoggedFoodItem, idx: number): LoggedFoodItem |
   };
 }
 
+function sanitizeWorkout(w: WorkoutLog, idx: number): WorkoutLog | null {
+  const name = String(w?.name || '').trim().slice(0, 80);
+  if (!name) return null;
+  return {
+    id: sanitizeFirestoreId(w.id || `wkt_${idx}`, `wkt_${idx}`),
+    name,
+    category: VALID_WORKOUT_CATEGORIES.has(w.category) ? w.category : 'outro',
+    durationMin: Math.round(clampNum(w.durationMin, 30, 1, 600)),
+    caloriesBurned: Math.round(clampNum(w.caloriesBurned, 0, 0, 5000)),
+  };
+}
+
 function buildDayMutablePayload(uid: string, dateId: string, day: DayData): Record<string, unknown> {
   const foods = (Array.isArray(day.foods) ? day.foods : [])
     .slice(0, 120)
@@ -191,6 +229,10 @@ function buildDayMutablePayload(uid: string, dateId: string, day: DayData): Reco
   const takenSupplements = (Array.isArray(day.takenSupplements) ? day.takenSupplements : [])
     .slice(0, 30)
     .map((id, idx) => sanitizeFirestoreId(id, `sup_${idx}`));
+  const workouts = (Array.isArray(day.workouts) ? day.workouts : [])
+    .slice(0, 20)
+    .map((w, idx) => sanitizeWorkout(w, idx))
+    .filter((w): w is WorkoutLog => Boolean(w));
 
   return {
     ownerId: uid,
@@ -198,6 +240,7 @@ function buildDayMutablePayload(uid: string, dateId: string, day: DayData): Reco
     water: Math.round(clampNum(day.water, 0, 0, 50000)),
     foods,
     takenSupplements,
+    workouts,
     updatedAt: serverTimestamp(),
   };
 }
@@ -291,6 +334,7 @@ function buildUserDocPayload(user: User, state: AppState, includeCreatedAt: bool
     selectedDate: sanitizeIsoDate(state.selectedDate),
     profile: sanitizeProfileForCloud(state.profile),
     reminder: sanitizeReminderForCloud(state.reminder),
+    fasting: sanitizeFastingForCloud(state.fasting),
     waterPresets: sanitizeWaterPresetsForCloud(state.waterPresets),
     supplements: sanitizeSupplementsForCloud(state.supplements),
     updatedAt: serverTimestamp(),
@@ -355,6 +399,30 @@ function buildShoppingItemPayload(
   };
 }
 
+function buildWeeklyPlanItemPayload(
+  uid: string,
+  itemId: string,
+  item: WeeklyPlanItem,
+): Record<string, unknown> | null {
+  const name = String(item.name || '').trim().slice(0, 140);
+  if (!name) return null;
+  const dayNum = Math.round(clampNum(item.dayOfWeek, 1, 0, 6)) as WeekdayIndex;
+  return {
+    ownerId: uid,
+    id: itemId,
+    dayOfWeek: dayNum,
+    meal: VALID_MEALS.has(item.meal) ? item.meal : 'Almoço',
+    name,
+    quantity: clampNum(item.quantity, 100, 0.01, 10000),
+    unit: VALID_UNITS.has(item.unit) ? item.unit : 'g',
+    calories: clampNum(item.calories, 0, 0, 20000),
+    protein: clampNum(item.protein, 0, 0, 2000),
+    carbs: clampNum(item.carbs, 0, 0, 2000),
+    fat: clampNum(item.fat, 0, 0, 2000),
+    updatedAt: serverTimestamp(),
+  };
+}
+
 export interface CloudKnownDocs {
   userExists: boolean;
   days: Set<string>;
@@ -363,6 +431,7 @@ export interface CloudKnownDocs {
   customFoods: Set<string>;
   favoriteMeals: Set<string>;
   shoppingItems: Set<string>;
+  weeklyPlanItems: Set<string>;
 }
 
 export function createEmptyKnownDocs(): CloudKnownDocs {
@@ -374,6 +443,7 @@ export function createEmptyKnownDocs(): CloudKnownDocs {
     customFoods: new Set<string>(),
     favoriteMeals: new Set<string>(),
     shoppingItems: new Set<string>(),
+    weeklyPlanItems: new Set<string>(),
   };
 }
 
@@ -730,7 +800,8 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     const hasLocalMeaningful =
       (Number(localDay.water) || 0) > 0 ||
       (localDay.foods?.length || 0) > 0 ||
-      (localDay.takenSupplements?.length || 0) > 0;
+      (localDay.takenSupplements?.length || 0) > 0 ||
+      (localDay.workouts?.length || 0) > 0;
     const cloudDay = mergedDays[iso];
     if (!cloudDay) {
       if (hasLocalMeaningful) {
@@ -745,6 +816,12 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
       if (!foodMap.has(f.id)) foodMap.set(f.id, f);
     });
 
+    const workoutMap = new Map<string, WorkoutLog>();
+    (cloudDay.workouts || []).forEach((w) => workoutMap.set(w.id, w));
+    (localDay.workouts || []).forEach((w) => {
+      if (!workoutMap.has(w.id)) workoutMap.set(w.id, w);
+    });
+
     const supSet = new Set<string>([
       ...(cloudDay.takenSupplements || []),
       ...(localDay.takenSupplements || []),
@@ -754,6 +831,7 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
       water: Math.max(Number(cloudDay.water) || 0, Number(localDay.water) || 0),
       foods: Array.from(foodMap.values()),
       takenSupplements: Array.from(supSet),
+      workouts: Array.from(workoutMap.values()),
     };
   }
 
@@ -768,6 +846,12 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
   cloud.favoriteMeals.forEach((m) => favMap.set(m.id, m));
   local.favoriteMeals.forEach((m) => {
     if (!favMap.has(m.id)) favMap.set(m.id, m);
+  });
+
+  const weeklyPlanMap = new Map<string, WeeklyPlanItem>();
+  (cloud.weeklyPlan || []).forEach((w) => weeklyPlanMap.set(w.id, w));
+  (local.weeklyPlan || []).forEach((w) => {
+    if (!weeklyPlanMap.has(w.id)) weeklyPlanMap.set(w.id, w);
   });
 
   const weightSig = new Set<string>();
@@ -806,6 +890,7 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     onboardingCompleted: cloud.onboardingCompleted || local.onboardingCompleted,
     profile: useCloudProfile ? cloud.profile : local.profile,
     reminder: useCloudProfile ? cloud.reminder : local.reminder,
+    fasting: cloud.fasting?.startedAt ? cloud.fasting : local.fasting,
     selectedDate: useCloudProfile ? cloud.selectedDate : local.selectedDate,
     waterPresets:
       useCloudProfile && cloud.waterPresets.length > 0
@@ -817,6 +902,7 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     bodyMeasurements: Array.from(measurementMap.values()),
     customFoods: Array.from(customFoodMap.values()),
     favoriteMeals: Array.from(favMap.values()),
+    weeklyPlan: Array.from(weeklyPlanMap.values()),
     shoppingList: Array.from(shoppingMap.values()),
   });
 }
@@ -863,6 +949,7 @@ export async function initializeCloudSessionForUser(
   const foodsPath = `users/${uid}/customFoods`;
   const favPath = `users/${uid}/favoriteMeals`;
   const shopPath = `users/${uid}/shoppingItems`;
+  const weeklyPath = `users/${uid}/weeklyPlanItems`;
 
   let daysSnap;
   let weightsSnap;
@@ -870,6 +957,7 @@ export async function initializeCloudSessionForUser(
   let foodsSnap;
   let favsSnap;
   let shopSnap;
+  let weeklySnap;
 
   try {
     daysSnap = await getDocs(
@@ -919,6 +1007,14 @@ export async function initializeCloudSessionForUser(
     handleFirestoreError(error, OperationType.LIST, shopPath);
   }
 
+  try {
+    weeklySnap = await getDocs(
+      query(collection(db, 'users', uid, 'weeklyPlanItems'), where('ownerId', '==', uid)),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, weeklyPath);
+  }
+
   const cloudDays: Record<string, DayData> = {};
   daysSnap.forEach((docSnap) => {
     knownDocs.days.add(docSnap.id);
@@ -927,6 +1023,7 @@ export async function initializeCloudSessionForUser(
       water: Math.max(0, Number(d.water) || 0),
       foods: Array.isArray(d.foods) ? d.foods : [],
       takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
+      workouts: Array.isArray(d.workouts) ? d.workouts : [],
     };
   });
 
@@ -981,10 +1078,20 @@ export async function initializeCloudSessionForUser(
     }
   });
 
+  const cloudWeeklyPlan: WeeklyPlanItem[] = [];
+  weeklySnap.forEach((docSnap) => {
+    knownDocs.weeklyPlanItems.add(docSnap.id);
+    const w = docSnap.data() as WeeklyPlanItem;
+    if (w && w.name) {
+      cloudWeeklyPlan.push({ ...w, id: docSnap.id });
+    }
+  });
+
   const cloudState = normalizeParsedAppState({
     onboardingCompleted: userData.onboardingCompleted,
     profile: userData.profile,
     reminder: userData.reminder,
+    fasting: userData.fasting,
     selectedDate: userData.selectedDate,
     waterPresets: userData.waterPresets,
     supplements: userData.supplements,
@@ -993,6 +1100,7 @@ export async function initializeCloudSessionForUser(
     bodyMeasurements: cloudMeasurements,
     customFoods: cloudCustomFoods,
     favoriteMeals: cloudFavoriteMeals,
+    weeklyPlan: cloudWeeklyPlan,
     shoppingList: cloudShoppingItems,
   });
 
@@ -1039,6 +1147,7 @@ async function uploadEntireStateToCloud(
       (Number(day.water) || 0) > 0 ||
       (day.foods?.length || 0) > 0 ||
       (day.takenSupplements?.length || 0) > 0 ||
+      (day.workouts?.length || 0) > 0 ||
       dateId === state.selectedDate;
     if (!meaningful) continue;
 
@@ -1146,6 +1255,24 @@ async function uploadEntireStateToCloud(
     });
   }
 
+  for (const wp of state.weeklyPlan || []) {
+    const itemId = sanitizeFirestoreId(wp.id, 'wp');
+    const payload = buildWeeklyPlanItemPayload(uid, itemId, wp);
+    if (!payload) continue;
+    ops.push({
+      path: `users/${uid}/weeklyPlanItems/${itemId}`,
+      apply: (batch) => {
+        batch.set(doc(db, 'users', uid, 'weeklyPlanItems', itemId), {
+          ...payload,
+          createdAt: serverTimestamp(),
+        });
+      },
+      onSuccess: () => {
+        knownDocs.weeklyPlanItems.add(itemId);
+      },
+    });
+  }
+
   const CHUNK_SIZE = 350;
   for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
     const slice = ops.slice(i, i + CHUNK_SIZE);
@@ -1177,6 +1304,7 @@ export async function syncStateDiffToCloud(
     prevState.selectedDate !== nextState.selectedDate ||
     JSON.stringify(prevState.profile) !== JSON.stringify(nextState.profile) ||
     JSON.stringify(prevState.reminder) !== JSON.stringify(nextState.reminder) ||
+    JSON.stringify(prevState.fasting) !== JSON.stringify(nextState.fasting) ||
     JSON.stringify(prevState.waterPresets) !== JSON.stringify(nextState.waterPresets) ||
     JSON.stringify(prevState.supplements) !== JSON.stringify(nextState.supplements);
 
@@ -1221,7 +1349,8 @@ export async function syncStateDiffToCloud(
     const meaningful =
       (Number(nextDay.water) || 0) > 0 ||
       (nextDay.foods?.length || 0) > 0 ||
-      (nextDay.takenSupplements?.length || 0) > 0;
+      (nextDay.takenSupplements?.length || 0) > 0 ||
+      (nextDay.workouts?.length || 0) > 0;
 
     if (!isKnown && !meaningful) continue;
     if (isKnown && prevDay && JSON.stringify(prevDay) === JSON.stringify(nextDay)) continue;
@@ -1504,6 +1633,59 @@ export async function syncStateDiffToCloud(
       }
     }
   }
+
+  // 8. Weekly plan items
+  if (
+    !prevState ||
+    JSON.stringify(prevState.weeklyPlan) !== JSON.stringify(nextState.weeklyPlan)
+  ) {
+    const wpMap = new Map<string, WeeklyPlanItem>();
+    (nextState.weeklyPlan || []).slice(0, 200).forEach((item) => {
+      const wid = sanitizeFirestoreId(item.id, 'wp');
+      wpMap.set(wid, { ...item, id: wid });
+    });
+
+    for (const existingId of Array.from(knownDocs.weeklyPlanItems)) {
+      if (!wpMap.has(existingId)) {
+        const delPath = `users/${uid}/weeklyPlanItems/${existingId}`;
+        try {
+          await deleteDoc(doc(db, 'users', uid, 'weeklyPlanItems', existingId));
+          knownDocs.weeklyPlanItems.delete(existingId);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, delPath);
+        }
+      }
+    }
+
+    for (const [itemId, wpItem] of wpMap.entries()) {
+      const prevWp = prevState?.weeklyPlan.find(
+        (p) => sanitizeFirestoreId(p.id, 'wp') === itemId,
+      );
+      const isKnown = knownDocs.weeklyPlanItems.has(itemId);
+      if (isKnown && prevWp && JSON.stringify(prevWp) === JSON.stringify(wpItem)) continue;
+
+      const mutable = buildWeeklyPlanItemPayload(uid, itemId, wpItem);
+      if (!mutable) continue;
+      const docPath = `users/${uid}/weeklyPlanItems/${itemId}`;
+      const ref = doc(db, 'users', uid, 'weeklyPlanItems', itemId);
+      try {
+        if (!isKnown) {
+          const batch = writeBatch(db);
+          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
+          await batch.commit();
+          knownDocs.weeklyPlanItems.add(itemId);
+        } else {
+          await updateDoc(ref, mutable);
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          isKnown ? OperationType.UPDATE : OperationType.CREATE,
+          docPath,
+        );
+      }
+    }
+  }
 }
 
 export interface RemotePatchCallbacks {
@@ -1545,6 +1727,7 @@ export function subscribeToCloudState(
                 : prev.onboardingCompleted,
             profile: data.profile ? { ...prev.profile, ...data.profile } : prev.profile,
             reminder: data.reminder ? { ...prev.reminder, ...data.reminder } : prev.reminder,
+            fasting: data.fasting ? { ...prev.fasting, ...data.fasting } : prev.fasting,
             selectedDate:
               typeof data.selectedDate === 'string' && ISO_DATE_RE.test(data.selectedDate)
                 ? data.selectedDate
@@ -1572,6 +1755,7 @@ export function subscribeToCloudState(
             water: Math.max(0, Number(d.water) || 0),
             foods: Array.isArray(d.foods) ? d.foods : [],
             takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
+            workouts: Array.isArray(d.workouts) ? d.workouts : [],
           };
         });
         callbacks.onPatchFromCloud((prev) => {
@@ -1691,6 +1875,26 @@ export function subscribeToCloudState(
         );
       },
       (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/shoppingItems`),
+    ),
+  );
+
+  unsubscribers.push(
+    onSnapshot(
+      query(collection(db, 'users', uid, 'weeklyPlanItems'), where('ownerId', '==', uid)),
+      (snap) => {
+        if (snap.metadata.hasPendingWrites) return;
+        const items: WeeklyPlanItem[] = [];
+        callbacks.knownDocs.weeklyPlanItems.clear();
+        snap.forEach((docSnap) => {
+          callbacks.knownDocs.weeklyPlanItems.add(docSnap.id);
+          const w = docSnap.data() as WeeklyPlanItem;
+          if (w && w.name) items.push({ ...w, id: docSnap.id });
+        });
+        callbacks.onPatchFromCloud((prev) =>
+          normalizeParsedAppState({ ...prev, weeklyPlan: items }),
+        );
+      },
+      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/weeklyPlanItems`),
     ),
   );
 

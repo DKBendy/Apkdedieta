@@ -50,7 +50,10 @@ service cloud.firestore {
     function isValidProfileMap(p) {
       return p is map
         && p.keys().hasAll(['name', 'sex', 'age', 'weight', 'height', 'activity', 'goal', 'waterTarget'])
-        && p.keys().hasOnly(['name', 'sex', 'age', 'weight', 'height', 'activity', 'goal', 'waterTarget', 'targetWeight'])
+        && p.keys().hasOnly([
+          'name', 'sex', 'age', 'weight', 'height', 'activity', 'goal',
+          'waterTarget', 'targetWeight', 'workoutCalorieCredit'
+        ])
         && p.name is string && p.name.size() <= 80
         && p.sex in ['male', 'female']
         && p.age is number && p.age >= 10 && p.age <= 120
@@ -59,7 +62,8 @@ service cloud.firestore {
         && p.activity is number && p.activity >= 1.0 && p.activity <= 2.5
         && p.goal in ['lose_light', 'lose_intense', 'maintain', 'recomp', 'gain']
         && p.waterTarget is number && p.waterTarget >= 300 && p.waterTarget <= 15000
-        && (!('targetWeight' in p) || (p.targetWeight is number && p.targetWeight >= 20 && p.targetWeight <= 400));
+        && (!('targetWeight' in p) || (p.targetWeight is number && p.targetWeight >= 20 && p.targetWeight <= 400))
+        && (!('workoutCalorieCredit' in p) || p.workoutCalorieCredit is bool);
     }
 
     function isValidReminderMap(r) {
@@ -71,6 +75,17 @@ service cloud.firestore {
         && r.quietHoursEnabled is bool
         && r.startHour is number && r.startHour >= 0 && r.startHour <= 23
         && r.endHour is number && r.endHour >= 0 && r.endHour <= 23;
+    }
+
+    function isValidFastingMap(f) {
+      return f is map
+        && f.keys().hasAll(['isFasting', 'protocolHours', 'startedAt', 'lastCompletedMinutes', 'lastCompletedAt'])
+        && f.keys().hasOnly(['isFasting', 'protocolHours', 'startedAt', 'lastCompletedMinutes', 'lastCompletedAt'])
+        && f.isFasting is bool
+        && f.protocolHours is number && f.protocolHours >= 8 && f.protocolHours <= 36
+        && f.startedAt is number && f.startedAt >= 0 && f.startedAt <= 4102444800000
+        && f.lastCompletedMinutes is number && f.lastCompletedMinutes >= 0 && f.lastCompletedMinutes <= 10000
+        && f.lastCompletedAt is number && f.lastCompletedAt >= 0 && f.lastCompletedAt <= 4102444800000;
     }
 
     function isValidWaterPresets(list) {
@@ -97,6 +112,21 @@ service cloud.firestore {
         ));
     }
 
+    function isValidWorkoutsList(list) {
+      return list is list
+        && list.size() <= 20
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['id', 'name', 'category', 'durationMin', 'caloriesBurned'])
+          && list[0].keys().hasOnly(['id', 'name', 'category', 'durationMin', 'caloriesBurned'])
+          && isValidId(list[0].id)
+          && list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 80
+          && list[0].category in ['musculacao', 'corrida', 'caminhada', 'ciclismo', 'hiit', 'futebol', 'natacao', 'outro']
+          && list[0].durationMin is number && list[0].durationMin >= 1 && list[0].durationMin <= 600
+          && list[0].caloriesBurned is number && list[0].caloriesBurned >= 0 && list[0].caloriesBurned <= 5000
+        ));
+    }
+
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll([
           'uid', 'email', 'displayName', 'photoURL', 'onboardingCompleted',
@@ -105,7 +135,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'email', 'displayName', 'photoURL', 'onboardingCompleted',
-          'selectedDate', 'profile', 'reminder', 'waterPresets', 'supplements',
+          'selectedDate', 'profile', 'reminder', 'fasting', 'waterPresets', 'supplements',
           'createdAt', 'updatedAt'
         ])
         && isValidId(data.uid)
@@ -118,13 +148,14 @@ service cloud.firestore {
         && isValidIsoDate(data.selectedDate)
         && isValidProfileMap(data.profile)
         && isValidReminderMap(data.reminder)
+        && (!('fasting' in data) || isValidFastingMap(data.fasting))
         && isValidWaterPresets(data.waterPresets)
         && isValidSupplementsList(data.supplements);
     }
 
     function isValidDayRecord(data, userId, dateId) {
       return data.keys().hasAll(['ownerId', 'date', 'water', 'foods', 'takenSupplements', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['ownerId', 'date', 'water', 'foods', 'takenSupplements', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'date', 'water', 'foods', 'takenSupplements', 'workouts', 'createdAt', 'updatedAt'])
         && isValidId(data.ownerId)
         && data.ownerId == userId
         && data.ownerId == request.auth.uid
@@ -133,6 +164,7 @@ service cloud.firestore {
         && data.water is number && data.water >= 0 && data.water <= 50000
         && data.takenSupplements is list && data.takenSupplements.size() <= 30
         && (data.takenSupplements.size() == 0 || isValidId(data.takenSupplements[0]))
+        && (!('workouts' in data) || isValidWorkoutsList(data.workouts))
         && data.foods is list && data.foods.size() <= 120
         && (data.foods.size() == 0 || (
           data.foods[0] is map
@@ -258,6 +290,33 @@ service cloud.firestore {
         && data.source in ['auto', 'manual'];
     }
 
+    function isValidWeeklyPlanItemRecord(data, userId, itemId) {
+      return data.keys().hasAll([
+          'ownerId', 'id', 'dayOfWeek', 'meal', 'name',
+          'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'dayOfWeek', 'meal', 'name',
+          'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.id == itemId
+        && data.dayOfWeek is number && data.dayOfWeek >= 0 && data.dayOfWeek <= 6
+        && data.meal in ['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.quantity is number && data.quantity > 0 && data.quantity <= 10000
+        && data.unit in ['g', 'un', 'ml']
+        && data.calories is number && data.calories >= 0 && data.calories <= 20000
+        && data.protein is number && data.protein >= 0 && data.protein <= 2000
+        && data.carbs is number && data.carbs >= 0 && data.carbs <= 2000
+        && data.fat is number && data.fat >= 0 && data.fat <= 2000;
+    }
+
     match /users/{userId} {
       // Strictly owner-only because document stores user email/displayName PII.
       allow get: if isVerifiedOwner(userId) && isValidId(userId);
@@ -277,11 +336,12 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'onboardingCompleted', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['selectedDate', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['reminder', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['fasting', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['waterPresets', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['supplements', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly([
             'email', 'displayName', 'photoURL', 'onboardingCompleted', 'selectedDate',
-            'profile', 'reminder', 'waterPresets', 'supplements', 'updatedAt'
+            'profile', 'reminder', 'fasting', 'waterPresets', 'supplements', 'updatedAt'
           ])
         );
       allow delete: if isVerifiedOwner(userId) && isValidId(userId);
@@ -313,7 +373,8 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['water', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['foods', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['takenSupplements', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['water', 'foods', 'takenSupplements', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['workouts', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['water', 'foods', 'takenSupplements', 'workouts', 'updatedAt'])
           );
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -479,6 +540,40 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['checked', 'updatedAt']) ||
             incoming().diff(existing()).affectedKeys().hasOnly(['name', 'quantityHint', 'category', 'checked', 'source', 'updatedAt'])
           );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && existing().ownerId == request.auth.uid
+          && hasParentUser(userId);
+      }
+
+      match /weeklyPlanItems/{itemId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && hasParentUser(userId);
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWeeklyPlanItemRecord(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidWeeklyPlanItemRecord(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dayOfWeek', 'meal', 'name', 'quantity', 'unit',
+            'calories', 'protein', 'carbs', 'fat', 'updatedAt'
+          ]);
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidId(itemId)

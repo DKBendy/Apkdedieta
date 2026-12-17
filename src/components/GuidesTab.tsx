@@ -242,12 +242,12 @@ export const GuidesTab: React.FC<GuidesTabProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
             <div className="sm:col-span-5 flex justify-center">
               <svg viewBox="0 0 180 180" className="w-40 h-40">
-                <circle cx="90" cy="90" r="84" fill="#0a0c0d" stroke="#2e353a" strokeWidth="3" />
+                <circle cx="90" cy="90" r="84" fill="#13151a" stroke="#363c4b" strokeWidth="3" />
                 {/* Metade esquerda: Salada / Legumes */}
                 <path
                   d="M90,14 A76,76 0 0,0 90,166 Z"
-                  fill="rgba(36,192,132,0.18)"
-                  stroke="#24c084"
+                  fill="rgba(99,80,242,0.20)"
+                  stroke="#6350f2"
                   strokeWidth="2"
                 />
                 {/* Quarto superior direito: Proteína */}
@@ -264,7 +264,7 @@ export const GuidesTab: React.FC<GuidesTabProps> = ({
                   stroke="#eeb34b"
                   strokeWidth="2"
                 />
-                <text x="52" y="86" textAnchor="middle" fill="#6ee7b7" fontSize="14" fontWeight="800">
+                <text x="52" y="86" textAnchor="middle" fill="#c4b5fd" fontSize="14" fontWeight="800">
                   50%
                 </text>
                 <text x="52" y="102" textAnchor="middle" fill="#cbd5e1" fontSize="9.5" fontWeight="600">

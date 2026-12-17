@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Mail, Sparkles } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets } from '../utils/calculations';
@@ -90,8 +90,23 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
     <div className="min-h-screen bg-slate-950 text-slate-100 px-4 py-8 flex items-center justify-center">
       <div className="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6">
         <div className="flex items-center gap-3.5 pb-5 border-b border-slate-800">
-          <div className="w-12 h-12 rounded-2xl overflow-hidden border border-emerald-500/35 shrink-0 bg-slate-950">
-            <img src="/pwa-512x512.png" alt="Logo NutriFlow" className="w-full h-full object-cover" />
+          <div className="w-12 h-12 rounded-2xl border border-emerald-500/35 shrink-0 bg-slate-950 flex items-center justify-center shadow-lg">
+            <svg viewBox="0 0 48 48" className="w-8 h-8" fill="none" aria-label="Logo NutriFlow">
+              <defs>
+                <linearGradient id="onbPulse" x1="8" y1="24" x2="40" y2="24" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#a796ff" />
+                  <stop offset="55%" stopColor="#6350f2" />
+                  <stop offset="100%" stopColor="#38bdf8" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M7 25H15L19.5 12L25.5 36L30.5 21L33.5 25H41"
+                stroke="url(#onbPulse)"
+                strokeWidth="4.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
           </div>
           <div>
             <h1 className="text-xl font-extrabold text-white tracking-tight">
@@ -104,42 +119,63 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
         </div>
 
         {(onGoogleSignIn || onEmailSignIn) && (
-          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
-                <p className="text-[11px] text-slate-400">
-                  Entre com E-mail/Senha ou Google para restaurar seu histórico.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {onEmailSignIn && pendingVerificationEmail === null && (
-                  <button
-                    type="button"
-                    disabled={googleSigningIn}
-                    onClick={() => setShowEmailAuth((v) => !v)}
-                    className={`inline-flex items-center gap-1.5 font-bold text-xs px-3 py-2 min-h-[40px] rounded-xl border transition whitespace-nowrap ${
-                      showEmailAuth
-                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                        : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
-                    }`}
-                  >
-                    <Mail className="w-3.5 h-3.5" />
-                    <span>E-mail e Senha</span>
-                  </button>
-                )}
-                {onGoogleSignIn && pendingVerificationEmail === null && (
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+            {pendingVerificationEmail === null && (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
+                  <p className="text-[11px] text-slate-400">
+                    Entre com sua conta Google para restaurar seu histórico.
+                  </p>
+                </div>
+                {onGoogleSignIn && (
                   <button
                     type="button"
                     disabled={googleSigningIn}
                     onClick={onGoogleSignIn}
-                    className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap"
+                    className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap"
                   >
-                    {googleSigningIn ? 'Conectando...' : 'Entrar com Google'}
+                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                      />
+                    </svg>
+                    <span>{googleSigningIn ? 'Conectando...' : 'Entrar com Google'}</span>
                   </button>
                 )}
               </div>
-            </div>
+            )}
+
+            {onEmailSignIn && pendingVerificationEmail === null && (
+              <div className="pt-1 border-t border-slate-800/70 flex justify-center sm:justify-start">
+                <button
+                  type="button"
+                  disabled={googleSigningIn}
+                  onClick={() => setShowEmailAuth((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-200 py-0.5 transition"
+                >
+                  <span>Outras opções de entrada (e-mail e senha)</span>
+                  {showEmailAuth ? (
+                    <ChevronUp className="w-3.5 h-3.5" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </div>
+            )}
 
             {(showEmailAuth || pendingVerificationEmail !== null) &&
               onEmailSignIn &&
@@ -283,7 +319,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
 
           <button
             type="submit"
-            className="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3.5 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+            className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-sm py-3.5 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
           >
             <span>Começar a usar o NutriFlow</span>
             <ArrowRight className="w-4 h-4" />

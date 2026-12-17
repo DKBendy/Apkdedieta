@@ -230,7 +230,7 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
                           <span
                             className={`w-5 h-5 rounded-full flex items-center justify-center border ${
                               active
-                                ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                ? 'bg-emerald-500 border-emerald-400 text-white'
                                 : 'border-slate-700 text-transparent'
                             }`}
                           >
@@ -474,7 +474,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
                           onClick={() => chooseDate(cell.iso!)}
                           className={`min-h-[42px] rounded-xl text-xs font-bold tabular-nums flex flex-col items-center justify-center relative transition border ${
                             isSelected
-                              ? 'bg-emerald-500 border-emerald-400 text-slate-950 font-extrabold'
+                              ? 'bg-emerald-500 border-emerald-400 text-white font-extrabold'
                               : isToday
                                 ? 'bg-slate-950 border-emerald-500/50 text-emerald-300 hover:bg-slate-800'
                                 : 'bg-slate-950/60 border-transparent text-slate-200 hover:bg-slate-800 hover:border-slate-700'
@@ -484,7 +484,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
                           {hasMark && (
                             <span
                               className={`w-1 h-1 rounded-full mt-0.5 ${
-                                isSelected ? 'bg-slate-950' : 'bg-emerald-400'
+                                isSelected ? 'bg-white' : 'bg-emerald-400'
                               }`}
                             />
                           )}

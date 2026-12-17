@@ -1,5 +1,5 @@
 import React from 'react';
-import { Droplets, Info } from 'lucide-react';
+import { Cloud, Droplets, Info } from 'lucide-react';
 import type { AlertBannerState } from '../types/nutriflow';
 
 interface AlertBannerProps {
@@ -13,6 +13,9 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   onQuickAddWater,
   onDismiss,
 }) => {
+  const isSync = alert.mode === 'sync';
+  const isWater = alert.mode === 'water';
+
   return (
     <div
       role="status"
@@ -23,10 +26,20 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
           : '-translate-y-48 opacity-0 pointer-events-none'
       }`}
     >
-      <div className="bg-slate-900 border border-sky-500/40 shadow-2xl rounded-2xl p-4 flex items-start gap-3">
-        <div className="bg-sky-500/15 text-sky-400 p-2.5 rounded-xl shrink-0">
-          {alert.mode === 'water' ? (
+      <div
+        className={`bg-slate-900 shadow-2xl rounded-2xl p-4 flex items-start gap-3 border ${
+          isSync ? 'border-emerald-500/45' : 'border-sky-500/40'
+        }`}
+      >
+        <div
+          className={`p-2.5 rounded-xl shrink-0 ${
+            isSync ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400'
+          }`}
+        >
+          {isWater ? (
             <Droplets className="w-5 h-5" />
+          ) : isSync ? (
+            <Cloud className="w-5 h-5" />
           ) : (
             <Info className="w-5 h-5" />
           )}
@@ -35,7 +48,7 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
           <h4 className="font-bold text-slate-100 text-sm">{alert.title}</h4>
           <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{alert.message}</p>
           <div className="mt-2.5 flex gap-2">
-            {alert.mode === 'water' && (
+            {isWater && (
               <button
                 type="button"
                 onClick={() => onQuickAddWater(200)}

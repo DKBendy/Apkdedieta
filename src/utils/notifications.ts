@@ -40,6 +40,14 @@ async function ensureAndroidChannelAndActions(): Promise<void> {
       visibility: 1,
       vibration: true,
     });
+    await LocalNotifications.createChannel({
+      id: 'nutriflow_sync_channel',
+      name: 'Sincronização na Nuvem',
+      description: 'Confirmações de sincronização manual da sua conta NutriFlow',
+      importance: 4,
+      visibility: 1,
+      vibration: false,
+    });
   } catch {
     // Ignora em versões antigas do Android
   }
@@ -175,10 +183,10 @@ export async function sendSystemNotification(
         await LocalNotifications.schedule({
           notifications: [
             {
-              id: 2001,
+              id: withWaterAction ? 2001 : 2002,
               title,
               body,
-              channelId: 'nutriflow_water_channel',
+              channelId: withWaterAction ? 'nutriflow_water_channel' : 'nutriflow_sync_channel',
               actionTypeId: withWaterAction ? WATER_ACTION_TYPE_ID : undefined,
               smallIcon: 'ic_stat_nutriflow',
               schedule: {
@@ -242,3 +250,47 @@ export function playNotificationTone(kind: 'water' | 'info' = 'water'): void {
     // Audio playback blocked by browser autoplay policy
   }
 }
+
+const FASTING_NOTIFICATION_ID = 3001;
+
+export async function cancelFastingNotification(): Promise<void> {
+  if (!isRunningInCapacitorNative()) return;
+  try {
+    await LocalNotifications.cancel({ notifications: [{ id: FASTING_NOTIFICATION_ID }] });
+  } catch {
+    // Ignore outside native runtime
+  }
+}
+
+export async function scheduleFastingEndNotification(
+  targetEndAtMs: number,
+  protocolHours: number,
+): Promise<void> {
+  if (!isRunningInCapacitorNative()) return;
+  try {
+    await cancelFastingNotification();
+    if (!Number.isFinite(targetEndAtMs) || targetEndAtMs <= Date.now() + 10000) return;
+    const granted = await ensureCapacitorNotificationPermission();
+    if (!granted) return;
+    await ensureAndroidChannelAndActions();
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: FASTING_NOTIFICATION_ID,
+          title: `Jejum ${protocolHours}h concluído!`,
+          body: `Você completou sua meta de ${protocolHours} horas de jejum intermitente no NutriFlow.`,
+          channelId: 'nutriflow_sync_channel',
+          smallIcon: 'ic_stat_nutriflow',
+          schedule: {
+            at: new Date(targetEndAtMs),
+            allowWhileIdle: true,
+          },
+          sound: 'default',
+        },
+      ],
+    });
+  } catch {
+    // Ignore notification scheduling issues
+  }
+}
+
