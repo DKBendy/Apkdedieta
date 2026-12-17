@@ -325,6 +325,148 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "BodyMeasurementEntry": {
+      "title": "BodyMeasurementEntry",
+      "description": "Body circumference measurement entry (waist, abdomen, hip, chest, arm, thigh) in centimeters.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Measurement entry identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date of the measurement (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "waistCm": {
+          "type": "number",
+          "description": "Optional waist circumference in centimeters."
+        },
+        "abdomenCm": {
+          "type": "number",
+          "description": "Optional abdomen circumference in centimeters."
+        },
+        "hipCm": {
+          "type": "number",
+          "description": "Optional hip circumference in centimeters."
+        },
+        "chestCm": {
+          "type": "number",
+          "description": "Optional chest circumference in centimeters."
+        },
+        "armCm": {
+          "type": "number",
+          "description": "Optional arm circumference in centimeters."
+        },
+        "thighCm": {
+          "type": "number",
+          "description": "Optional thigh circumference in centimeters."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about the measurement.",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShoppingItemRecord": {
+      "title": "ShoppingItemRecord",
+      "description": "Checklist grocery item derived automatically from recent meals/favorites or added manually.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Shopping item identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the grocery item.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "quantityHint": {
+          "type": "string",
+          "description": "Suggested quantity hint for the week.",
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "description": "Grocery aisle category.",
+          "enum": ["proteinas", "carbos", "frutas_legumes", "laticinios", "outros"]
+        },
+        "checked": {
+          "type": "boolean",
+          "description": "Whether the item has been bought/checked."
+        },
+        "source": {
+          "type": "string",
+          "description": "Whether auto-generated or manually added.",
+          "enum": ["auto", "manual"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "name",
+        "quantityHint",
+        "category",
+        "checked",
+        "source",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -340,13 +482,21 @@
       "schema": { "$ref": "#/entities/WeightLogEntry" },
       "description": "Historical body weight log entries."
     },
+    "/users/{userId}/bodyMeasurements/{entryId}": {
+      "schema": { "$ref": "#/entities/BodyMeasurementEntry" },
+      "description": "Body circumference measurement entries (waist, abdomen, hip, chest, arm, thigh)."
+    },
     "/users/{userId}/customFoods/{foodId}": {
       "schema": { "$ref": "#/entities/CustomFood" },
-      "description": "Custom or scanned foods saved by the user."
+      "description": "Custom, recipe, or scanned foods saved by the user."
     },
     "/users/{userId}/favoriteMeals/{mealId}": {
       "schema": { "$ref": "#/entities/FavoriteMealRecord" },
       "description": "Reusable favorite meals saved by the user."
+    },
+    "/users/{userId}/shoppingItems/{itemId}": {
+      "schema": { "$ref": "#/entities/ShoppingItemRecord" },
+      "description": "Checklist grocery items synchronized across sessions."
     }
   }
 }

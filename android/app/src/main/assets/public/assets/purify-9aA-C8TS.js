@@ -1,4 +1,4 @@
-import { s as __commonJSMin } from "./index-BeI1Dav6.js";
+import { A as __commonJSMin } from "./index-CwgFDg60.js";
 // node_modules/dompurify/dist/purify.js
 var require_purify = /* @__PURE__ */ __commonJSMin(((exports, module, this$1) => {
 	var define;

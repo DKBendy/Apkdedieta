@@ -12063,7 +12063,7 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 	});
 };
 // node_modules/@capacitor/app/dist/esm/index.js
-var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-BdUNwSiH.js").then((m) => new m.AppWeb()), []) });
+var App$1 = registerPlugin("App", { web: () => __vitePreload(() => import("./web-BSqZdxb4.js").then((m) => new m.AppWeb()), []) });
 // node_modules/lucide-react/dist/esm/shared/src/utils.js
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12479,6 +12479,19 @@ var Check = createLucideIcon("check", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ChefHat = createLucideIcon("chef-hat", [["path", {
+	d: "M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z",
+	key: "1qvrer"
+}], ["path", {
+	d: "M6 17h12",
+	key: "1jwigz"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ChevronDown = createLucideIcon("chevron-down", [["path", {
 	d: "m6 9 6 6 6-6",
 	key: "qrunsl"
@@ -12620,6 +12633,45 @@ var Droplets = createLucideIcon("droplets", [["path", {
 }], ["path", {
 	d: "M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97",
 	key: "1sl1rz"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var EyeOff = createLucideIcon("eye-off", [
+	["path", {
+		d: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49",
+		key: "ct8e1f"
+	}],
+	["path", {
+		d: "M14.084 14.158a3 3 0 0 1-4.242-4.242",
+		key: "151rxh"
+	}],
+	["path", {
+		d: "M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143",
+		key: "13bj9a"
+	}],
+	["path", {
+		d: "m2 2 20 20",
+		key: "1ooewy"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Eye = createLucideIcon("eye", [["path", {
+	d: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0",
+	key: "1nclc0"
+}], ["circle", {
+	cx: "12",
+	cy: "12",
+	r: "3",
+	key: "1v7zrd"
 }]]);
 /**
 * @license lucide-react v0.546.0 - ISC
@@ -12827,6 +12879,22 @@ var Info = createLucideIcon("info", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var KeyRound = createLucideIcon("key-round", [["path", {
+	d: "M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z",
+	key: "1s6t7t"
+}], ["circle", {
+	cx: "16.5",
+	cy: "7.5",
+	r: ".5",
+	fill: "currentColor",
+	key: "w0ekpg"
+}]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var LayoutDashboard = createLucideIcon("layout-dashboard", [
 	["rect", {
 		width: "7",
@@ -12915,6 +12983,34 @@ var ListChecks = createLucideIcon("list-checks", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ListRestart = createLucideIcon("list-restart", [
+	["path", {
+		d: "M21 5H3",
+		key: "1fi0y6"
+	}],
+	["path", {
+		d: "M7 12H3",
+		key: "13ou7f"
+	}],
+	["path", {
+		d: "M7 19H3",
+		key: "wbqt3n"
+	}],
+	["path", {
+		d: "M12 18a5 5 0 0 0 9-3 4.5 4.5 0 0 0-4.5-4.5c-1.33 0-2.54.54-3.41 1.41L11 14",
+		key: "qth677"
+	}],
+	["path", {
+		d: "M11 10v4h4",
+		key: "172dkj"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Lock = createLucideIcon("lock", [["rect", {
 	width: "18",
 	height: "11",
@@ -12927,6 +13023,26 @@ var Lock = createLucideIcon("lock", [["rect", {
 	d: "M7 11V7a5 5 0 0 1 10 0v4",
 	key: "fwvmzm"
 }]]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var LogIn = createLucideIcon("log-in", [
+	["path", {
+		d: "m10 17 5-5-5-5",
+		key: "1bsop3"
+	}],
+	["path", {
+		d: "M15 12H3",
+		key: "6jk70r"
+	}],
+	["path", {
+		d: "M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4",
+		key: "u53s6r"
+	}]
+]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -12947,6 +13063,23 @@ var LogOut = createLucideIcon("log-out", [
 		key: "1uf3rs"
 	}]
 ]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var Mail = createLucideIcon("mail", [["path", {
+	d: "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7",
+	key: "132q7q"
+}], ["rect", {
+	x: "2",
+	y: "4",
+	width: "20",
+	height: "16",
+	rx: "2",
+	key: "izxlao"
+}]]);
 /**
 * @license lucide-react v0.546.0 - ISC
 *
@@ -13049,6 +13182,34 @@ var RotateCcw = createLucideIcon("rotate-ccw", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var Ruler = createLucideIcon("ruler", [
+	["path", {
+		d: "M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z",
+		key: "icamh8"
+	}],
+	["path", {
+		d: "m14.5 12.5 2-2",
+		key: "inckbg"
+	}],
+	["path", {
+		d: "m11.5 9.5 2-2",
+		key: "fmmyf7"
+	}],
+	["path", {
+		d: "m8.5 6.5 2-2",
+		key: "vc6u1g"
+	}],
+	["path", {
+		d: "m17.5 15.5 2-2",
+		key: "wo5hmg"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Scale$1 = createLucideIcon("scale", [
 	["path", {
 		d: "m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z",
@@ -13124,6 +13285,42 @@ var Share2 = createLucideIcon("share-2", [
 		y1: "6.51",
 		y2: "10.49",
 		key: "1n3mei"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ShoppingBasket = createLucideIcon("shopping-basket", [
+	["path", {
+		d: "m15 11-1 9",
+		key: "5wnq3a"
+	}],
+	["path", {
+		d: "m19 11-4-7",
+		key: "cnml18"
+	}],
+	["path", {
+		d: "M2 11h20",
+		key: "3eubbj"
+	}],
+	["path", {
+		d: "m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4",
+		key: "yiazzp"
+	}],
+	["path", {
+		d: "M4.5 15.5h15",
+		key: "13mye1"
+	}],
+	["path", {
+		d: "m5 11 4-7",
+		key: "116ra9"
+	}],
+	["path", {
+		d: "m9 11 1 9",
+		key: "1ojof7"
 	}]
 ]);
 /**
@@ -13389,6 +13586,62 @@ var UserCog = createLucideIcon("user-cog", [
 		cy: "7",
 		r: "4",
 		key: "nufk8"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var UserPlus = createLucideIcon("user-plus", [
+	["path", {
+		d: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2",
+		key: "1yyitq"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "7",
+		r: "4",
+		key: "nufk8"
+	}],
+	["line", {
+		x1: "19",
+		x2: "19",
+		y1: "8",
+		y2: "14",
+		key: "1bvyxn"
+	}],
+	["line", {
+		x1: "22",
+		x2: "16",
+		y1: "11",
+		y2: "11",
+		key: "1shjgl"
+	}]
+]);
+/**
+* @license lucide-react v0.546.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var UtensilsCrossed = createLucideIcon("utensils-crossed", [
+	["path", {
+		d: "m16 2-2.3 2.3a3 3 0 0 0 0 4.2l1.8 1.8a3 3 0 0 0 4.2 0L22 8",
+		key: "n7qcjb"
+	}],
+	["path", {
+		d: "M15 15 3.3 3.3a4.2 4.2 0 0 0 0 6l7.3 7.3c.7.7 2 .7 2.8 0L15 15Zm0 0 7 7",
+		key: "d0u48b"
+	}],
+	["path", {
+		d: "m2.1 21.8 6.4-6.3",
+		key: "yn04lh"
+	}],
+	["path", {
+		d: "m19 5-7 7",
+		key: "194lzd"
 	}]
 ]);
 /**
@@ -15353,10 +15606,12 @@ function getDefaultState() {
 			takenSupplements: []
 		} },
 		weightLogs: [],
+		bodyMeasurements: [],
 		customFoods: [],
 		favoriteMeals: [],
 		waterPresets: DEFAULT_WATER_PRESETS.map((p) => ({ ...p })),
-		supplements: []
+		supplements: [],
+		shoppingList: []
 	};
 }
 function normalizeWaterPresets(raw) {
@@ -15399,6 +15654,37 @@ function normalizeParsedAppState(parsed) {
 		dose: typeof s.dose === "string" ? s.dose.trim().slice(0, 30) : "",
 		timeHint: typeof s.timeHint === "string" ? s.timeHint.trim().slice(0, 24) : ""
 	})) : [];
+	const parseOptCm = (val) => {
+		const n = Number(val);
+		if (!Number.isFinite(n) || n < 15 || n > 280) return void 0;
+		return Math.round(n * 10) / 10;
+	};
+	const normalizedMeasurements = Array.isArray(parsed.bodyMeasurements) ? parsed.bodyMeasurements.filter((m) => Boolean(m && typeof m === "object" && typeof m.date === "string")).map((m, idx) => ({
+		id: typeof m.id === "string" && m.id ? m.id : `meas_${Date.now()}_${idx}`,
+		date: m.date,
+		waistCm: parseOptCm(m.waistCm),
+		abdomenCm: parseOptCm(m.abdomenCm),
+		hipCm: parseOptCm(m.hipCm),
+		chestCm: parseOptCm(m.chestCm),
+		armCm: parseOptCm(m.armCm),
+		thighCm: parseOptCm(m.thighCm),
+		note: typeof m.note === "string" ? m.note.trim().slice(0, 160) : ""
+	})).filter((m) => m.waistCm !== void 0 || m.abdomenCm !== void 0 || m.hipCm !== void 0 || m.chestCm !== void 0 || m.armCm !== void 0 || m.thighCm !== void 0).sort((a, b) => a.date.localeCompare(b.date)) : [];
+	const validShoppingCats = /* @__PURE__ */ new Set([
+		"proteinas",
+		"carbos",
+		"frutas_legumes",
+		"laticinios",
+		"outros"
+	]);
+	const normalizedShoppingList = Array.isArray(parsed.shoppingList) ? parsed.shoppingList.filter((item) => Boolean(item && typeof item === "object" && typeof item.name === "string" && item.name.trim())).slice(0, 120).map((item, idx) => ({
+		id: typeof item.id === "string" && item.id ? item.id : `shop_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+		name: item.name.trim().slice(0, 100),
+		quantityHint: typeof item.quantityHint === "string" ? item.quantityHint.trim().slice(0, 40) : "",
+		category: validShoppingCats.has(item.category) ? item.category : "outros",
+		checked: Boolean(item.checked),
+		source: item.source === "manual" ? "manual" : "auto"
+	})) : [];
 	return {
 		...def,
 		...parsed,
@@ -15415,10 +15701,12 @@ function normalizeParsedAppState(parsed) {
 		},
 		days: mergedDays,
 		weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
+		bodyMeasurements: normalizedMeasurements,
 		customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
 		favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
 		waterPresets: normalizeWaterPresets(parsed.waterPresets),
-		supplements: normalizedSupplements
+		supplements: normalizedSupplements,
+		shoppingList: normalizedShoppingList
 	};
 }
 function parseBackupAppState(rawJson) {
@@ -15955,6 +16243,293 @@ function computeConsistencyAchievements(state) {
 			tone: "amber"
 		}
 	];
+}
+function computeActiveStreaks(days, waterTarget, referenceTodayISO = getTodayISO()) {
+	const foodDateSet = /* @__PURE__ */ new Set();
+	const waterHitSet = /* @__PURE__ */ new Set();
+	for (const [iso, day] of Object.entries(days)) {
+		if (!day || iso > referenceTodayISO) continue;
+		if (Array.isArray(day.foods) && day.foods.length > 0) foodDateSet.add(iso);
+		if (waterTarget > 0 && (Number(day.water) || 0) >= waterTarget) waterHitSet.add(iso);
+	}
+	const countBackFrom = (dateSet, startIso) => {
+		let count = 0;
+		let cursor = startIso;
+		while (dateSet.has(cursor)) {
+			count += 1;
+			cursor = getOffsetDateISO(cursor, -1);
+		}
+		return count;
+	};
+	const yesterdayISO = getOffsetDateISO(referenceTodayISO, -1);
+	const mealTodayLogged = foodDateSet.has(referenceTodayISO);
+	const mealCurrentStreak = mealTodayLogged ? countBackFrom(foodDateSet, referenceTodayISO) : countBackFrom(foodDateSet, yesterdayISO);
+	const waterTodayHit = waterHitSet.has(referenceTodayISO);
+	const waterCurrentStreak = waterTodayHit ? countBackFrom(waterHitSet, referenceTodayISO) : countBackFrom(waterHitSet, yesterdayISO);
+	const sortedFoodDates = Array.from(foodDateSet).sort();
+	return {
+		mealCurrentStreak,
+		mealBestStreak: Math.max(mealCurrentStreak, getLongestConsecutiveStreak(sortedFoodDates)),
+		mealTodayLogged,
+		waterCurrentStreak,
+		waterTodayHit,
+		totalFoodDays: foodDateSet.size
+	};
+}
+function buildSmartFoodEntry(item, quantity, reasonTag) {
+	const factor = item.unit === "un" ? quantity : quantity / 100;
+	return {
+		id: item.id,
+		name: item.name,
+		quantity,
+		unit: item.unit,
+		calories: Math.round(item.calPer100 * factor),
+		protein: Math.round(item.protPer100 * factor * 10) / 10,
+		carbs: Math.round(item.carbPer100 * factor * 10) / 10,
+		fat: Math.round(item.fatPer100 * factor * 10) / 10,
+		reasonTag
+	};
+}
+function clampSuggestionQty(item, rawQty) {
+	if (item.unit === "un") return Math.max(1, Math.min(4, Math.round(rawQty)));
+	if (item.unit === "ml") {
+		const step = 50;
+		return Math.max(100, Math.min(400, Math.round(rawQty / step) * step));
+	}
+	const step = item.calPer100 > 350 ? 10 : 25;
+	return Math.max(step, Math.min(250, Math.round(rawQty / step) * step));
+}
+function computeMacroCompletionSuggestions(remKcal, remProt, remCarb, remFat, catalog) {
+	const safeCatalog = catalog.length > 0 ? catalog : FOOD_CATALOG;
+	const budgetKcal = Math.max(0, Math.round(remKcal));
+	const needProt = Math.max(0, Math.round(remProt * 10) / 10);
+	const needCarb = Math.max(0, Math.round(remCarb * 10) / 10);
+	const needFat = Math.max(0, Math.round(remFat * 10) / 10);
+	if (budgetKcal <= 60 && needProt < 8) {
+		const lightSalada = safeCatalog.find((f) => f.id === "alface_tomate") || safeCatalog[0];
+		return {
+			headline: remKcal < -80 ? `Você já passou ${Math.abs(Math.round(remKcal))} kcal hoje. Se sentir fome, priorize opções bem leves:` : "Sua meta de calorias do dia está praticamente fechada!",
+			combos: [],
+			singles: [buildSmartFoodEntry(lightSalada, 120, "Leve e saciante")]
+		};
+	}
+	let headline = `Faltam ${budgetKcal} kcal`;
+	if (needProt >= 12 && needCarb >= 20) headline += ` · foco em ${needProt}g de proteína e ${needCarb}g de carboidrato`;
+	else if (needProt >= 10) headline += ` · foco principal em +${needProt}g de proteína`;
+	else if (needCarb >= 18) headline += ` · energia limpa (+${needCarb}g de carboidrato)`;
+	const singles = safeCatalog.filter((item) => item.calPer100 > 10).map((item) => {
+		const unitScale = item.unit === "un" ? 1 : 100;
+		const kcalPerStep = item.calPer100 || 1;
+		const protDensity = item.protPer100 / kcalPerStep;
+		const carbDensity = item.carbPer100 / kcalPerStep;
+		const fatDensity = item.fatPer100 / kcalPerStep;
+		let idealQty = item.unit === "un" ? 1 : 100;
+		let reasonTag = "Equilibrado";
+		let score = 0;
+		if (needProt >= 15 && item.protPer100 / unitScale >= (item.unit === "un" ? 5 : 15)) {
+			const targetByProt = needProt / Math.max(1, item.protPer100) * unitScale;
+			const maxByKcal = budgetKcal * .85 / kcalPerStep * unitScale;
+			idealQty = clampSuggestionQty(item, Math.min(targetByProt, maxByKcal));
+			reasonTag = "Alto em proteína";
+			score = protDensity * 100 + 25;
+		} else if (needCarb >= 20 && item.carbPer100 >= 14) {
+			const targetByCarb = needCarb / Math.max(1, item.carbPer100) * unitScale;
+			const maxByKcal = budgetKcal * .75 / kcalPerStep * unitScale;
+			idealQty = clampSuggestionQty(item, Math.min(targetByCarb, maxByKcal));
+			reasonTag = "Fonte de energia";
+			score = carbDensity * 80 + 15;
+		} else {
+			idealQty = clampSuggestionQty(item, budgetKcal * .65 / kcalPerStep * unitScale);
+			reasonTag = item.protPer100 >= 6 ? "Bom equilíbrio" : "Lanche prático";
+			score = protDensity * 45 + carbDensity * 35 + (needFat > 8 ? fatDensity * 20 : 0);
+		}
+		const entry = buildSmartFoodEntry(item, idealQty, reasonTag);
+		const fitPenalty = entry.calories > budgetKcal + 80 ? (entry.calories - budgetKcal) * .25 : 0;
+		return {
+			entry,
+			score: score - fitPenalty + (entry.calories > 30 ? 5 : -20)
+		};
+	}).filter((s) => s.entry.calories >= 25 && s.entry.calories <= budgetKcal + 120).sort((a, b) => b.score - a.score).slice(0, 6).map((s) => s.entry);
+	const byId = (id) => safeCatalog.find((f) => f.id === id);
+	const combos = [];
+	const chicken = byId("frango_peito_grelhado");
+	const rice = byId("arroz_branco");
+	const beans = byId("feijao_carioca");
+	const egg = byId("ovo_cozido_un") || byId("ovo_frito_un");
+	const bread = byId("pao_frances_un");
+	const banana = byId("banana_prata_un");
+	const oats = byId("aveia_flocos");
+	const milk = byId("leite_integral_ml");
+	const summarizeCombo = (id, title, subtitle, items) => ({
+		id,
+		title,
+		subtitle,
+		items,
+		totalCalories: Math.round(items.reduce((acc, i) => acc + i.calories, 0)),
+		totalProtein: Math.round(items.reduce((acc, i) => acc + i.protein, 0) * 10) / 10,
+		totalCarbs: Math.round(items.reduce((acc, i) => acc + i.carbs, 0) * 10) / 10,
+		totalFat: Math.round(items.reduce((acc, i) => acc + i.fat, 0) * 10) / 10
+	});
+	if (budgetKcal >= 320 && chicken && rice && beans) {
+		const chickenQty = needProt >= 25 ? 150 : 100;
+		const riceQty = needCarb >= 35 ? 150 : 100;
+		const combo1 = summarizeCombo("combo_prato_br", "Prato Caseiro Completo", "Ótimo para fechar proteína e energia no almoço ou jantar", [
+			buildSmartFoodEntry(chicken, chickenQty, "Proteína magra"),
+			buildSmartFoodEntry(rice, riceQty, "Carbo base"),
+			buildSmartFoodEntry(beans, 100, "Fibras + ferro")
+		]);
+		if (combo1.totalCalories <= budgetKcal + 120) combos.push(combo1);
+	}
+	if (budgetKcal >= 200 && bread && egg) {
+		const eggQty = needProt >= 15 ? 2 : 1;
+		const combo2 = summarizeCombo("combo_pao_ovo", "Lanche / Café Proteico", "Simples, barato e rico em proteína", [buildSmartFoodEntry(bread, 1, "Carbo prático"), buildSmartFoodEntry(egg, eggQty, "Proteína completa")]);
+		if (combo2.totalCalories <= budgetKcal + 90) combos.push(combo2);
+	}
+	if (combos.length < 2 && budgetKcal >= 180 && banana && oats && milk) {
+		const combo3 = summarizeCombo("combo_banana_aveia", "Banana com Aveia & Leite", "Lanche doce natural com fibras e saciedade", [
+			buildSmartFoodEntry(banana, 1, "Fruta"),
+			buildSmartFoodEntry(oats, 30, "Fibras"),
+			buildSmartFoodEntry(milk, 200, "Cálcio + proteína")
+		]);
+		if (combo3.totalCalories <= budgetKcal + 90) combos.push(combo3);
+	}
+	return {
+		headline,
+		combos,
+		singles
+	};
+}
+function categorizeShoppingName(rawName) {
+	const n = normalizeSearchText(rawName);
+	if (n.includes("frango") || n.includes("carne") || n.includes("bife") || n.includes("patinho") || n.includes("ovo") || n.includes("peixe") || n.includes("tilapia") || n.includes("sardinha") || n.includes("atum") || n.includes("bisteca") || n.includes("porco") || n.includes("whey")) return "proteinas";
+	if (n.includes("leite") || n.includes("iogurte") || n.includes("queijo") || n.includes("requeijao") || n.includes("manteiga") || n.includes("margarina")) return "laticinios";
+	if (n.includes("banana") || n.includes("maca") || n.includes("laranja") || n.includes("mamao") || n.includes("melancia") || n.includes("abacaxi") || n.includes("alface") || n.includes("tomate") || n.includes("legume") || n.includes("salada") || n.includes("verdura") || n.includes("cenoura") || n.includes("brocolis") || n.includes("abobora")) return "frutas_legumes";
+	if (n.includes("arroz") || n.includes("feijao") || n.includes("pao") || n.includes("aveia") || n.includes("tapioca") || n.includes("cuscuz") || n.includes("macarrao") || n.includes("batata") || n.includes("mandioca") || n.includes("farinha")) return "carbos";
+	return "outros";
+}
+function cleanShoppingBaseName(name) {
+	return name.replace(/\((média[^)]*|cozido|grelhado|unidade[^)]*|escorrida)\)/gi, "").replace(/\s+/g, " ").trim().slice(0, 80);
+}
+function formatSuggestedWeeklyQuantity(totalQty, unit, scaleDays) {
+	const projected = totalQty * scaleDays;
+	if (unit === "un") return `~${Math.max(2, Math.round(projected))} un.`;
+	if (unit === "ml") {
+		const ml = Math.max(300, Math.round(projected / 100) * 100);
+		return ml >= 1e3 ? `~${(ml / 1e3).toFixed(1).replace(".0", "")} L` : `~${ml} ml`;
+	}
+	const grams = Math.max(150, Math.round(projected / 50) * 50);
+	return grams >= 1e3 ? `~${(grams / 1e3).toFixed(1).replace(".0", "")} kg` : `~${grams} g`;
+}
+function generateAutoShoppingList(days, favoriteMeals, existingList) {
+	const today = getTodayISO();
+	const minIso = getOffsetDateISO(today, -14);
+	const tally = /* @__PURE__ */ new Map();
+	let foodDaysObserved = 0;
+	for (const [iso, day] of Object.entries(days)) {
+		if (!day || iso < minIso || iso > today) continue;
+		const foods = Array.isArray(day.foods) ? day.foods : [];
+		if (foods.length > 0) foodDaysObserved += 1;
+		for (const f of foods) {
+			const cleanName = cleanShoppingBaseName(f.name);
+			if (!cleanName) continue;
+			const key = `${normalizeSearchText(cleanName)}__${f.unit}`;
+			const cur = tally.get(key);
+			if (cur) {
+				cur.totalQty += Number(f.quantity) || 0;
+				cur.hits += 1;
+			} else tally.set(key, {
+				displayName: cleanName,
+				totalQty: Number(f.quantity) || 0,
+				unit: f.unit,
+				hits: 1
+			});
+		}
+	}
+	for (const fav of favoriteMeals) for (const item of fav.items || []) {
+		const cleanName = cleanShoppingBaseName(item.name);
+		if (!cleanName) continue;
+		const key = `${normalizeSearchText(cleanName)}__${item.unit}`;
+		const cur = tally.get(key);
+		if (cur) {
+			cur.totalQty += Number(item.quantity) || 0;
+			cur.hits += 2;
+		} else tally.set(key, {
+			displayName: cleanName,
+			totalQty: Number(item.quantity) || 0,
+			unit: item.unit,
+			hits: 2
+		});
+	}
+	if (tally.size === 0) {
+		const starterStaples = [
+			{
+				name: "Peito de frango",
+				quantityHint: "~1 kg",
+				category: "proteinas"
+			},
+			{
+				name: "Ovos de galinha",
+				quantityHint: "1 dúzia (12 un.)",
+				category: "proteinas"
+			},
+			{
+				name: "Arroz branco",
+				quantityHint: "~1 kg",
+				category: "carbos"
+			},
+			{
+				name: "Feijão carioca",
+				quantityHint: "~1 kg",
+				category: "carbos"
+			},
+			{
+				name: "Pão francês",
+				quantityHint: "~6 un.",
+				category: "carbos"
+			},
+			{
+				name: "Banana prata",
+				quantityHint: "~6 un.",
+				category: "frutas_legumes"
+			},
+			{
+				name: "Salada (alface e tomate)",
+				quantityHint: "~500 g",
+				category: "frutas_legumes"
+			},
+			{
+				name: "Leite integral ou desnatado",
+				quantityHint: "2 L",
+				category: "laticinios"
+			}
+		];
+		const manualItems = existingList.filter((i) => i.source === "manual");
+		const prevChecked = new Map(existingList.map((i) => [normalizeSearchText(i.name), i.checked]));
+		const autoItems = starterStaples.map((s, idx) => ({
+			id: `shop_auto_${idx}_${normalizeSearchText(s.name).replace(/[^a-z0-9]/g, "_").slice(0, 24)}`,
+			name: s.name,
+			quantityHint: s.quantityHint,
+			category: s.category,
+			checked: prevChecked.get(normalizeSearchText(s.name)) ?? false,
+			source: "auto"
+		}));
+		return [...manualItems, ...autoItems];
+	}
+	const prevCheckedByName = new Map(existingList.map((i) => [normalizeSearchText(i.name), i.checked]));
+	const manualItems = existingList.filter((i) => i.source === "manual");
+	const manualNamesSet = new Set(manualItems.map((i) => normalizeSearchText(i.name)));
+	const weekMultiplier = foodDaysObserved > 0 ? Math.min(7, Math.max(1, 7 / foodDaysObserved)) : 3;
+	const autoEntries = Array.from(tally.values()).filter((entry) => !manualNamesSet.has(normalizeSearchText(entry.displayName))).sort((a, b) => b.hits - a.hits || a.displayName.localeCompare(b.displayName)).slice(0, 24).map((entry, idx) => {
+		return {
+			id: `shop_auto_${idx}_${normalizeSearchText(entry.displayName).replace(/[^a-z0-9]/g, "_").slice(0, 32) || idx}`,
+			name: entry.displayName,
+			quantityHint: formatSuggestedWeeklyQuantity(entry.totalQty, entry.unit, weekMultiplier),
+			category: categorizeShoppingName(entry.displayName),
+			checked: prevCheckedByName.get(normalizeSearchText(entry.displayName)) ?? false,
+			source: "auto"
+		};
+	});
+	return [...manualItems, ...autoEntries];
 }
 // node_modules/@babel/runtime/helpers/esm/typeof.js
 function _typeof(o) {
@@ -22707,14 +23282,14 @@ var Wt$1 = ["times"];
 	}, t.loadImageFile = t.loadFile;
 }(E.API), function(e) {
 	function r() {
-		return (n.html2canvas ? Promise.resolve(n.html2canvas) : __vitePreload(() => import("./html2canvas-DrINhPlm.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
+		return (n.html2canvas ? Promise.resolve(n.html2canvas) : __vitePreload(() => import("./html2canvas-DZXuEVk1.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load html2canvas: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
 		}));
 	}
 	function i() {
-		return (n.DOMPurify ? Promise.resolve(n.DOMPurify) : __vitePreload(() => import("./purify-8Rdic92t.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
+		return (n.DOMPurify ? Promise.resolve(n.DOMPurify) : __vitePreload(() => import("./purify-9aA-C8TS.js").then((m) => /* @__PURE__ */ __toESM(m.default)), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load dompurify: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
@@ -31561,7 +32136,7 @@ function ee(t) {
 	* ====================================================================
 	*/
 	function e() {
-		return (n.canvg ? Promise.resolve(n.canvg) : __vitePreload(() => import("./index.es-ChI8JD1v.js"), [])).catch((function(t) {
+		return (n.canvg ? Promise.resolve(n.canvg) : __vitePreload(() => import("./index.es-Chr0diKn.js"), [])).catch((function(t) {
 			return Promise.reject(/* @__PURE__ */ new Error("Could not load canvg: " + t));
 		})).then((function(t) {
 			return t.default ? t.default : t;
@@ -34818,7 +35393,7 @@ var Weekday;
 	Weekday[Weekday["Saturday"] = 7] = "Saturday";
 })(Weekday || (Weekday = {}));
 // node_modules/@capacitor/local-notifications/dist/esm/index.js
-var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-N40uZ60H.js").then((m) => new m.LocalNotificationsWeb()), []) });
+var LocalNotifications = registerPlugin("LocalNotifications", { web: () => __vitePreload(() => import("./web-2Clik9kf.js").then((m) => new m.LocalNotificationsWeb()), []) });
 // src/utils/notifications.ts
 var WATER_ACTION_TYPE_ID = "WATER_REMINDER_ACTIONS";
 var WATER_ACTION_ADD_200 = "ADD_WATER_200";
@@ -37236,7 +37811,7 @@ var WifiEncryptionType;
 	WifiEncryptionType[WifiEncryptionType["WPA"] = 3] = "WPA";
 })(WifiEncryptionType || (WifiEncryptionType = {}));
 // node_modules/@capacitor-mlkit/barcode-scanning/dist/esm/index.js
-var BarcodeScanner = registerPlugin("BarcodeScanner", { web: () => __vitePreload(() => import("./web-BkaeW_oz.js").then((m) => new m.BarcodeScannerWeb()), []) });
+var BarcodeScanner = registerPlugin("BarcodeScanner", { web: () => __vitePreload(() => import("./web-B06oPZI3.js").then((m) => new m.BarcodeScannerWeb()), []) });
 // src/utils/barcodeScanner.ts
 var FOOD_BARCODE_FORMATS = [
 	BarcodeFormat.Ean13,
@@ -38411,6 +38986,1100 @@ async function lookupFoodByBarcode(barcode) {
 		statusMessage: `Código ${cleanCode} não encontrado na base OpenFoodFacts. Você pode pesquisar pelo nome do alimento ou usar "+ Alimento manual".`
 	};
 }
+// src/utils/mealAnalyzer.ts
+var LOCAL_EXTRA_FOODS = [
+	{
+		id: "local_requeijao",
+		name: "Requeijão cremoso",
+		unit: "g",
+		step: 15,
+		quick: [
+			15,
+			20,
+			30
+		],
+		calPer100: 257,
+		protPer100: 9.6,
+		carbPer100: 2.4,
+		fatPer100: 23.4,
+		keywords: ["requeijao", "requeijao cremoso"]
+	},
+	{
+		id: "local_pao_forma",
+		name: "Pão de forma (fatia)",
+		unit: "un",
+		step: 1,
+		quick: [1, 2],
+		calPer100: 66,
+		protPer100: 2.2,
+		carbPer100: 12.6,
+		fatPer100: .8,
+		keywords: ["pao de forma", "fatia de pao"]
+	},
+	{
+		id: "local_pao_queijo",
+		name: "Pão de queijo (unidade)",
+		unit: "un",
+		step: 1,
+		quick: [
+			1,
+			2,
+			3
+		],
+		calPer100: 108,
+		protPer100: 2.8,
+		carbPer100: 13.5,
+		fatPer100: 4.8,
+		keywords: ["pao de queijo"]
+	},
+	{
+		id: "local_presunto",
+		name: "Presunto cozido",
+		unit: "g",
+		step: 20,
+		quick: [20, 40],
+		calPer100: 128,
+		protPer100: 16.5,
+		carbPer100: 1.5,
+		fatPer100: 6.2,
+		keywords: ["presunto"]
+	},
+	{
+		id: "local_azeite",
+		name: "Azeite de oliva",
+		unit: "ml",
+		step: 5,
+		quick: [
+			5,
+			10,
+			15
+		],
+		calPer100: 884,
+		protPer100: 0,
+		carbPer100: 0,
+		fatPer100: 100,
+		keywords: ["azeite", "azeite de oliva"]
+	},
+	{
+		id: "local_whey",
+		name: "Whey Protein (dose 30g)",
+		unit: "g",
+		step: 30,
+		quick: [30, 60],
+		calPer100: 390,
+		protPer100: 78,
+		carbPer100: 8,
+		fatPer100: 5,
+		keywords: [
+			"whey",
+			"whey protein",
+			"scoop"
+		]
+	}
+];
+function parsePortugueseNumberWords(segment) {
+	return segment.replace(/\bmeia\b|\bmeio\b/g, "0.5").replace(/\buma\b|\bum\b/g, "1").replace(/\bduas\b|\bdois\b/g, "2").replace(/\btres\b/g, "3").replace(/\bquatro\b/g, "4").replace(/\bcinco\b/g, "5");
+}
+function findBestLocalCatalogMatch(clauseNorm, catalog) {
+	const pool = [
+		...catalog,
+		...LOCAL_EXTRA_FOODS,
+		...GENERIC_FOOD_AVERAGES,
+		...FOOD_CATALOG
+	];
+	let bestItem = null;
+	let bestScore = 0;
+	for (const item of pool) {
+		const candidates = [normalizeSearchText(item.name), ...(item.keywords || []).map(normalizeSearchText)];
+		for (const candidate of candidates) {
+			if (!candidate) continue;
+			const cleanCand = candidate.replace(/\([^)]*\)/g, "").trim();
+			if (!cleanCand) continue;
+			if (clauseNorm.includes(cleanCand)) {
+				const score = cleanCand.length * 3 + 20;
+				if (score > bestScore) {
+					bestScore = score;
+					bestItem = item;
+				}
+				continue;
+			}
+			const words = cleanCand.split(/\s+/).filter((w) => w.length >= 3 && ![
+				"com",
+				"sem",
+				"media",
+				"cozido",
+				"grelhado",
+				"unidade"
+			].includes(w));
+			if (words.length === 0) continue;
+			let matchedChars = 0;
+			for (const word of words) if (clauseNorm.includes(word)) matchedChars += word.length;
+			if (matchedChars > 0) {
+				const coverage = matchedChars / Math.max(1, words.join("").length);
+				const score = matchedChars * 2 + (coverage >= .7 ? 10 : 0);
+				if (score > bestScore) {
+					bestScore = score;
+					bestItem = item;
+				}
+			}
+		}
+	}
+	return bestItem;
+}
+function extractQuantityFromClause(clauseNorm, template) {
+	const normalized = parsePortugueseNumberWords(clauseNorm);
+	const explicitMass = /(\d+(?:[.,]\d+)?)\s*(kg|g|gr|gramas?|ml|l|litros?)\b/.exec(normalized);
+	if (explicitMass) {
+		const num = Number(explicitMass[1].replace(",", "."));
+		const unitRaw = explicitMass[2];
+		if (Number.isFinite(num) && num > 0) {
+			if (unitRaw === "kg" || unitRaw === "l" || unitRaw.startsWith("litro")) return Math.round(num * 1e3);
+			return Math.round(num * 10) / 10;
+		}
+	}
+	const measureMatch = /(\d+(?:[.,]\d+)?)\s*(colher(?:es)?(?:\s+de\s+sopa)?|col(?:heres)?|concha(?:s)?|xicara(?:s)?|copo(?:s)?|fatia(?:s)?|pegador(?:es)?|prato(?:s)?|escumadeira(?:s)?|unidade(?:s)?|un|ovos?|paes|pao|bananas?|macas?|laranjas?|dose(?:s)?|scoop(?:s)?)/.exec(normalized);
+	if (measureMatch) {
+		const count = Number(measureMatch[1].replace(",", ".")) || 1;
+		const m = measureMatch[2];
+		if (template.unit === "un") return Math.max(.5, Math.round(count * 10) / 10);
+		if (m.startsWith("col")) {
+			const nameNorm = normalizeSearchText(template.name);
+			if (nameNorm.includes("manteiga") || nameNorm.includes("requeijao") || nameNorm.includes("azeite")) return Math.round(count * 15);
+			return Math.round(count * 25);
+		}
+		if (m.startsWith("concha")) return Math.round(count * 110);
+		if (m.startsWith("copo")) return Math.round(count * 200);
+		if (m.startsWith("xicara")) return Math.round(count * 150);
+		if (m.startsWith("fatia")) return Math.round(count * 30);
+		if (m.startsWith("prato")) return Math.round(count * 150);
+		if (m.startsWith("escumadeira")) return Math.round(count * 80);
+		if (m.startsWith("dose") || m.startsWith("scoop")) return Math.round(count * 30);
+	}
+	const leadingNum = /^\s*(\d+(?:[.,]\d+)?)\b/.exec(normalized);
+	if (leadingNum) {
+		const count = Number(leadingNum[1].replace(",", "."));
+		if (Number.isFinite(count) && count > 0) {
+			if (template.unit === "un") return Math.min(20, count);
+			if (count <= 10) return template.unit === "ml" ? Math.round(count * 200) : Math.round(count * 100);
+			return Math.min(1500, Math.round(count));
+		}
+	}
+	if (template.unit === "un") return template.quick?.[0] || 1;
+	if (template.unit === "ml") return template.quick?.[1] || 200;
+	return template.quick?.[1] || 100;
+}
+function parsePortugueseMealTextOffline(rawText, catalog) {
+	const normalizedInput = normalizeSearchText(rawText);
+	if (!normalizedInput) return [];
+	const clauses = normalizedInput.split(/(?:,|;|\n|\s+\+\s+|\s+e\s+(?=\d|um|uma|dois|duas|tres|meio|meia|cafe|pao|arroz|feijao|frango|ovo|salada|suco|leite|banana|requeijao|queijo)|\s+com\s+(?=requeijao|manteiga|queijo|ovo|ovos|leite|aveia|salada|feijao))/g).map((c) => c.trim()).filter((c) => c.length >= 2);
+	const items = [];
+	const usedKeys = /* @__PURE__ */ new Set();
+	clauses.forEach((clause, idx) => {
+		const match = findBestLocalCatalogMatch(clause, catalog);
+		if (!match) return;
+		const quantity = extractQuantityFromClause(clause, match);
+		const factor = match.unit === "un" ? quantity : quantity / 100;
+		const dedupeKey = `${match.id}_${quantity}`;
+		if (usedKeys.has(dedupeKey)) return;
+		usedKeys.add(dedupeKey);
+		items.push({
+			id: `ai_local_${Date.now()}_${idx}`,
+			selected: true,
+			name: match.name.replace(/\s*\(média[^)]*\)/gi, "").trim(),
+			quantity,
+			unit: match.unit,
+			calories: Math.round(match.calPer100 * factor),
+			protein: Math.round(match.protPer100 * factor * 10) / 10,
+			carbs: Math.round(match.carbPer100 * factor * 10) / 10,
+			fat: Math.round(match.fatPer100 * factor * 10) / 10
+		});
+	});
+	return items;
+}
+async function compressMealImageFile(file) {
+	const objectUrl = URL.createObjectURL(file);
+	try {
+		const img = await new Promise((resolve, reject) => {
+			const el = new Image();
+			el.onload = () => resolve(el);
+			el.onerror = () => reject(/* @__PURE__ */ new Error("Não foi possível abrir a imagem selecionada."));
+			el.src = objectUrl;
+		});
+		const maxSide = 1200;
+		let width = img.naturalWidth || img.width;
+		let height = img.naturalHeight || img.height;
+		if (width > maxSide || height > maxSide) {
+			if (width >= height) {
+				height = Math.round(height * maxSide / width);
+				width = maxSide;
+			} else {
+				width = Math.round(width * maxSide / height);
+				height = maxSide;
+			}
+		}
+		const canvas = document.createElement("canvas");
+		canvas.width = Math.max(1, width);
+		canvas.height = Math.max(1, height);
+		const ctx = canvas.getContext("2d");
+		if (!ctx) throw new Error("Contexto gráfico indisponível para processar a foto.");
+		ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+		const previewDataUrl = canvas.toDataURL("image/jpeg", .82);
+		return {
+			base64: previewDataUrl.replace(/^data:image\/jpeg;base64,/, ""),
+			mimeType: "image/jpeg",
+			previewDataUrl
+		};
+	} finally {
+		URL.revokeObjectURL(objectUrl);
+	}
+}
+async function analyzeMealInput(params) {
+	const cleanText = (params.text || "").trim();
+	const hasImage = Boolean(params.imagePayload?.base64);
+	if (!cleanText && !hasImage) return {
+		items: [],
+		source: "offline_parser",
+		errorMessage: "Digite os alimentos ou selecione uma foto da refeição."
+	};
+	if (isRunningInCapacitorNative()) {
+		if (cleanText) {
+			const localItems = parsePortugueseMealTextOffline(cleanText, params.catalog);
+			if (localItems.length > 0) return {
+				items: localItems,
+				source: "offline_parser",
+				summary: `${localItems.length} ${localItems.length === 1 ? "alimento identificado" : "alimentos identificados"} pelo analisador local do dispositivo.`
+			};
+			return {
+				items: [],
+				source: "offline_parser",
+				errorMessage: "No APK offline, use nomes simples separados por vírgula (ex: \"2 ovos cozidos, 1 pão francês, 150g frango\")."
+			};
+		}
+		return {
+			items: [],
+			source: "offline_parser",
+			errorMessage: "A análise de fotos da refeição por IA funciona na versão Web online do NutriFlow. No APK instalado, descreva sua refeição em texto logo acima!"
+		};
+	}
+	try {
+		const response = await fetch("/api/meals/analyze", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({
+				text: cleanText || void 0,
+				imageBase64: params.imagePayload?.base64,
+				mimeType: params.imagePayload?.mimeType,
+				mealHint: params.mealHint
+			})
+		});
+		const data = await response.json().catch(() => ({}));
+		if (!response.ok) {
+			if (cleanText && response.status >= 500) {
+				const localFallback = parsePortugueseMealTextOffline(cleanText, params.catalog);
+				if (localFallback.length > 0) return {
+					items: localFallback,
+					source: "offline_parser",
+					summary: "Analisado localmente pelo catálogo TACO (serviço de IA indisponível no momento). Revise os itens abaixo:"
+				};
+			}
+			return {
+				items: [],
+				source: "gemini_ai",
+				errorMessage: data.error || "Não foi possível analisar esta refeição agora."
+			};
+		}
+		return {
+			items: (Array.isArray(data.items) ? data.items : []).map((item, idx) => ({
+				id: `ai_srv_${Date.now()}_${idx}`,
+				selected: true,
+				name: item.name,
+				quantity: item.quantity,
+				unit: item.unit,
+				calories: item.calories,
+				protein: item.protein,
+				carbs: item.carbs,
+				fat: item.fat
+			})),
+			summary: data.summary,
+			source: "gemini_ai"
+		};
+	} catch {
+		if (cleanText) {
+			const offlineItems = parsePortugueseMealTextOffline(cleanText, params.catalog);
+			if (offlineItems.length > 0) return {
+				items: offlineItems,
+				source: "offline_parser",
+				summary: "Sem conexão com a internet — itens identificados pelo analisador local:"
+			};
+		}
+		return {
+			items: [],
+			source: "offline_parser",
+			errorMessage: hasImage ? "Sem conexão com a internet para analisar fotos. Tente descrever o prato em texto." : "Não foi possível interpretar o texto offline. Tente listar os itens separados por vírgula (ex: \"150g frango, 100g arroz\")."
+		};
+	}
+}
+// src/components/ExtraModals.tsx
+var SmartMacroSuggestionsModal = ({ open, defaultMeal, remKcal, remProt, remCarb, remFat, catalog, onClose, onAddItems }) => {
+	const [targetMeal, setTargetMeal] = (0, import_react.useState)(defaultMeal);
+	useBodyScrollLock(open);
+	const suggestions = (0, import_react.useMemo)(() => computeMacroCompletionSuggestions(remKcal, remProt, remCarb, remFat, catalog), [
+		remKcal,
+		remProt,
+		remCarb,
+		remFat,
+		catalog
+	]);
+	if (!open) return null;
+	const toLoggedItem = (s, idx) => ({
+		id: `food_sug_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+		meal: targetMeal,
+		name: s.name,
+		quantity: s.quantity,
+		unit: s.unit,
+		calories: s.calories,
+		protein: s.protein,
+		carbs: s.carbs,
+		fat: s.fat
+	});
+	const handleAddSingle = (item) => {
+		onAddItems([toLoggedItem(item, 0)]);
+	};
+	const handleAddCombo = (combo) => {
+		onAddItems(combo.items.map((item, idx) => toLoggedItem(item, idx)));
+		onClose();
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 touch-none overscroll-contain",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[88vh]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-start justify-between gap-2 pb-3 border-b border-slate-800",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "bg-amber-500/15 text-amber-400 p-2 rounded-xl",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-5 h-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						className: "text-base font-extrabold text-white",
+						children: "Completar Minha Meta Hoje"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-slate-400 leading-snug",
+						children: suggestions.headline
+					})] })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Fechar",
+					className: "text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$2, { className: "w-4 h-4" })
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "overflow-y-auto overscroll-contain touch-pan-y py-4 space-y-4 flex-1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-4 gap-2 text-center bg-slate-950/70 border border-slate-800 rounded-2xl p-2.5 tabular-nums",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[10px] text-slate-400 block",
+								children: "Calorias"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs font-extrabold text-emerald-400",
+								children: remKcal >= 0 ? `${Math.round(remKcal)} kcal` : `+${Math.abs(Math.round(remKcal))}`
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[10px] text-slate-400 block",
+								children: "Proteína"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs font-extrabold text-rose-400",
+								children: remProt > 0 ? `${Math.round(remProt)}g` : "Batida"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[10px] text-slate-400 block",
+								children: "Carbo"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs font-extrabold text-amber-400",
+								children: remCarb > 0 ? `${Math.round(remCarb)}g` : "Batida"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[10px] text-slate-400 block",
+								children: "Gordura"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs font-extrabold text-teal-400",
+								children: remFat > 0 ? `${Math.round(remFat)}g` : "Batida"
+							})] })
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+						className: "block text-xs font-bold text-slate-300 mb-1",
+						children: "Lançar sugestão em qual refeição?"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThemedSelect, {
+						title: "Escolher Refeição",
+						ariaLabel: "Refeição de destino",
+						value: targetMeal,
+						onChange: (val) => setTargetMeal(val),
+						options: MEAL_CATEGORIES.map((m) => ({
+							value: m.value,
+							label: m.label
+						})),
+						className: "bg-slate-950 border-slate-800 px-3 py-2 min-h-[42px] text-xs"
+					})] }),
+					suggestions.combos.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "space-y-2.5",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+							className: "text-xs font-bold text-emerald-400 flex items-center gap-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flame, { className: "w-3.5 h-3.5" }), " Combinações Prontas (1 clique)"]
+						}), suggestions.combos.map((combo) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-slate-950/75 border border-emerald-500/30 rounded-2xl p-3.5 space-y-2.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-start justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs font-extrabold text-white",
+										children: combo.title
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-[11px] text-slate-400",
+										children: combo.subtitle
+									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-xs font-extrabold text-emerald-400 tabular-nums shrink-0",
+										children: [combo.totalCalories, " kcal"]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "space-y-1",
+									children: combo.items.map((item, idx) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+										className: "text-[11px] text-slate-300 tabular-nums",
+										children: [
+											"• ",
+											item.unit === "un" ? `${item.quantity} un.` : `${item.quantity}${item.unit}`,
+											" ",
+											"de ",
+											item.name,
+											" (",
+											item.calories,
+											" kcal · P: ",
+											item.protein,
+											"g)"
+										]
+									}, idx))
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+										className: "text-[11px] text-slate-400 tabular-nums",
+										children: [
+											"Total: P ",
+											combo.totalProtein,
+											"g · C ",
+											combo.totalCarbs,
+											"g · G ",
+											combo.totalFat,
+											"g"
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => handleAddCombo(combo),
+										className: "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3 py-2 min-h-[36px] rounded-xl transition flex items-center gap-1 shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " Lançar Combo"]
+									})]
+								})
+							]
+						}, combo.id))]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-xs font-bold text-slate-300 block",
+							children: "Alimentos Avulsos Ideais Agora"
+						}), suggestions.singles.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center justify-between gap-3 bg-slate-950/80 border border-slate-800 rounded-2xl px-3.5 py-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center gap-1.5",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+										className: "text-xs font-bold text-white truncate",
+										children: item.name
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 px-1.5 py-0.5 rounded-md",
+										children: item.reasonTag
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-[11px] text-slate-400 tabular-nums mt-0.5",
+									children: [
+										"Sugestão:",
+										" ",
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+											className: "text-slate-200",
+											children: item.unit === "un" ? `${item.quantity} un.` : `${item.quantity}${item.unit}`
+										}),
+										" ",
+										"· ",
+										item.calories,
+										" kcal · P: ",
+										item.protein,
+										"g · C: ",
+										item.carbs,
+										"g · G: ",
+										item.fat,
+										"g"
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								onClick: () => handleAddSingle(item),
+								className: "bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 font-bold text-xs px-3 py-2 min-h-[38px] rounded-xl transition flex items-center gap-1 shrink-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " Usar"]
+							})]
+						}, `${item.id}-${item.quantity}`))]
+					})
+				]
+			})]
+		})
+	});
+};
+var RecipeBuilderModal = ({ open, catalog, defaultMeal, onClose, onSaveRecipeFood, onLogPortionNow }) => {
+	const [recipeName, setRecipeName] = (0, import_react.useState)("");
+	const [ingredients, setIngredients] = (0, import_react.useState)([]);
+	const [pickedFoodId, setPickedFoodId] = (0, import_react.useState)(catalog[0]?.id || "");
+	const [pickedQty, setPickedQty] = (0, import_react.useState)("100");
+	const [yieldMode, setYieldMode] = (0, import_react.useState)("portions");
+	const [portionsCount, setPortionsCount] = (0, import_react.useState)("4");
+	const [finalWeightGrams, setFinalWeightGrams] = (0, import_react.useState)("");
+	const [logImmediately, setLogImmediately] = (0, import_react.useState)(true);
+	const [targetMeal, setTargetMeal] = (0, import_react.useState)(defaultMeal);
+	useBodyScrollLock(open);
+	const pickedFood = (0, import_react.useMemo)(() => catalog.find((c) => c.id === pickedFoodId) || catalog[0], [catalog, pickedFoodId]);
+	const totals = (0, import_react.useMemo)(() => {
+		let kcal = 0;
+		let prot = 0;
+		let carb = 0;
+		let fat = 0;
+		let estGrams = 0;
+		for (const ing of ingredients) {
+			const factor = ing.food.unit === "un" ? ing.quantity : ing.quantity / 100;
+			kcal += ing.food.calPer100 * factor;
+			prot += ing.food.protPer100 * factor;
+			carb += ing.food.carbPer100 * factor;
+			fat += ing.food.fatPer100 * factor;
+			estGrams += ing.food.unit === "un" ? ing.quantity * 60 : ing.quantity;
+		}
+		return {
+			kcal: Math.round(kcal),
+			prot: Math.round(prot * 10) / 10,
+			carb: Math.round(carb * 10) / 10,
+			fat: Math.round(fat * 10) / 10,
+			estGrams: Math.max(100, Math.round(estGrams))
+		};
+	}, [ingredients]);
+	const effectivePortions = Math.max(1, Math.round(Number(portionsCount) || 1));
+	const effectiveFinalGrams = Math.max(50, Math.round(Number(finalWeightGrams) || totals.estGrams || 100));
+	const perBaseNutrition = (0, import_react.useMemo)(() => {
+		if (yieldMode === "portions") return {
+			calPer100: Math.round(totals.kcal / effectivePortions),
+			protPer100: Math.round(totals.prot / effectivePortions * 10) / 10,
+			carbPer100: Math.round(totals.carb / effectivePortions * 10) / 10,
+			fatPer100: Math.round(totals.fat / effectivePortions * 10) / 10
+		};
+		const ratio = 100 / effectiveFinalGrams;
+		return {
+			calPer100: Math.round(totals.kcal * ratio),
+			protPer100: Math.round(totals.prot * ratio * 10) / 10,
+			carbPer100: Math.round(totals.carb * ratio * 10) / 10,
+			fatPer100: Math.round(totals.fat * ratio * 10) / 10
+		};
+	}, [
+		yieldMode,
+		totals,
+		effectivePortions,
+		effectiveFinalGrams
+	]);
+	if (!open) return null;
+	const handleAddIngredient = () => {
+		if (!pickedFood) return;
+		const qty = Math.max(.5, Number(pickedQty) || 0);
+		if (!qty) return;
+		setIngredients((prev) => [...prev, {
+			uid: `ing_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+			food: pickedFood,
+			quantity: qty
+		}]);
+	};
+	const handleSaveRecipe = (e) => {
+		e.preventDefault();
+		const cleanName = recipeName.trim();
+		if (!cleanName || ingredients.length === 0) return;
+		const unit = yieldMode === "portions" ? "un" : "g";
+		const newFood = {
+			id: `recipe_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+			name: cleanName.slice(0, 110),
+			unit,
+			step: unit === "un" ? 1 : 50,
+			quick: unit === "un" ? [
+				1,
+				2,
+				3
+			] : [
+				80,
+				120,
+				180,
+				250
+			],
+			calPer100: Math.min(2e3, Math.max(0, perBaseNutrition.calPer100)),
+			protPer100: Math.min(500, Math.max(0, perBaseNutrition.protPer100)),
+			carbPer100: Math.min(500, Math.max(0, perBaseNutrition.carbPer100)),
+			fatPer100: Math.min(500, Math.max(0, perBaseNutrition.fatPer100)),
+			keywords: ["receita", "caseiro"]
+		};
+		onSaveRecipeFood(newFood);
+		if (logImmediately && onLogPortionNow) {
+			const logQty = unit === "un" ? 1 : 100;
+			const factor = unit === "un" ? 1 : 1;
+			onLogPortionNow({
+				id: `food_rec_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+				meal: targetMeal,
+				name: newFood.name,
+				quantity: logQty,
+				unit,
+				calories: Math.round(newFood.calPer100 * factor),
+				protein: Math.round(newFood.protPer100 * factor * 10) / 10,
+				carbs: Math.round(newFood.carbPer100 * factor * 10) / 10,
+				fat: Math.round(newFood.fatPer100 * factor * 10) / 10
+			});
+		}
+		setRecipeName("");
+		setIngredients([]);
+		setFinalWeightGrams("");
+		onClose();
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 touch-none overscroll-contain",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "bg-slate-900 border border-slate-800 rounded-3xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[90vh]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-start justify-between gap-2 pb-3 border-b border-slate-800",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "bg-emerald-500/15 text-emerald-400 p-2 rounded-xl",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChefHat, { className: "w-5 h-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						className: "text-base font-extrabold text-white",
+						children: "Criador de Receitas / Prato Caseiro"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-slate-400",
+						children: "Some ingredientes da panela, divida por porções e salve nos seus alimentos."
+					})] })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Fechar",
+					className: "text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$2, { className: "w-4 h-4" })
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+				onSubmit: handleSaveRecipe,
+				className: "overflow-y-auto overscroll-contain touch-pan-y py-4 space-y-4 flex-1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+						className: "block text-xs font-bold text-slate-300 mb-1",
+						children: "1. Nome da receita ou prato caseiro"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: "text",
+						required: true,
+						value: recipeName,
+						onChange: (e) => setRecipeName(e.target.value),
+						placeholder: "Ex: Panqueca de frango da semana, Bolo fit de banana...",
+						className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-emerald-500"
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-bold text-slate-200",
+								children: "2. Adicione os ingredientes usados na receita"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 sm:grid-cols-12 gap-2 items-center",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "sm:col-span-7",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThemedSelect, {
+											title: "Escolher Ingrediente",
+											searchable: true,
+											searchPlaceholder: "Buscar ingrediente...",
+											ariaLabel: "Ingrediente da receita",
+											value: pickedFood?.id || "",
+											onChange: (id) => {
+												setPickedFoodId(id);
+												const found = catalog.find((c) => c.id === id);
+												if (found) setPickedQty(String(found.unit === "un" ? 2 : 100));
+											},
+											options: catalog.map((c) => ({
+												value: c.id,
+												label: c.name,
+												badge: `${c.calPer100} kcal`
+											})),
+											className: "bg-slate-900 border-slate-700 px-3 py-2 min-h-[42px] text-xs"
+										})
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "sm:col-span-3 flex items-center gap-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "number",
+											step: "any",
+											min: .5,
+											max: 5e3,
+											value: pickedQty,
+											onChange: (e) => setPickedQty(e.target.value),
+											className: "w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[42px] text-xs font-bold text-white tabular-nums outline-none"
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs font-bold text-slate-400 shrink-0",
+											children: pickedFood?.unit || "g"
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "sm:col-span-2",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: handleAddIngredient,
+											className: "w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3 py-2 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " Incluir"]
+										})
+									})
+								]
+							}),
+							ingredients.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-slate-500 text-center py-3",
+								children: "Nenhum ingrediente adicionado ainda. Escolha acima e clique em Incluir."
+							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "space-y-1.5 max-h-40 overflow-y-auto pt-1",
+								children: ingredients.map((ing) => {
+									const factor = ing.food.unit === "un" ? ing.quantity : ing.quantity / 100;
+									const kcal = Math.round(ing.food.calPer100 * factor);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center justify-between gap-2 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+												className: "text-xs font-bold text-white truncate",
+												children: ing.food.name
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+												className: "text-[11px] text-slate-400 tabular-nums",
+												children: [
+													ing.quantity,
+													ing.food.unit === "un" ? " un." : ing.food.unit,
+													" · ",
+													kcal,
+													" kcal"
+												]
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+											type: "button",
+											onClick: () => setIngredients((prev) => prev.filter((item) => item.uid !== ing.uid)),
+											"aria-label": `Remover ${ing.food.name}`,
+											className: "text-slate-500 hover:text-rose-400 p-1.5 rounded-lg",
+											children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+										})]
+									}, ing.uid);
+								})
+							})
+						]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "grid grid-cols-1 sm:grid-cols-2 gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-xs font-bold text-slate-200",
+									children: "3. Rendimento da receita"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "grid grid-cols-2 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setYieldMode("portions"),
+										className: `py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${yieldMode === "portions" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"}`,
+										children: "Porções / Fatias"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => setYieldMode("grams"),
+										className: `py-1.5 px-2 rounded-lg text-[11px] font-bold transition ${yieldMode === "grams" ? "bg-emerald-500 text-slate-950" : "text-slate-400 hover:text-white"}`,
+										children: "Por 100g prontos"
+									})]
+								}),
+								yieldMode === "portions" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+									className: "block text-[11px] text-slate-400 mb-1",
+									children: "Rende quantas porções iguais?"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "number",
+									min: 1,
+									max: 50,
+									value: portionsCount,
+									onChange: (e) => setPortionsCount(e.target.value),
+									className: "w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[40px] text-xs font-bold text-white tabular-nums outline-none"
+								})] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									className: "block text-[11px] text-slate-400 mb-1",
+									children: [
+										"Peso total pronto em gramas (estimado: ",
+										totals.estGrams,
+										"g)"
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+									type: "number",
+									min: 50,
+									max: 1e4,
+									value: finalWeightGrams,
+									onChange: (e) => setFinalWeightGrams(e.target.value),
+									placeholder: String(totals.estGrams),
+									className: "w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[40px] text-xs font-bold text-white tabular-nums outline-none"
+								})] })
+							]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "bg-slate-950/75 border border-emerald-500/30 rounded-2xl p-3.5 flex flex-col justify-between space-y-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[11px] font-bold text-emerald-400 block",
+									children: yieldMode === "portions" ? "Valores por 1 porção / fatia" : "Valores por 100g prontos"
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-2xl font-black text-white tabular-nums mt-0.5",
+									children: [
+										perBaseNutrition.calPer100,
+										" ",
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs font-bold text-emerald-400",
+											children: "kcal"
+										})
+									]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									className: "text-[11px] text-slate-300 tabular-nums mt-1",
+									children: [
+										"P: ",
+										perBaseNutrition.protPer100,
+										"g · C: ",
+										perBaseNutrition.carbPer100,
+										"g · G:",
+										" ",
+										perBaseNutrition.fatPer100,
+										"g"
+									]
+								})
+							] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+								className: "text-[10px] text-slate-500 tabular-nums border-t border-slate-800 pt-2",
+								children: [
+									"Panela inteira: ",
+									totals.kcal,
+									" kcal (",
+									ingredients.length,
+									" ingredientes)"
+								]
+							})]
+						})]
+					}),
+					onLogPortionNow && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-slate-950/70 border border-slate-800 rounded-2xl p-3 space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "inline-flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "checkbox",
+								checked: logImmediately,
+								onChange: (e) => setLogImmediately(e.target.checked),
+								className: "rounded border-slate-700 bg-slate-900 text-emerald-500"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+								"Já registrar ",
+								yieldMode === "portions" ? "1 porção" : "100g",
+								" agora nas refeições de hoje"
+							] })]
+						}), logImmediately && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThemedSelect, {
+							title: "Escolher Refeição",
+							ariaLabel: "Refeição para lançar receita",
+							value: targetMeal,
+							onChange: (val) => setTargetMeal(val),
+							options: MEAL_CATEGORIES.map((m) => ({
+								value: m.value,
+								label: m.label
+							})),
+							className: "bg-slate-900 border-slate-700 px-3 py-2 min-h-[38px] text-xs"
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "submit",
+						disabled: !recipeName.trim() || ingredients.length === 0,
+						className: "w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-sm py-3 min-h-[46px] rounded-xl transition flex items-center justify-center gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UtensilsCrossed, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Salvar Receita nos Meus Alimentos" })]
+					})
+				]
+			})]
+		})
+	});
+};
+var SHOPPING_CAT_LABELS = {
+	proteinas: "Carnes, Frango e Ovos",
+	carbos: "Arroz, Pães e Grãos",
+	frutas_legumes: "Frutas, Salada e Legumes",
+	laticinios: "Leite, Queijos e Iogurtes",
+	outros: "Outros Itens"
+};
+var ShoppingListModal = ({ open, items, onClose, onGenerateAuto, onToggleItem, onAddManualItem, onDeleteItem, onClearChecked }) => {
+	const [newName, setNewName] = (0, import_react.useState)("");
+	const [newQty, setNewQty] = (0, import_react.useState)("");
+	useBodyScrollLock(open);
+	const grouped = (0, import_react.useMemo)(() => {
+		return [
+			"proteinas",
+			"carbos",
+			"frutas_legumes",
+			"laticinios",
+			"outros"
+		].map((cat) => ({
+			category: cat,
+			label: SHOPPING_CAT_LABELS[cat],
+			list: items.filter((i) => i.category === cat)
+		})).filter((g) => g.list.length > 0);
+	}, [items]);
+	if (!open) return null;
+	const checkedCount = items.filter((i) => i.checked).length;
+	const handleAddManual = (e) => {
+		e.preventDefault();
+		const clean = newName.trim();
+		if (!clean) return;
+		if (items.some((i) => normalizeSearchText(i.name) === normalizeSearchText(clean))) {
+			setNewName("");
+			setNewQty("");
+			return;
+		}
+		onAddManualItem(clean, newQty.trim(), categorizeShoppingName(clean));
+		setNewName("");
+		setNewQty("");
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		className: "fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 touch-none overscroll-contain",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-5 sm:p-6 shadow-2xl flex flex-col max-h-[88vh]",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex items-start justify-between gap-2 pb-3 border-b border-slate-800",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center gap-2.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "bg-sky-500/15 text-sky-400 p-2 rounded-xl",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShoppingBasket, { className: "w-5 h-5" })
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+						className: "text-base font-extrabold text-white",
+						children: "Lista de Compras Automática"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-slate-400",
+						children: "Gerada pelos alimentos mais frequentes nos seus dias e favoritos."
+					})] })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					onClick: onClose,
+					"aria-label": "Fechar",
+					className: "text-slate-400 hover:text-white p-1.5 rounded-lg shrink-0",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$2, { className: "w-4 h-4" })
+				})]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "overflow-y-auto overscroll-contain touch-pan-y py-4 space-y-4 flex-1",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center justify-between gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onGenerateAuto,
+							className: "bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 min-h-[40px] rounded-xl transition flex items-center gap-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ListRestart, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: items.length > 0 ? "Atualizar com meu histórico" : "Gerar lista da semana" })]
+						}), checkedCount > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+							type: "button",
+							onClick: onClearChecked,
+							className: "text-xs font-bold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 px-3 py-2 min-h-[40px] rounded-xl transition",
+							children: [
+								"Remover marcados (",
+								checkedCount,
+								")"
+							]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleAddManual,
+						className: "grid grid-cols-1 sm:grid-cols-12 gap-2",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								value: newName,
+								onChange: (e) => setNewName(e.target.value),
+								placeholder: "Adicionar item avulso (ex: Café em pó)...",
+								className: "sm:col-span-6 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 min-h-[42px] text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-sky-500"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								value: newQty,
+								onChange: (e) => setNewQty(e.target.value),
+								placeholder: "Qtd (ex: 500g, 2 un)",
+								className: "sm:col-span-3 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 min-h-[42px] text-xs text-white placeholder-slate-500 outline-none focus:ring-2 focus:ring-sky-500"
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "submit",
+								className: "sm:col-span-3 bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-xs px-3 py-2 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-3.5 h-3.5" }), " Incluir"]
+							})
+						]
+					}),
+					items.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-slate-950/60 border border-dashed border-slate-800 rounded-2xl p-6 text-center space-y-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs font-bold text-slate-300",
+							children: "Sua lista ainda está vazia"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-slate-500",
+							children: "Toque em \"Gerar lista da semana\" acima para criar automaticamente com base no que você mais consome."
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "space-y-3.5",
+						children: grouped.map((group) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-[11px] font-bold uppercase tracking-wider text-slate-400 block",
+								children: group.label
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "space-y-1.5",
+								children: group.list.map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: `flex items-center justify-between gap-2 rounded-xl px-3 py-2 border transition ${item.checked ? "bg-emerald-500/10 border-emerald-500/30 opacity-75" : "bg-slate-950/80 border-slate-800"}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										onClick: () => onToggleItem(item.id),
+										className: "flex items-center gap-2.5 text-left min-w-0 flex-1 min-h-[34px]",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: `w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${item.checked ? "bg-emerald-500 border-emerald-400 text-slate-950" : "bg-slate-900 border-slate-700 text-transparent"}`,
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3.5 h-3.5" })
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: `text-xs font-bold truncate ${item.checked ? "text-emerald-200 line-through" : "text-white"}`,
+												children: item.name
+											}),
+											item.quantityHint && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-[11px] font-semibold text-sky-300 shrink-0 tabular-nums",
+												children: item.quantityHint
+											})
+										]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										onClick: () => onDeleteItem(item.id),
+										"aria-label": `Remover ${item.name}`,
+										className: "text-slate-500 hover:text-rose-400 p-1.5 rounded-lg shrink-0",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" })
+									})]
+								}, item.id))
+							})]
+						}, group.category))
+					})
+				]
+			})]
+		})
+	});
+};
 // src/components/FoodModals.tsx
 var EditLoggedFoodModal = ({ item, onClose, onSave }) => {
 	const [quantity, setQuantity] = (0, import_react.useState)("");
@@ -39993,12 +41662,13 @@ var CATEGORY_FILTERS = [
 		label: "Salvos"
 	}
 ];
-var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets, reminder, customFoods, favoriteMeals, waterPresets, supplements, pendingFoodSelection, onPendingFoodSelectionConsumed, closeModalsSignal, onHasOpenModalChange, onSaveSearchedFood, onUpdateCustomFood, onDeleteCustomFood, onAddWater, onResetWater, onUpdateWaterPresets, onAddSupplement, onRemoveSupplement, onToggleSupplementTaken, onToggleReminder, onChangeReminderInterval, onUpdateQuietHours, onRequestPushPermission, onTestReminder, onAddFood, onUpdateLoggedFood, onRemoveFood, onRequestClearTodayFoods, onCopyFromYesterday, onCopyMealFromDate, onSaveFavoriteMeal, onApplyFavoriteMeal, onDeleteFavoriteMeal }) => {
+var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets, reminder, customFoods, favoriteMeals, waterPresets, supplements, pendingFoodSelection, onPendingFoodSelectionConsumed, closeModalsSignal, onHasOpenModalChange, onSaveSearchedFood, onUpdateCustomFood, onDeleteCustomFood, onAddWater, onResetWater, onUpdateWaterPresets, onAddSupplement, onRemoveSupplement, onToggleSupplementTaken, onToggleReminder, onChangeReminderInterval, onUpdateQuietHours, onRequestPushPermission, onTestReminder, onAddFood, onAddMultipleFoods, onUpdateLoggedFood, onRemoveFood, onRequestClearTodayFoods, onCopyFromYesterday, onCopyMealFromDate, onSaveFavoriteMeal, onApplyFavoriteMeal, onDeleteFavoriteMeal, shoppingList, onGenerateAutoShoppingList, onToggleShoppingItem, onAddManualShoppingItem, onDeleteShoppingItem, onClearCheckedShoppingItems }) => {
 	const [customWater, setCustomWater] = (0, import_react.useState)("");
 	const [mealCategory, setMealCategory] = (0, import_react.useState)("Café da Manhã");
 	const [loggerMode, setLoggerMode] = (0, import_react.useState)("catalog");
 	const [loggerHighlighted, setLoggerHighlighted] = (0, import_react.useState)(false);
 	const foodLoggerRef = (0, import_react.useRef)(null);
+	const smartPhotoInputRef = (0, import_react.useRef)(null);
 	const highlightTimerRef = (0, import_react.useRef)(null);
 	const isCustomMode = loggerMode === "manual";
 	const [searchFilter, setSearchFilter] = (0, import_react.useState)("");
@@ -40008,6 +41678,11 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 	const [aiQuery, setAiQuery] = (0, import_react.useState)("");
 	const [aiSearching, setAiSearching] = (0, import_react.useState)(false);
 	const [aiStatus, setAiStatus] = (0, import_react.useState)(null);
+	const [smartMealText, setSmartMealText] = (0, import_react.useState)("");
+	const [smartImage, setSmartImage] = (0, import_react.useState)(null);
+	const [smartAnalyzing, setSmartAnalyzing] = (0, import_react.useState)(false);
+	const [smartStatus, setSmartStatus] = (0, import_react.useState)(null);
+	const [smartDetectedItems, setSmartDetectedItems] = (0, import_react.useState)([]);
 	const [editingLoggedItem, setEditingLoggedItem] = (0, import_react.useState)(null);
 	const [customFoodsOpen, setCustomFoodsOpen] = (0, import_react.useState)(false);
 	const [favoritesOpen, setFavoritesOpen] = (0, import_react.useState)(false);
@@ -40022,7 +41697,10 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 	const [waterReminderOpen, setWaterReminderOpen] = (0, import_react.useState)(false);
 	const [supplementsModalOpen, setSupplementsModalOpen] = (0, import_react.useState)(false);
 	const [compareModalOpen, setCompareModalOpen] = (0, import_react.useState)(false);
-	const hasAnyModalOpen = Boolean(editingLoggedItem || customFoodsOpen || favoritesOpen || savingFavoriteMeal || barcodeModalOpen || copyMealState.open || waterPresetsOpen || waterReminderOpen || supplementsModalOpen || compareModalOpen);
+	const [smartSuggestionsOpen, setSmartSuggestionsOpen] = (0, import_react.useState)(false);
+	const [recipeModalOpen, setRecipeModalOpen] = (0, import_react.useState)(false);
+	const [shoppingModalOpen, setShoppingModalOpen] = (0, import_react.useState)(false);
+	const hasAnyModalOpen = Boolean(editingLoggedItem || customFoodsOpen || favoritesOpen || savingFavoriteMeal || barcodeModalOpen || copyMealState.open || waterPresetsOpen || waterReminderOpen || supplementsModalOpen || compareModalOpen || smartSuggestionsOpen || recipeModalOpen || shoppingModalOpen);
 	(0, import_react.useEffect)(() => {
 		onHasOpenModalChange(hasAnyModalOpen);
 	}, [hasAnyModalOpen, onHasOpenModalChange]);
@@ -40041,6 +41719,9 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 		setWaterReminderOpen(false);
 		setSupplementsModalOpen(false);
 		setCompareModalOpen(false);
+		setSmartSuggestionsOpen(false);
+		setRecipeModalOpen(false);
+		setShoppingModalOpen(false);
 	}, [closeModalsSignal]);
 	const [customFoodName, setCustomFoodName] = (0, import_react.useState)("");
 	const [customBaseCal, setCustomBaseCal] = (0, import_react.useState)("150");
@@ -40150,6 +41831,8 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 		protGoalHit,
 		waterGoalHit
 	].filter(Boolean).length;
+	const streaks = (0, import_react.useMemo)(() => computeActiveStreaks(days, targets.waterTarget), [days, targets.waterTarget]);
+	const pendingShoppingCount = (0, import_react.useMemo)(() => shoppingList.filter((i) => !i.checked).length, [shoppingList]);
 	const handleSelectCatalog = (id) => {
 		setActiveAiFood(null);
 		setSelectedCatalogId(id);
@@ -40223,6 +41906,74 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 		setLoggerMode(mode);
 		if (mode !== "online") setActiveAiFood(null);
 		if (mode === "manual") setQuantity(customUnitType === "un" ? "1" : "100");
+	};
+	const handleSmartPhotoSelect = async (e) => {
+		const file = e.target.files?.[0];
+		e.target.value = "";
+		if (!file) return;
+		try {
+			const compressed = await compressMealImageFile(file);
+			setSmartImage(compressed);
+			setSmartStatus(null);
+		} catch {
+			setSmartStatus({
+				message: "Não foi possível ler essa foto. Tente outra imagem JPG ou PNG.",
+				type: "error"
+			});
+		}
+	};
+	const handleAnalyzeSmartMeal = async () => {
+		setSmartAnalyzing(true);
+		setSmartStatus({
+			message: smartImage ? "Analisando foto e descrição da refeição..." : "Interpretando descrição e estimando porções...",
+			type: "info"
+		});
+		const outcome = await analyzeMealInput({
+			text: smartMealText,
+			imagePayload: smartImage ? {
+				base64: smartImage.base64,
+				mimeType: smartImage.mimeType
+			} : null,
+			mealHint: mealCategory,
+			catalog: fullCatalog
+		});
+		setSmartAnalyzing(false);
+		if (outcome.errorMessage || outcome.items.length === 0) {
+			setSmartDetectedItems([]);
+			setSmartStatus({
+				message: outcome.errorMessage || "Não foi possível identificar itens nessa refeição. Tente detalhar um pouco mais.",
+				type: "error"
+			});
+			return;
+		}
+		setSmartDetectedItems(outcome.items);
+		setSmartStatus({
+			message: outcome.summary || `${outcome.items.length} ${outcome.items.length === 1 ? "item identificado" : "itens identificados"}. Confira e adicione abaixo!`,
+			type: "success"
+		});
+	};
+	const handleAddSmartItems = () => {
+		const chosen = smartDetectedItems.filter((item) => item.selected && item.quantity > 0);
+		if (chosen.length === 0) return;
+		const toAdd = chosen.map((item, idx) => ({
+			id: `food_smart_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+			meal: mealCategory,
+			name: item.name,
+			quantity: item.quantity,
+			unit: item.unit,
+			calories: Math.round(item.calories),
+			protein: Math.round(item.protein * 10) / 10,
+			carbs: Math.round(item.carbs * 10) / 10,
+			fat: Math.round(item.fat * 10) / 10
+		}));
+		onAddMultipleFoods(toAdd);
+		setSmartDetectedItems([]);
+		setSmartMealText("");
+		setSmartImage(null);
+		setSmartStatus({
+			message: `${toAdd.length} ${toAdd.length === 1 ? "item adicionado" : "itens adicionados"} em ${mealCategory}!`,
+			type: "success"
+		});
 	};
 	const handleAiSearch = async () => {
 		const query = aiQuery.trim();
@@ -40352,6 +42103,69 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "space-y-6",
 		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-3 sm:gap-5",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: `p-2 rounded-2xl border ${streaks.mealCurrentStreak > 0 ? "bg-orange-500/15 border-orange-500/35 text-orange-400" : "bg-slate-950 border-slate-800 text-slate-500"}`,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Flame, { className: "w-5 h-5" })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-sm font-extrabold text-white tabular-nums",
+									children: streaks.mealCurrentStreak > 0 ? `${streaks.mealCurrentStreak} ${streaks.mealCurrentStreak === 1 ? "dia seguido" : "dias seguidos"}` : "Comece sua sequência hoje"
+								}), streaks.mealBestStreak >= 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									className: "text-[10px] font-bold bg-slate-950 text-slate-300 border border-slate-800 px-2 py-0.5 rounded-lg tabular-nums",
+									children: [
+										"Recorde: ",
+										streaks.mealBestStreak,
+										"d"
+									]
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-slate-400",
+								children: streaks.mealTodayLogged ? "Hoje garantido · continua contando no seu histórico" : "Registre 1 refeição hoje para somar mais 1 dia"
+							})] })]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "hidden sm:block h-8 w-px bg-slate-800" }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex items-center gap-2 text-xs",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Droplets, { className: "w-4 h-4 text-sky-400 shrink-0" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-slate-300 font-semibold tabular-nums",
+								children: [
+									"Água na meta:",
+									" ",
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", {
+										className: "text-sky-300",
+										children: [
+											streaks.waterCurrentStreak,
+											" ",
+											streaks.waterCurrentStreak === 1 ? "dia seguido" : "dias seguidos"
+										]
+									})
+								]
+							})]
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-2 w-full sm:w-auto",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => setRecipeModalOpen(true),
+						className: "flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChefHat, { className: "w-3.5 h-3.5" }), " Criar Receita"]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						onClick: () => setShoppingModalOpen(true),
+						className: "flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShoppingBasket, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Lista de Compras", pendingShoppingCount > 0 ? ` (${pendingShoppingCount})` : ""] })]
+					})]
+				})]
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -40588,14 +42402,25 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 								if (suggestions.length === 0 && calDiff < -120) suggestions.push(`Você passou ${Math.abs(calDiff)} kcal da meta; priorize água e saladas leves até o fim do dia.`);
 								if (suggestions.length === 0) return null;
 								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-1",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-										className: "text-[11px] font-bold text-amber-300 flex items-center gap-1.5",
-										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lightbulb, { className: "w-3.5 h-3.5" }), "O que falta hoje em comida simples"]
-									}), suggestions.map((line, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-										className: "text-[11px] text-slate-300 leading-snug tabular-nums",
-										children: ["• ", line]
-									}, i))]
+									className: "mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center justify-between gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-[11px] font-bold text-amber-300 flex items-center gap-1.5",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Lightbulb, { className: "w-3.5 h-3.5" }), "O que falta hoje em comida simples"]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											onClick: () => setSmartSuggestionsOpen(true),
+											className: "inline-flex items-center gap-1 text-[11px] font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-lg transition whitespace-nowrap",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3 h-3" }), " Completar minha meta"]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "space-y-0.5",
+										children: suggestions.map((line, i) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+											className: "text-[11px] text-slate-300 leading-snug tabular-nums",
+											children: ["• ", line]
+										}, i))
+									})]
 								});
 							})()
 						]
@@ -40810,11 +42635,15 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 										})
 									}),
 									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "grid grid-cols-3 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl",
+										className: "grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl",
 										children: [
 											{
 												id: "catalog",
 												label: "Catálogo"
+											},
+											{
+												id: "smart",
+												label: "Texto / Foto"
 											},
 											{
 												id: "online",
@@ -40833,6 +42662,144 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 												children: tab.label
 											}, tab.id);
 										})
+									}),
+									loggerMode === "smart" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-3",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+													className: "text-xs font-bold text-emerald-400 flex items-center gap-1.5",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5" }), " Texto Livre ou Foto do Prato"]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "text-[11px] text-slate-400",
+													children: "Multi-itens"
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("textarea", {
+												rows: 3,
+												value: smartMealText,
+												onChange: (e) => setSmartMealText(e.target.value),
+												placeholder: "Ex: \"2 ovos mexidos, 1 pão francês com requeijão e 150 ml de café com leite\"",
+												className: "w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+												ref: smartPhotoInputRef,
+												type: "file",
+												accept: "image/jpeg,image/png,image/webp",
+												capture: "environment",
+												onChange: handleSmartPhotoSelect,
+												className: "hidden"
+											}),
+											smartImage && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex items-center justify-between gap-3 bg-slate-900 border border-slate-700 rounded-xl p-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+													className: "flex items-center gap-2.5 min-w-0",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+														src: smartImage.previewDataUrl,
+														alt: "Prévia da refeição",
+														className: "w-12 h-12 rounded-lg object-cover shrink-0 border border-slate-700"
+													}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+														className: "min-w-0",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-xs font-bold text-white truncate",
+															children: "Foto pronta para análise"
+														}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+															className: "text-[11px] text-slate-400",
+															children: "Toque em Analisar Refeição abaixo"
+														})]
+													})]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													onClick: () => setSmartImage(null),
+													"aria-label": "Remover foto",
+													className: "text-slate-400 hover:text-rose-400 p-1.5 rounded-lg shrink-0",
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X$2, { className: "w-4 h-4" })
+												})]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "flex flex-wrap sm:flex-nowrap gap-2",
+												children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													disabled: smartAnalyzing,
+													onClick: () => smartPhotoInputRef.current?.click(),
+													className: "bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-bold text-xs px-3 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: smartImage ? "Trocar Foto" : "Foto da Refeição" })]
+												}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+													type: "button",
+													disabled: smartAnalyzing,
+													onClick: handleAnalyzeSmartMeal,
+													className: "flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap",
+													children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Sparkles, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: smartAnalyzing ? "Analisando..." : "Analisar Refeição" })]
+												})]
+											}),
+											smartStatus && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+												className: `text-[11px] rounded-xl px-3 py-2 border leading-relaxed ${smartStatus.type === "success" ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-200" : smartStatus.type === "error" ? "bg-rose-950/60 border-rose-500/40 text-rose-200" : "bg-sky-950/60 border-sky-500/40 text-sky-200"}`,
+												children: smartStatus.message
+											}),
+											smartDetectedItems.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+												className: "space-y-2 pt-1",
+												children: [
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+														className: "text-[11px] font-bold text-slate-300 block",
+														children: "Itens detectados (desmarque se não quiser incluir algum):"
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+														className: "space-y-1.5 max-h-60 overflow-y-auto pr-0.5",
+														children: smartDetectedItems.map((det) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+															className: `flex items-center justify-between gap-2 rounded-xl px-3 py-2 border transition ${det.selected ? "bg-slate-900 border-emerald-500/35" : "bg-slate-900/40 border-slate-800 opacity-60"}`,
+															children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+																type: "button",
+																onClick: () => setSmartDetectedItems((prev) => prev.map((x) => x.id === det.id ? {
+																	...x,
+																	selected: !x.selected
+																} : x)),
+																className: "flex items-center gap-2 text-left min-w-0 flex-1",
+																children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+																	className: `w-4 h-4 rounded border flex items-center justify-center shrink-0 ${det.selected ? "bg-emerald-500 border-emerald-400 text-slate-950" : "bg-slate-950 border-slate-700 text-transparent"}`,
+																	children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, { className: "w-3 h-3" })
+																}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+																	className: "min-w-0",
+																	children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+																		className: "text-xs font-bold text-white truncate",
+																		children: det.name
+																	}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+																		className: "text-[10px] text-slate-400 tabular-nums",
+																		children: [
+																			det.quantity,
+																			det.unit === "un" ? " un." : det.unit,
+																			" · ",
+																			det.calories,
+																			" kcal · P:",
+																			" ",
+																			det.protein,
+																			"g · C: ",
+																			det.carbs,
+																			"g · G: ",
+																			det.fat,
+																			"g"
+																		]
+																	})]
+																})]
+															})
+														}, det.id))
+													}),
+													/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+														type: "button",
+														onClick: handleAddSmartItems,
+														disabled: !smartDetectedItems.some((i) => i.selected),
+														className: "w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs py-3 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5",
+														children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CirclePlus, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+															"Adicionar ",
+															smartDetectedItems.filter((i) => i.selected).length,
+															" itens em",
+															" ",
+															mealCategory
+														] })]
+													})
+												]
+											})
+										]
 									}),
 									loggerMode === "catalog" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 										className: "space-y-2",
@@ -40994,103 +42961,105 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 									})
 								]
 							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex flex-wrap items-center justify-between gap-2 mb-1",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
-										className: "block text-xs font-semibold text-slate-300",
-										children: qtyUnitLabel
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "flex flex-wrap gap-1",
-										children: (activeTemplate.quick || [
-											50,
-											100,
-											150
-										]).map((val) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+							loggerMode !== "smart" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center justify-between gap-2 mb-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+											className: "block text-xs font-semibold text-slate-300",
+											children: qtyUnitLabel
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "flex flex-wrap gap-1",
+											children: (activeTemplate.quick || [
+												50,
+												100,
+												150
+											]).map((val) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+												type: "button",
+												onClick: () => setQuantity(String(val)),
+												className: "text-[11px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-2 py-1 min-h-[30px] rounded-md transition tabular-nums",
+												children: activeTemplate.unit === "un" ? `${val}un` : `${val}${activeTemplate.unit}`
+											}, val))
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "flex flex-wrap gap-1.5 mb-2",
+										children: getHouseholdMeasures(activeTemplate.name, activeTemplate.unit).map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
 											type: "button",
-											onClick: () => setQuantity(String(val)),
-											className: "text-[11px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-2 py-1 min-h-[30px] rounded-md transition tabular-nums",
-											children: activeTemplate.unit === "un" ? `${val}un` : `${val}${activeTemplate.unit}`
-										}, val))
+											onClick: () => setQuantity(String(m.value)),
+											className: `text-[11px] font-semibold px-2.5 py-1 min-h-[30px] rounded-lg border transition tabular-nums ${Number(quantity) === m.value ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-300" : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"}`,
+											children: m.label
+										}, m.label))
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										required: true,
+										min: .5,
+										max: 3e3,
+										step: "any",
+										value: quantity,
+										onChange: (e) => setQuantity(e.target.value),
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})
+								] }),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "text-[11px] font-bold text-slate-400 block",
+										children: "Cálculo Automático do Item"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300 tabular-nums",
+										children: [
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-rose-400",
+												children: [
+													"Prot: ",
+													previewProt,
+													"g"
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-slate-600",
+												children: "·"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-amber-400",
+												children: [
+													"Carb: ",
+													previewCarb,
+													"g"
+												]
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "text-slate-600",
+												children: "·"
+											}),
+											/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+												className: "text-teal-400",
+												children: [
+													"Gord: ",
+													previewFat,
+													"g"
+												]
+											})
+										]
+									})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "text-right shrink-0",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-2xl font-black text-emerald-400 tabular-nums",
+											children: previewKcal
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs font-bold text-emerald-500 block leading-none",
+											children: "kcal"
+										})]
 									})]
 								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-									className: "flex flex-wrap gap-1.5 mb-2",
-									children: getHouseholdMeasures(activeTemplate.name, activeTemplate.unit).map((m) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-										type: "button",
-										onClick: () => setQuantity(String(m.value)),
-										className: `text-[11px] font-semibold px-2.5 py-1 min-h-[30px] rounded-lg border transition tabular-nums ${Number(quantity) === m.value ? "bg-emerald-500/20 border-emerald-500/45 text-emerald-300" : "bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white"}`,
-										children: m.label
-									}, m.label))
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-									type: "number",
-									required: true,
-									min: .5,
-									max: 3e3,
-									step: "any",
-									value: quantity,
-									onChange: (e) => setQuantity(e.target.value),
-									className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "submit",
+									className: "w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CirclePlus, { className: "w-4 h-4" }), " Adicionar Alimento à Refeição"]
 								})
-							] }),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "text-[11px] font-bold text-slate-400 block",
-									children: "Cálculo Automático do Item"
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300 tabular-nums",
-									children: [
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-rose-400",
-											children: [
-												"Prot: ",
-												previewProt,
-												"g"
-											]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-slate-600",
-											children: "·"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-amber-400",
-											children: [
-												"Carb: ",
-												previewCarb,
-												"g"
-											]
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-											className: "text-slate-600",
-											children: "·"
-										}),
-										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
-											className: "text-teal-400",
-											children: [
-												"Gord: ",
-												previewFat,
-												"g"
-											]
-										})
-									]
-								})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-									className: "text-right shrink-0",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-2xl font-black text-emerald-400 tabular-nums",
-										children: previewKcal
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-										className: "text-xs font-bold text-emerald-500 block leading-none",
-										children: "kcal"
-									})]
-								})]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-								type: "submit",
-								className: "w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CirclePlus, { className: "w-4 h-4" }), " Adicionar Alimento à Refeição"]
-							})
+							] })
 						]
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -41330,6 +43299,35 @@ var DashboardTab = ({ selectedDate, dayData, days, yesterdayFoodsCount, targets,
 					setQuantity(String(qty));
 					scrollToFoodLogger();
 				}
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SmartMacroSuggestionsModal, {
+				open: smartSuggestionsOpen,
+				defaultMeal: mealCategory,
+				remKcal: calDiff,
+				remProt: targets.proteinGrams - totals.prot,
+				remCarb: targets.carbGrams - totals.carb,
+				remFat: targets.fatGrams - totals.fat,
+				catalog: fullCatalog,
+				onClose: () => setSmartSuggestionsOpen(false),
+				onAddItems: (items) => onAddMultipleFoods(items)
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RecipeBuilderModal, {
+				open: recipeModalOpen,
+				catalog: fullCatalog,
+				defaultMeal: mealCategory,
+				onClose: () => setRecipeModalOpen(false),
+				onSaveRecipeFood: onSaveSearchedFood,
+				onLogPortionNow: onAddFood
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ShoppingListModal, {
+				open: shoppingModalOpen,
+				items: shoppingList,
+				onClose: () => setShoppingModalOpen(false),
+				onGenerateAuto: onGenerateAutoShoppingList,
+				onToggleItem: onToggleShoppingItem,
+				onAddManualItem: onAddManualShoppingItem,
+				onDeleteItem: onDeleteShoppingItem,
+				onClearChecked: onClearCheckedShoppingItems
 			})
 		]
 	});
@@ -42034,8 +44032,154 @@ var MobileNav = ({ activeTab, onSelectTab }) => {
 		})
 	});
 };
+// src/components/EmailAuthPanel.tsx
+var EmailAuthPanel = ({ busy, pendingVerificationEmail, defaultName = "", onEmailSignIn, onEmailSignUp, onCheckEmailVerified, onResendVerification, onSendPasswordReset, onSignOutPending }) => {
+	const [mode, setMode] = (0, import_react.useState)("login");
+	const [displayName, setDisplayName] = (0, import_react.useState)(defaultName);
+	const [email, setEmail] = (0, import_react.useState)("");
+	const [password, setPassword] = (0, import_react.useState)("");
+	const [showPassword, setShowPassword] = (0, import_react.useState)(false);
+	if (pendingVerificationEmail !== null) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "bg-amber-950/35 border border-amber-500/35 rounded-2xl p-4 space-y-3",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-start gap-2.5",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "p-2 rounded-xl bg-amber-500/15 text-amber-300 shrink-0",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-4 h-4" })
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "min-w-0 flex-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-xs font-extrabold text-amber-200",
+					children: "Confirme seu e-mail para ativar a nuvem"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "text-[11px] text-slate-300 mt-1 leading-relaxed",
+					children: [
+						"Enviamos um link de confirmação para",
+						" ",
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("strong", {
+							className: "text-white break-all",
+							children: pendingVerificationEmail || "seu e-mail"
+						}),
+						". Abra o link (confira também o Spam) e toque no botão abaixo."
+					]
+				})]
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col gap-2",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				disabled: busy,
+				onClick: onCheckEmailVerified,
+				className: "w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CircleCheck, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: busy ? "Verificando..." : "Já confirmei meu e-mail" })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "grid grid-cols-2 gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					disabled: busy,
+					onClick: onResendVerification,
+					className: "inline-flex items-center justify-center gap-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 font-bold text-xs px-3 py-2 min-h-[38px] rounded-xl transition",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Reenviar link" })]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+					type: "button",
+					disabled: busy,
+					onClick: onSignOutPending,
+					className: "inline-flex items-center justify-center gap-1.5 bg-slate-950 hover:bg-slate-800 disabled:opacity-60 text-slate-300 border border-slate-800 font-semibold text-xs px-3 py-2 min-h-[38px] rounded-xl transition",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogOut, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Trocar conta" })]
+				})]
+			})]
+		})]
+	});
+	const handleSubmit = (e) => {
+		e.preventDefault();
+		if (mode === "register") onEmailSignUp(email, password, displayName);
+		else onEmailSignIn(email, password);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "bg-slate-950/75 border border-slate-800 rounded-2xl p-4 space-y-3",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				onClick: () => setMode("login"),
+				className: `inline-flex items-center justify-center gap-1.5 py-2 min-h-[38px] rounded-lg text-xs font-extrabold transition ${mode === "login" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogIn, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Já tenho conta" })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+				type: "button",
+				onClick: () => setMode("register"),
+				className: `inline-flex items-center justify-center gap-1.5 py-2 min-h-[38px] rounded-lg text-xs font-extrabold transition ${mode === "register" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white"}`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Criar conta" })]
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+			onSubmit: handleSubmit,
+			className: "space-y-3",
+			children: [
+				mode === "register" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-slate-300 mb-1",
+					children: "Seu nome (opcional)"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "text",
+					maxLength: 80,
+					value: displayName,
+					onChange: (e) => setDisplayName(e.target.value),
+					placeholder: "Ex: Maria Silva",
+					className: "w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 min-h-[42px] text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+					className: "block text-[11px] font-semibold text-slate-300 mb-1",
+					children: "E-mail"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					type: "email",
+					required: true,
+					autoComplete: "email",
+					value: email,
+					onChange: (e) => setEmail(e.target.value),
+					placeholder: "seuemail@exemplo.com",
+					className: "w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 min-h-[42px] text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex items-center justify-between mb-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+						className: "block text-[11px] font-semibold text-slate-300",
+						children: ["Senha ", mode === "register" ? "(mínimo 6 caracteres)" : ""]
+					}), mode === "login" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+						type: "button",
+						disabled: busy,
+						onClick: () => void onSendPasswordReset(email),
+						className: "text-[11px] font-semibold text-sky-400 hover:text-sky-300 inline-flex items-center gap-1 transition",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KeyRound, { className: "w-3 h-3" }), " Esqueci minha senha"]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "relative",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						type: showPassword ? "text" : "password",
+						required: true,
+						minLength: 6,
+						autoComplete: mode === "register" ? "new-password" : "current-password",
+						value: password,
+						onChange: (e) => setPassword(e.target.value),
+						placeholder: "••••••••",
+						className: "w-full bg-slate-900 border border-slate-800 rounded-xl pl-3 pr-10 py-2 min-h-[42px] text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setShowPassword((prev) => !prev),
+						"aria-label": showPassword ? "Ocultar senha" : "Mostrar senha",
+						className: "absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-200 transition",
+						children: showPassword ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EyeOff, { className: "w-4 h-4" }) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eye, { className: "w-4 h-4" })
+					})]
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "submit",
+					disabled: busy,
+					className: "w-full inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition",
+					children: mode === "register" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserPlus, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: busy ? "Criando conta..." : "Criar conta e salvar na nuvem" })] }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LogIn, { className: "w-4 h-4" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: busy ? "Entrando..." : "Entrar com E-mail e Senha" })] })
+				})
+			]
+		})]
+	});
+};
 // src/components/OnboardingScreen.tsx
-var OnboardingScreen = ({ onComplete, onGoogleSignIn, googleSigningIn = false }) => {
+var OnboardingScreen = ({ onComplete, onGoogleSignIn, onEmailSignIn, onEmailSignUp, onCheckEmailVerified, onResendVerification, onSendPasswordReset, onSignOutPending, pendingVerificationEmail = null, googleSigningIn = false }) => {
 	const [name, setName] = (0, import_react.useState)("");
 	const [sex, setSex] = (0, import_react.useState)("male");
 	const [age, setAge] = (0, import_react.useState)("");
@@ -42043,6 +44187,7 @@ var OnboardingScreen = ({ onComplete, onGoogleSignIn, googleSigningIn = false })
 	const [height, setHeight] = (0, import_react.useState)("");
 	const [activity, setActivity] = (0, import_react.useState)("1.55");
 	const [goal, setGoal] = (0, import_react.useState)("maintain");
+	const [showEmailAuth, setShowEmailAuth] = (0, import_react.useState)(false);
 	const previewTargets = (0, import_react.useMemo)(() => {
 		const w = Number(weight);
 		const h = Number(height);
@@ -42119,20 +44264,42 @@ var OnboardingScreen = ({ onComplete, onGoogleSignIn, googleSigningIn = false })
 						children: "Informe seus dados iniciais para calcularmos suas metas diárias."
 					})] })]
 				}),
-				onGoogleSignIn && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-xs font-bold text-white",
-						children: "Já salvou seus dados na nuvem?"
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-						className: "text-[11px] text-slate-400",
-						children: "Entre com sua conta Google para restaurar seu histórico."
-					})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-						type: "button",
-						disabled: googleSigningIn,
-						onClick: onGoogleSignIn,
-						className: "bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap",
-						children: googleSigningIn ? "Conectando..." : "Entrar com Google"
+				(onGoogleSignIn || onEmailSignIn) && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-3",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center justify-between gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs font-bold text-white",
+							children: "Já salvou seus dados na nuvem?"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-[11px] text-slate-400",
+							children: "Entre com E-mail/Senha ou Google para restaurar seu histórico."
+						})] }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center gap-2",
+							children: [onEmailSignIn && pendingVerificationEmail === null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: googleSigningIn,
+								onClick: () => setShowEmailAuth((v) => !v),
+								className: `inline-flex items-center gap-1.5 font-bold text-xs px-3 py-2 min-h-[40px] rounded-xl border transition whitespace-nowrap ${showEmailAuth ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/35" : "bg-slate-800 hover:bg-slate-700 text-white border-slate-700"}`,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Mail, { className: "w-3.5 h-3.5" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "E-mail e Senha" })]
+							}), onGoogleSignIn && pendingVerificationEmail === null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+								type: "button",
+								disabled: googleSigningIn,
+								onClick: onGoogleSignIn,
+								className: "bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap",
+								children: googleSigningIn ? "Conectando..." : "Entrar com Google"
+							})]
+						})]
+					}), (showEmailAuth || pendingVerificationEmail !== null) && onEmailSignIn && onEmailSignUp && onCheckEmailVerified && onResendVerification && onSendPasswordReset && onSignOutPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmailAuthPanel, {
+						busy: googleSigningIn,
+						pendingVerificationEmail,
+						defaultName: name,
+						onEmailSignIn,
+						onEmailSignUp,
+						onCheckEmailVerified,
+						onResendVerification,
+						onSendPasswordReset,
+						onSignOutPending
 					})]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
@@ -42276,7 +44443,7 @@ var OnboardingScreen = ({ onComplete, onGoogleSignIn, googleSigningIn = false })
 	});
 };
 // src/components/ProfileTab.tsx
-var ProfileTab = ({ profile, achievements, totalTrackedDays, totalCustomFoods, totalFavoriteMeals, cloudUser, cloudSyncStatus, cloudLastSyncedLabel, cloudAuthBusy, onGoogleSignIn, onGoogleSignOut, onForceCloudSync, onSaveProfile, onExportBackup, onImportBackupJson, onRequestResetAll }) => {
+var ProfileTab = ({ profile, achievements, totalTrackedDays, totalCustomFoods, totalFavoriteMeals, cloudUser, pendingVerificationEmail, cloudSyncStatus, cloudLastSyncedLabel, cloudAuthBusy, onGoogleSignIn, onEmailSignIn, onEmailSignUp, onCheckEmailVerified, onResendVerification, onSendPasswordReset, onGoogleSignOut, onForceCloudSync, onSaveProfile, onExportBackup, onImportBackupJson, onRequestResetAll }) => {
 	const [isEditing, setIsEditing] = (0, import_react.useState)(false);
 	const fileInputRef = (0, import_react.useRef)(null);
 	const [name, setName] = (0, import_react.useState)(profile.name);
@@ -42684,10 +44851,10 @@ var ProfileTab = ({ profile, achievements, totalTrackedDays, totalCustomFoods, t
 							className: "min-w-0 flex-1",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
 								className: "text-base font-extrabold text-white",
-								children: "Conta Google e Nuvem"
+								children: "Conta na Nuvem e Sincronização"
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "text-xs text-slate-400 mt-0.5 leading-relaxed",
-								children: cloudUser ? "Seus dados ficam salvos na sua conta e sincronizam automaticamente." : "Entre com Google para manter seus registros seguros e sincronizados entre aparelhos."
+								children: cloudUser ? "Seus dados ficam salvos na sua conta e sincronizam automaticamente." : "Entre com E-mail e Senha (Web e APK) ou Google para manter seus registros seguros na nuvem."
 							})]
 						})]
 					}), cloudUser ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -42696,7 +44863,7 @@ var ProfileTab = ({ profile, achievements, totalTrackedDays, totalCustomFoods, t
 							className: "bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex items-center gap-3",
 							children: [cloudUser.photoURL ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 								src: cloudUser.photoURL,
-								alt: cloudUser.displayName || "Conta Google",
+								alt: cloudUser.displayName || "Conta conectada",
 								className: "w-10 h-10 rounded-full object-cover border border-emerald-500/40 shrink-0",
 								referrerPolicy: "no-referrer"
 							}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
@@ -42736,39 +44903,60 @@ var ProfileTab = ({ profile, achievements, totalTrackedDays, totalCustomFoods, t
 							})]
 						})]
 					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-2.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-							type: "button",
-							disabled: cloudAuthBusy,
-							onClick: onGoogleSignIn,
-							className: "w-full inline-flex items-center justify-center gap-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
-								className: "w-4 h-4 shrink-0",
-								viewBox: "0 0 24 24",
-								"aria-hidden": "true",
+						className: "space-y-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmailAuthPanel, {
+							busy: cloudAuthBusy,
+							pendingVerificationEmail,
+							defaultName: profile.name,
+							onEmailSignIn,
+							onEmailSignUp,
+							onCheckEmailVerified,
+							onResendVerification,
+							onSendPasswordReset,
+							onSignOutPending: onGoogleSignOut
+						}), pendingVerificationEmail === null && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2 text-[11px] text-slate-500",
 								children: [
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-										fill: "#4285F4",
-										d: "M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-										fill: "#34A853",
-										d: "M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-										fill: "#FBBC05",
-										d: "M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-									}),
-									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
-										fill: "#EA4335",
-										d: "M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-									})
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "flex-1 h-px bg-slate-800" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "ou entre com Google" }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: "flex-1 h-px bg-slate-800" })
 								]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: cloudAuthBusy ? "Conectando ao Google..." : "Entrar com Google" })]
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-							className: "text-[11px] text-slate-400 leading-relaxed",
-							children: "Ao entrar, seus dados salvos neste aparelho são combinados e enviados com segurança para sua conta."
-						})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "button",
+								disabled: cloudAuthBusy,
+								onClick: onGoogleSignIn,
+								className: "w-full inline-flex items-center justify-center gap-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+									className: "w-4 h-4 shrink-0",
+									viewBox: "0 0 24 24",
+									"aria-hidden": "true",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											fill: "#4285F4",
+											d: "M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											fill: "#34A853",
+											d: "M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											fill: "#FBBC05",
+											d: "M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+											fill: "#EA4335",
+											d: "M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+										})
+									]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: cloudAuthBusy ? "Conectando ao Google..." : "Entrar com Google" })]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-[11px] text-slate-400 leading-relaxed",
+								children: "Ao entrar, seus dados deste aparelho são combinados e salvos com segurança na sua conta."
+							})
+						] })]
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4",
@@ -55901,7 +58089,7 @@ function formatShortDateBR(isoDate) {
 	if (parts.length !== 3) return isoDate;
 	return `${parts[2]}/${parts[1]}`;
 }
-var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, targetWeight, onUpdateTargetWeight, onAddWeightLog, onDeleteWeightLog, onOpenDay, onFeedback }) => {
+var WeightTab = ({ weightLogs, bodyMeasurements, days, targets, profile, supplements, heightCm, targetWeight, onUpdateTargetWeight, onAddWeightLog, onDeleteWeightLog, onAddBodyMeasurement, onDeleteBodyMeasurement, onOpenDay, onFeedback }) => {
 	const [subView, setSubView] = (0, import_react.useState)("charts");
 	const [selectedMonth, setSelectedMonth] = (0, import_react.useState)(() => getTodayISO().slice(0, 7));
 	const [exportMode, setExportMode] = (0, import_react.useState)("save_and_share");
@@ -55913,6 +58101,14 @@ var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, ta
 	const [periodDays, setPeriodDays] = (0, import_react.useState)(14);
 	const [editingTarget, setEditingTarget] = (0, import_react.useState)(false);
 	const [targetWeightInput, setTargetWeightInput] = (0, import_react.useState)(targetWeight ? String(targetWeight) : "");
+	const [measDate, setMeasDate] = (0, import_react.useState)(getTodayISO());
+	const [waistCm, setWaistCm] = (0, import_react.useState)("");
+	const [abdomenCm, setAbdomenCm] = (0, import_react.useState)("");
+	const [hipCm, setHipCm] = (0, import_react.useState)("");
+	const [chestCm, setChestCm] = (0, import_react.useState)("");
+	const [armCm, setArmCm] = (0, import_react.useState)("");
+	const [thighCm, setThighCm] = (0, import_react.useState)("");
+	const [measNote, setMeasNote] = (0, import_react.useState)("");
 	(0, import_react.useEffect)(() => {
 		setTargetWeightInput(targetWeight ? String(targetWeight) : "");
 	}, [targetWeight]);
@@ -55927,6 +58123,8 @@ var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, ta
 	const chartRef = (0, import_react.useRef)(null);
 	const nutritionCanvasRef = (0, import_react.useRef)(null);
 	const nutritionChartRef = (0, import_react.useRef)(null);
+	const measCanvasRef = (0, import_react.useRef)(null);
+	const measChartRef = (0, import_react.useRef)(null);
 	const dailySummaryList = (0, import_react.useMemo)(() => {
 		return getRecentDatesISO(periodDays).map((iso) => {
 			const day = days[iso];
@@ -56106,6 +58304,74 @@ var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, ta
 		selectedMetric,
 		subView
 	]);
+	const sortedMeasurements = (0, import_react.useMemo)(() => bodyMeasurements.slice().sort((a, b) => a.date.localeCompare(b.date)), [bodyMeasurements]);
+	(0, import_react.useEffect)(() => {
+		if (subView !== "measurements") return;
+		const canvas = measCanvasRef.current;
+		if (!canvas) return;
+		if (measChartRef.current) measChartRef.current.destroy();
+		if (sortedMeasurements.length === 0) return;
+		measChartRef.current = new auto_default(canvas, {
+			type: "line",
+			data: {
+				labels: sortedMeasurements.map((m) => formatDateBR(m.date)),
+				datasets: [
+					{
+						label: "Cintura (cm)",
+						data: sortedMeasurements.map((m) => m.waistCm ?? null),
+						borderColor: "#10b981",
+						backgroundColor: "rgba(16, 185, 129, 0.15)",
+						tension: .3,
+						spanGaps: true,
+						pointRadius: 4
+					},
+					{
+						label: "Abdômen (cm)",
+						data: sortedMeasurements.map((m) => m.abdomenCm ?? null),
+						borderColor: "#f59e0b",
+						backgroundColor: "rgba(245, 158, 11, 0.15)",
+						tension: .3,
+						spanGaps: true,
+						pointRadius: 4
+					},
+					{
+						label: "Quadril (cm)",
+						data: sortedMeasurements.map((m) => m.hipCm ?? null),
+						borderColor: "#38bdf8",
+						backgroundColor: "rgba(56, 189, 248, 0.15)",
+						tension: .3,
+						spanGaps: true,
+						pointRadius: 4
+					}
+				]
+			},
+			options: {
+				responsive: true,
+				maintainAspectRatio: false,
+				plugins: { legend: { labels: {
+					color: "#cbd5e1",
+					boxWidth: 16,
+					font: { size: 11 }
+				} } },
+				scales: {
+					x: {
+						ticks: { color: "#94a3b8" },
+						grid: { color: "rgba(148,163,184,0.1)" }
+					},
+					y: {
+						ticks: { color: "#94a3b8" },
+						grid: { color: "rgba(148,163,184,0.1)" }
+					}
+				}
+			}
+		});
+		return () => {
+			if (measChartRef.current) {
+				measChartRef.current.destroy();
+				measChartRef.current = null;
+			}
+		};
+	}, [sortedMeasurements, subView]);
 	const latest = weightLogs[weightLogs.length - 1];
 	const first = weightLogs[0];
 	let deltaSummary = "Registre novas pesagens para acompanhar a tendência";
@@ -56171,28 +58437,318 @@ var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, ta
 			setExportingMonthly(null);
 		}
 	};
+	const parseOptCm = (raw) => {
+		const trimmed = raw.trim();
+		if (!trimmed) return void 0;
+		const n = Number(trimmed);
+		if (!Number.isFinite(n) || n < 15 || n > 280) return void 0;
+		return Math.round(n * 10) / 10;
+	};
+	const handleSubmitMeasurement = (e) => {
+		e.preventDefault();
+		const waistVal = parseOptCm(waistCm);
+		const abdomenVal = parseOptCm(abdomenCm);
+		const hipVal = parseOptCm(hipCm);
+		const chestVal = parseOptCm(chestCm);
+		const armVal = parseOptCm(armCm);
+		const thighVal = parseOptCm(thighCm);
+		if (waistVal === void 0 && abdomenVal === void 0 && hipVal === void 0 && chestVal === void 0 && armVal === void 0 && thighVal === void 0) {
+			onFeedback("Medida necessária", "Informe pelo menos uma circunferência válida (15 a 280 cm).");
+			return;
+		}
+		onAddBodyMeasurement({
+			id: `meas_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+			date: measDate || getTodayISO(),
+			note: measNote.trim().slice(0, 160),
+			...waistVal !== void 0 ? { waistCm: waistVal } : {},
+			...abdomenVal !== void 0 ? { abdomenCm: abdomenVal } : {},
+			...hipVal !== void 0 ? { hipCm: hipVal } : {},
+			...chestVal !== void 0 ? { chestCm: chestVal } : {},
+			...armVal !== void 0 ? { armCm: armVal } : {},
+			...thighVal !== void 0 ? { thighCm: thighVal } : {}
+		});
+		setWaistCm("");
+		setAbdomenCm("");
+		setHipCm("");
+		setChestCm("");
+		setArmCm("");
+		setThighCm("");
+		setMeasNote("");
+	};
+	const latestWaistEntry = [...sortedMeasurements].reverse().find((m) => typeof m.waistCm === "number");
+	const rceValue = latestWaistEntry?.waistCm && heightCm > 0 ? Math.round(latestWaistEntry.waistCm / heightCm * 100) / 100 : null;
+	const rceStatus = rceValue === null ? null : rceValue < .5 ? {
+		label: "Faixa Ideal (< 0,50)",
+		desc: "Cintura proporcional à estatura — menor risco cardiometabólico.",
+		cls: "bg-emerald-500/15 text-emerald-300 border-emerald-500/35"
+	} : rceValue < .55 ? {
+		label: "Atenção (0,50 – 0,54)",
+		desc: "Leve acúmulo abdominal. Foco em déficit moderado, proteína e passos diários.",
+		cls: "bg-amber-500/15 text-amber-300 border-amber-500/35"
+	} : {
+		label: "Elevado (≥ 0,55)",
+		desc: "Acompanhe a redução da cintura ao longo das semanas junto com sua meta calórica.",
+		cls: "bg-rose-500/15 text-rose-300 border-rose-500/35"
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		className: "space-y-6",
 		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 			className: "flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl p-2 border border-slate-800",
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "grid grid-cols-2 gap-1.5 w-full sm:w-auto",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: () => setSubView("charts"),
-					className: `px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${subView === "charts" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white hover:bg-slate-800/70"}`,
-					children: "Gráficos & Pesos"
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
-					type: "button",
-					onClick: () => setSubView("monthly"),
-					className: `px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${subView === "monthly" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white hover:bg-slate-800/70"}`,
-					children: "Relatório Mensal"
-				})]
+				className: "grid grid-cols-3 gap-1.5 w-full sm:w-auto",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setSubView("charts"),
+						className: `px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${subView === "charts" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white hover:bg-slate-800/70"}`,
+						children: "Gráficos & Pesos"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setSubView("measurements"),
+						className: `px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${subView === "measurements" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white hover:bg-slate-800/70"}`,
+						children: "Medidas Corporais"
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+						type: "button",
+						onClick: () => setSubView("monthly"),
+						className: `px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${subView === "monthly" ? "bg-emerald-500 text-slate-950" : "text-slate-300 hover:text-white hover:bg-slate-800/70"}`,
+						children: "Relatório Mensal"
+					})
+				]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-				className: "text-[11px] text-slate-400 px-2 hidden sm:inline",
-				children: subView === "charts" ? "Acompanhe semanas, consumo diário e registre seu peso" : "Resumo completo do mês pronto para salvar ou compartilhar"
+				className: "text-[11px] text-slate-400 px-2 hidden lg:inline",
+				children: subView === "charts" ? "Acompanhe semanas, consumo diário e registre seu peso" : subView === "measurements" ? "Circunferências corporais e Relação Cintura-Estatura (RCE)" : "Resumo completo do mês pronto para salvar ou compartilhar"
 			})]
-		}), subView === "monthly" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+		}), subView === "measurements" ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "grid grid-cols-1 lg:grid-cols-12 gap-6 items-start",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "lg:col-span-5 bg-slate-900 rounded-3xl p-6 border border-slate-800",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+						className: "text-base font-bold text-white mb-1 flex items-center gap-2",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Ruler, { className: "w-5 h-5 text-emerald-400" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: "Registrar Medidas (cm)" })]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-xs text-slate-400 mb-5",
+						children: "Preencha apenas as regiões que desejar acompanhar hoje."
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("form", {
+						onSubmit: handleSubmitMeasurement,
+						className: "space-y-4",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-slate-300 mb-1",
+								children: "Data da Medição"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThemedDatePicker, {
+								title: "Data da Medição",
+								ariaLabel: "Data da Medição",
+								value: measDate,
+								onChange: setMeasDate,
+								markedDates: new Set(bodyMeasurements.map((m) => m.date))
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-2 gap-3",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Cintura (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: waistCm,
+										onChange: (e) => setWaistCm(e.target.value),
+										placeholder: "Ex: 82.0",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Abdômen (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: abdomenCm,
+										onChange: (e) => setAbdomenCm(e.target.value),
+										placeholder: "Ex: 86.5",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Quadril (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: hipCm,
+										onChange: (e) => setHipCm(e.target.value),
+										placeholder: "Ex: 98.0",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Tórax (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: chestCm,
+										onChange: (e) => setChestCm(e.target.value),
+										placeholder: "Ex: 101.0",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Braço (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: armCm,
+										onChange: (e) => setArmCm(e.target.value),
+										placeholder: "Ex: 34.5",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+										className: "block text-xs font-semibold text-slate-300 mb-1",
+										children: "Coxa (cm)"
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+										type: "number",
+										step: "0.1",
+										min: 15,
+										max: 280,
+										value: thighCm,
+										onChange: (e) => setThighCm(e.target.value),
+										placeholder: "Ex: 56.0",
+										className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+									})] })
+								]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+								className: "block text-xs font-semibold text-slate-300 mb-1",
+								children: "Observação (opcional)"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "text",
+								maxLength: 160,
+								value: measNote,
+								onChange: (e) => setMeasNote(e.target.value),
+								placeholder: "Ex: Avaliação quinzenal",
+								className: "w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[42px] text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+							})] }),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+								type: "submit",
+								className: "w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Plus, { className: "w-4 h-4" }), " Salvar Medidas"]
+							})
+						]
+					})
+				]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "lg:col-span-7 space-y-6",
+				children: [
+					rceValue !== null && rceStatus && latestWaistEntry && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: `rounded-3xl p-5 border space-y-2 ${rceStatus.cls}`,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-xs font-extrabold uppercase tracking-wider",
+								children: "Relação Cintura-Estatura (RCE)"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "text-lg font-black tabular-nums",
+								children: [
+									rceValue.toFixed(2),
+									" · ",
+									rceStatus.label
+								]
+							})]
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+							className: "text-xs opacity-90 leading-relaxed",
+							children: [
+								"Calculada com cintura de ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [latestWaistEntry.waistCm?.toFixed(1), " cm"] }),
+								" e altura de",
+								" ",
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [heightCm, " cm"] }),
+								". ",
+								rceStatus.desc
+							]
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-slate-900 rounded-3xl p-6 border border-slate-800",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2 mb-4",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+								className: "text-base font-bold text-white",
+								children: "Evolução das Circunferências"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-400 mt-0.5",
+								children: "Cintura, abdômen e quadril em centímetros ao longo do tempo."
+							})] })
+						}), sortedMeasurements.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "h-52 flex items-center justify-center text-center bg-slate-950/50 border border-slate-800 rounded-2xl p-4",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "text-xs text-slate-400 max-w-sm",
+								children: "Registre sua primeira medição ao lado para visualizar o gráfico comparativo de cintura, abdômen e quadril."
+							})
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "h-60 w-full",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", { ref: measCanvasRef })
+						})]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "bg-slate-900 rounded-3xl p-6 border border-slate-800",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+							className: "text-base font-bold text-white mb-4",
+							children: "Histórico de Medidas"
+						}), sortedMeasurements.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-xs text-slate-400",
+							children: "Nenhuma medida corporal registrada ainda."
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "divide-y divide-slate-800",
+							children: sortedMeasurements.slice().reverse().map((item) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "py-3 flex items-start justify-between gap-3",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "min-w-0 space-y-1",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs font-extrabold text-emerald-400 tabular-nums",
+											children: formatDateBR(item.date)
+										}), item.note && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "text-xs text-slate-400",
+											children: ["· ", item.note]
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex flex-wrap gap-2 text-xs text-slate-200 tabular-nums",
+										children: [
+											item.waistCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Cintura: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.waistCm.toFixed(1), " cm"] })] }),
+											item.abdomenCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Abdômen: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.abdomenCm.toFixed(1), " cm"] })] }),
+											item.hipCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Quadril: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.hipCm.toFixed(1), " cm"] })] }),
+											item.chestCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Tórax: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.chestCm.toFixed(1), " cm"] })] }),
+											item.armCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Braço: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.armCm.toFixed(1), " cm"] })] }),
+											item.thighCm !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: ["Coxa: ", /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("strong", { children: [item.thighCm.toFixed(1), " cm"] })] })
+										]
+									})]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+									type: "button",
+									onClick: () => onDeleteBodyMeasurement(item.id),
+									"aria-label": "Excluir medição",
+									className: "text-slate-400 hover:text-rose-400 transition min-h-[36px] px-2 shrink-0 inline-flex items-center gap-1 text-xs",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, { className: "w-3.5 h-3.5" }), " Excluir"]
+								})]
+							}, item.id))
+						})]
+					})
+				]
+			})]
+		}) : subView === "monthly" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 			className: "space-y-6",
 			children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-5",
@@ -56990,6 +59546,22 @@ var WeightTab = ({ weightLogs, days, targets, profile, supplements, heightCm, ta
 	});
 };
 // node_modules/@firebase/util/dist/postinstall.mjs
+/**
+* @license
+* Copyright 2025 Google LLC
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
 var getDefaultsFromPostinstall = () => void 0;
 // node_modules/@firebase/util/dist/index.esm.js
 /**
@@ -62318,6 +64890,15 @@ async function linkEmailPassword(auth, request) {
 async function signInWithPassword(auth, request) {
 	return _performSignInRequest(auth, "POST", "/v1/accounts:signInWithPassword", _addTidIfNecessary(auth, request));
 }
+async function sendOobCode(auth, request) {
+	return _performApiRequest(auth, "POST", "/v1/accounts:sendOobCode", _addTidIfNecessary(auth, request));
+}
+async function sendEmailVerification$1(auth, request) {
+	return sendOobCode(auth, request);
+}
+async function sendPasswordResetEmail$1(auth, request) {
+	return sendOobCode(auth, request);
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63465,6 +66046,9 @@ TwitterAuthProvider.PROVIDER_ID = "twitter.com";
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+async function signUp(auth, request) {
+	return _performSignInRequest(auth, "POST", "/v1/accounts:signUp", _addTidIfNecessary(auth, request));
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63663,21 +66247,22 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 	return userCredential;
 }
 /**
-* @license
-* Copyright 2020 Google LLC
+* Asynchronously signs in with the given credentials.
 *
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
+* @remarks
+* An {@link AuthProvider} can be used to generate the credential.
 *
-*   http://www.apache.org/licenses/LICENSE-2.0
+* This method is not supported by {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
 *
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
+* @param auth - The {@link Auth} instance.
+* @param credential - The auth credential.
+*
+* @public
 */
+async function signInWithCredential(auth, credential) {
+	return _signInWithCredential(_castAuth(auth), credential);
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63742,6 +66327,169 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+function _setActionCodeSettingsOnRequest(auth, request, actionCodeSettings) {
+	_assert(actionCodeSettings.url?.length > 0, auth, "invalid-continue-uri");
+	_assert(typeof actionCodeSettings.dynamicLinkDomain === "undefined" || actionCodeSettings.dynamicLinkDomain.length > 0, auth, "invalid-dynamic-link-domain");
+	_assert(typeof actionCodeSettings.linkDomain === "undefined" || actionCodeSettings.linkDomain.length > 0, auth, "invalid-hosting-link-domain");
+	request.continueUrl = actionCodeSettings.url;
+	request.dynamicLinkDomain = actionCodeSettings.dynamicLinkDomain;
+	request.linkDomain = actionCodeSettings.linkDomain;
+	request.canHandleCodeInApp = actionCodeSettings.handleCodeInApp;
+	if (actionCodeSettings.iOS) {
+		_assert(actionCodeSettings.iOS.bundleId.length > 0, auth, "missing-ios-bundle-id");
+		request.iOSBundleId = actionCodeSettings.iOS.bundleId;
+	}
+	if (actionCodeSettings.android) {
+		_assert(actionCodeSettings.android.packageName.length > 0, auth, "missing-android-pkg-name");
+		request.androidInstallApp = actionCodeSettings.android.installApp;
+		request.androidMinimumVersionCode = actionCodeSettings.android.minimumVersion;
+		request.androidPackageName = actionCodeSettings.android.packageName;
+	}
+}
+/**
+* @license
+* Copyright 2020 Google LLC
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+/**
+* Updates the password policy cached in the {@link Auth} instance if a policy is already
+* cached for the project or tenant.
+*
+* @remarks
+* We only fetch the password policy if the password did not meet policy requirements and
+* there is an existing policy cached. A developer must call validatePassword at least
+* once for the cache to be automatically updated.
+*
+* @param auth - The {@link Auth} instance.
+*
+* @private
+*/
+async function recachePasswordPolicy(auth) {
+	const authInternal = _castAuth(auth);
+	if (authInternal._getPasswordPolicyInternal()) await authInternal._updatePasswordPolicy();
+}
+/**
+* Sends a password reset email to the given email address. This method does not throw an error when
+* there's no user account with the given email address and
+* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
+* is enabled.
+*
+* @remarks
+* To complete the password reset, call {@link confirmPasswordReset} with the code supplied in
+* the email sent to the user, along with the new password specified by the user.
+*
+* @example
+* ```javascript
+* const actionCodeSettings = {
+*   url: 'https://www.example.com/?email=user@example.com',
+*   iOS: {
+*      bundleId: 'com.example.ios'
+*   },
+*   android: {
+*     packageName: 'com.example.android',
+*     installApp: true,
+*     minimumVersion: '12'
+*   },
+*   handleCodeInApp: true
+* };
+* await sendPasswordResetEmail(auth, 'user@example.com', actionCodeSettings);
+* // Obtain code from user.
+* await confirmPasswordReset('user@example.com', code);
+* ```
+*
+* @param auth - The {@link Auth} instance.
+* @param email - The user's email address.
+* @param actionCodeSettings - The {@link ActionCodeSettings}.
+*
+* @public
+*/
+async function sendPasswordResetEmail(auth, email, actionCodeSettings) {
+	const authInternal = _castAuth(auth);
+	const request = {
+		requestType: "PASSWORD_RESET",
+		email,
+		clientType: "CLIENT_TYPE_WEB"
+	};
+	if (actionCodeSettings) _setActionCodeSettingsOnRequest(authInternal, request, actionCodeSettings);
+	await handleRecaptchaFlow(authInternal, request, "getOobCode", sendPasswordResetEmail$1, "EMAIL_PASSWORD_PROVIDER");
+}
+/**
+* Creates a new user account associated with the specified email address and password.
+*
+* @remarks
+* On successful creation of the user account, this user will also be signed in to your application.
+*
+* User account creation can fail if the account already exists or the password is invalid.
+*
+* This method is not supported on {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
+*
+* Note: The email address acts as a unique identifier for the user and enables an email-based
+* password reset. This function will create a new user account and set the initial user password.
+*
+* @param auth - The {@link Auth} instance.
+* @param email - The user's email address.
+* @param password - The user's chosen password.
+*
+* @public
+*/
+async function createUserWithEmailAndPassword(auth, email, password) {
+	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
+	const authInternal = _castAuth(auth);
+	const response = await handleRecaptchaFlow(authInternal, {
+		returnSecureToken: true,
+		email,
+		password,
+		clientType: "CLIENT_TYPE_WEB"
+	}, "signUpPassword", signUp, "EMAIL_PASSWORD_PROVIDER").catch((error) => {
+		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
+		throw error;
+	});
+	const userCredential = await UserCredentialImpl._fromIdTokenResponse(authInternal, "signIn", response);
+	await authInternal._updateCurrentUser(userCredential.user);
+	return userCredential;
+}
+/**
+* Asynchronously signs in using an email and password.
+*
+* @remarks
+* Fails with an error if the email address and password do not match. When
+* {@link https://cloud.google.com/identity-platform/docs/admin/email-enumeration-protection | Email Enumeration Protection}
+* is enabled, this method fails with "auth/invalid-credential" in case of an invalid
+* email/password.
+*
+* This method is not supported on {@link Auth} instances created with a
+* {@link @firebase/app#FirebaseServerApp}.
+*
+* Note: The user's password is NOT the password used to access the user's email account. The
+* email address serves as a unique identifier for the user, and the password is used to access
+* the user's account in your Firebase project. See also: {@link createUserWithEmailAndPassword}.
+*
+*
+* @param auth - The {@link Auth} instance.
+* @param email - The users email address.
+* @param password - The users password.
+*
+* @public
+*/
+function signInWithEmailAndPassword(auth, email, password) {
+	if (_isFirebaseServerApp(auth.app)) return Promise.reject(_serverAppCurrentUserOperationNotSupportedError(auth));
+	return signInWithCredential(getModularInstance(auth), EmailAuthProvider.credential(email, password)).catch(async (error) => {
+		if (error.code === `auth/password-does-not-meet-requirements`) recachePasswordPolicy(auth);
+		throw error;
+	});
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63791,21 +66539,45 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 * limitations under the License.
 */
 /**
-* @license
-* Copyright 2020 Google LLC
+* Sends a verification email to a user.
 *
-* Licensed under the Apache License, Version 2.0 (the "License");
-* you may not use this file except in compliance with the License.
-* You may obtain a copy of the License at
+* @remarks
+* The verification process is completed by calling {@link applyActionCode}.
 *
-*   http://www.apache.org/licenses/LICENSE-2.0
+* @example
+* ```javascript
+* const actionCodeSettings = {
+*   url: 'https://www.example.com/?email=user@example.com',
+*   iOS: {
+*      bundleId: 'com.example.ios'
+*   },
+*   android: {
+*     packageName: 'com.example.android',
+*     installApp: true,
+*     minimumVersion: '12'
+*   },
+*   handleCodeInApp: true
+* };
+* await sendEmailVerification(user, actionCodeSettings);
+* // Obtain code from the user.
+* await applyActionCode(auth, code);
+* ```
 *
-* Unless required by applicable law or agreed to in writing, software
-* distributed under the License is distributed on an "AS IS" BASIS,
-* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-* See the License for the specific language governing permissions and
-* limitations under the License.
+* @param user - The user.
+* @param actionCodeSettings - The {@link ActionCodeSettings}.
+*
+* @public
 */
+async function sendEmailVerification(user, actionCodeSettings) {
+	const userInternal = getModularInstance(user);
+	const request = {
+		requestType: "VERIFY_EMAIL",
+		idToken: await user.getIdToken()
+	};
+	if (actionCodeSettings) _setActionCodeSettingsOnRequest(userInternal.auth, request, actionCodeSettings);
+	const { email } = await sendEmailVerification$1(userInternal.auth, request);
+	if (email !== user.email) await user.reload();
+}
 /**
 * @license
 * Copyright 2020 Google LLC
@@ -63822,6 +66594,53 @@ async function _signInWithCredential(auth, credential, bypassAuthState = false) 
 * See the License for the specific language governing permissions and
 * limitations under the License.
 */
+async function updateProfile$1(auth, request) {
+	return _performApiRequest(auth, "POST", "/v1/accounts:update", request);
+}
+/**
+* @license
+* Copyright 2020 Google LLC
+*
+* Licensed under the Apache License, Version 2.0 (the "License");
+* you may not use this file except in compliance with the License.
+* You may obtain a copy of the License at
+*
+*   http://www.apache.org/licenses/LICENSE-2.0
+*
+* Unless required by applicable law or agreed to in writing, software
+* distributed under the License is distributed on an "AS IS" BASIS,
+* WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+* See the License for the specific language governing permissions and
+* limitations under the License.
+*/
+/**
+* Updates a user's profile data.
+*
+* @param user - The user.
+* @param profile - The profile's `displayName` and `photoURL` to update.
+*
+* @public
+*/
+async function updateProfile(user, profile) {
+	const { displayName, photoURL: photoUrl } = profile;
+	if (displayName === void 0 && photoUrl === void 0) return;
+	const userInternal = getModularInstance(user);
+	const profileRequest = {
+		idToken: await userInternal.getIdToken(),
+		displayName,
+		photoUrl,
+		returnSecureToken: true
+	};
+	const response = await _logoutIfInvalidated(userInternal, updateProfile$1(userInternal.auth, profileRequest));
+	userInternal.displayName = response.displayName || null;
+	userInternal.photoURL = response.photoUrl || null;
+	const passwordProvider = userInternal.providerData.find(({ providerId }) => providerId === "password");
+	if (passwordProvider) {
+		passwordProvider.displayName = userInternal.displayName;
+		passwordProvider.photoURL = userInternal.photoURL;
+	}
+	await userInternal._updateTokensIfNecessary(response);
+}
 /**
 * @license
 * Copyright 2019 Google LLC
@@ -67122,6 +69941,14 @@ var Md5;
 	Integer = bloom_blob_es2018.Integer = t;
 }).apply(typeof commonjsGlobal$1 !== "undefined" ? commonjsGlobal$1 : typeof self !== "undefined" ? self : typeof window !== "undefined" ? window : {});
 // node_modules/tslib/tslib.es6.mjs
+function __rest(s, e) {
+	var t = {};
+	for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p) && e.indexOf(p) < 0) t[p] = s[p];
+	if (s != null && typeof Object.getOwnPropertySymbols === "function") {
+		for (var i = 0, p = Object.getOwnPropertySymbols(s); i < p.length; i++) if (e.indexOf(p[i]) < 0 && Object.prototype.propertyIsEnumerable.call(s, p[i])) t[p[i]] = s[p[i]];
+	}
+	return t;
+}
 function __classPrivateFieldGet(receiver, state, kind, f) {
 	if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a getter");
 	if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");
@@ -94040,6 +96867,7 @@ var googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: "select_account" });
 var FIREBASE_PROJECT_ID = firebase_applet_config_default.projectId;
 var FIRESTORE_DATABASE_ID = firebase_applet_config_default.firestoreDatabaseId;
+var GOOGLE_WEB_CLIENT_ID = firebase_applet_config_default.oAuthClientId;
 var OperationType = /* @__PURE__ */ function(OperationType) {
 	OperationType["CREATE"] = "create";
 	OperationType["UPDATE"] = "update";
@@ -94085,6 +96913,1983 @@ async function testConnection() {
 	}
 }
 testConnection();
+// node_modules/@capgo/capacitor-social-login/dist/esm/errors.js
+var USER_CANCELLED_CODE = "USER_CANCELLED";
+var CANCELLED_PATTERNS = [
+	"access_denied",
+	"access denied",
+	"user_cancelled_authorize",
+	"user_cancelled",
+	"user cancelled",
+	"user canceled",
+	"login cancelled",
+	"login canceled",
+	"popup closed",
+	"window was closed"
+];
+function createUserCancelledError(message) {
+	const error = new Error(message);
+	error.code = USER_CANCELLED_CODE;
+	return error;
+}
+/**
+* Detects cancellation-like messages and marks them with USER_CANCELLED.
+* Falls back to a regular Error when the message doesn't look like a user cancellation.
+*/
+function inferUserCancelledError(message) {
+	const normalized = message.toLowerCase();
+	if (CANCELLED_PATTERNS.some((pattern) => normalized.includes(pattern))) return createUserCancelledError(message);
+	return new Error(message);
+}
+// node_modules/@capgo/capacitor-social-login/dist/esm/base.js
+var BaseSocialLogin = class extends WebPlugin {
+	constructor() {
+		super();
+	}
+	parseJwt(token) {
+		const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+		const jsonPayload = decodeURIComponent(atob(base64).split("").map((c) => {
+			return "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2);
+		}).join(""));
+		return JSON.parse(jsonPayload);
+	}
+	async loadScript(src) {
+		return new Promise((resolve, reject) => {
+			const script = document.createElement("script");
+			script.src = src;
+			script.async = true;
+			script.onload = () => {
+				resolve();
+			};
+			script.onerror = reject;
+			document.body.appendChild(script);
+		});
+	}
+};
+BaseSocialLogin.OAUTH_STATE_KEY = "social_login_oauth_pending";
+// node_modules/@capgo/capacitor-social-login/dist/esm/oauth-popup-bridge.js
+/**
+* COOP-safe OAuth popup communication bridge.
+*
+* When Cross-Origin-Opener-Policy severs window.opener, postMessage and popup.closed
+* checks fail. This module uses localStorage + storage events and BroadcastChannel
+* as reliable fallbacks that work across same-origin popup windows.
+*/
+var OAUTH_STATE_KEY = "social_login_oauth_pending";
+var OAUTH_POPUP_SESSION_KEY = "social_login_oauth_popup";
+var OAUTH_RESULT_KEY_PREFIX = "social_login_oauth_result_";
+var OAUTH_DELIVERED_KEY = "social_login_oauth_delivered";
+var POPUP_WINDOW_NAMES = /* @__PURE__ */ new Set([
+	"OAuth2Login",
+	"XLogin",
+	"Google Sign In",
+	"Authorization",
+	"TelegramLogin"
+]);
+function getOAuthResultKey(nonce) {
+	return `${OAUTH_RESULT_KEY_PREFIX}${nonce}`;
+}
+function getBroadcastChannelName(provider, nonceOrState) {
+	if (provider === "oauth2") return `oauth2_${nonceOrState}`;
+	if (provider === "twitter") return `twitter_oauth_${nonceOrState}`;
+	if (provider === "telegram") return `telegram_oauth_${nonceOrState}`;
+	return `google_oauth_${nonceOrState}`;
+}
+function markOAuthPopup(nonce) {
+	try {
+		sessionStorage.removeItem(OAUTH_DELIVERED_KEY);
+		sessionStorage.setItem(OAUTH_POPUP_SESSION_KEY, nonce);
+	} catch (_a) {}
+}
+function clearOAuthPopupMarker() {
+	try {
+		sessionStorage.removeItem(OAUTH_POPUP_SESSION_KEY);
+	} catch (_a) {}
+}
+function isOAuthPopupContext() {
+	if (typeof window === "undefined") return false;
+	return !!window.opener || POPUP_WINDOW_NAMES.has(window.name) || !!sessionStorage.getItem("social_login_oauth_popup");
+}
+function isPendingRedirectFlow(stateRaw) {
+	var _a;
+	try {
+		return ((_a = JSON.parse(stateRaw)) === null || _a === void 0 ? void 0 : _a.flow) === "redirect";
+	} catch (_b) {
+		return false;
+	}
+}
+function shouldAutoFinishOAuthRedirect() {
+	const stateRaw = localStorage.getItem(OAUTH_STATE_KEY);
+	if (!stateRaw) return false;
+	if (isPendingRedirectFlow(stateRaw)) return false;
+	return isOAuthPopupContext();
+}
+/**
+* Deliver OAuth result from popup to opener via all available channels.
+*/
+function deliverOAuthResult(provider, nonceOrState, message) {
+	try {
+		if (sessionStorage.getItem("social_login_oauth_delivered")) return;
+		sessionStorage.setItem(OAUTH_DELIVERED_KEY, "1");
+	} catch (_a) {}
+	try {
+		if (window.opener) window.opener.postMessage(message, window.location.origin);
+	} catch (_b) {}
+	if (nonceOrState) try {
+		const channel = new BroadcastChannel(getBroadcastChannelName(provider, nonceOrState));
+		channel.postMessage(message);
+		channel.close();
+	} catch (_c) {}
+	if (nonceOrState) try {
+		localStorage.setItem(getOAuthResultKey(nonceOrState), JSON.stringify(Object.assign(Object.assign({}, message), { _ts: Date.now() })));
+	} catch (_d) {}
+}
+/**
+* Listen for OAuth results from popup via postMessage, BroadcastChannel, and localStorage.
+* Returns a cleanup function.
+*/
+function listenForOAuthResult(provider, nonceOrState, handlers) {
+	const resultKey = getOAuthResultKey(nonceOrState);
+	const channelName = getBroadcastChannelName(provider, nonceOrState);
+	let broadcastChannel = null;
+	try {
+		broadcastChannel = new BroadcastChannel(channelName);
+	} catch (_a) {}
+	const processData = (data) => {
+		if ((data === null || data === void 0 ? void 0 : data.source) && String(data.source).startsWith("angular")) return false;
+		if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-response") {
+			handlers.onResponse(data);
+			return true;
+		}
+		if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-error") {
+			handlers.onError(data.error || "User cancelled the OAuth flow", data.code);
+			return true;
+		}
+		return false;
+	};
+	const handleMessage = (event) => {
+		if (event.origin !== window.location.origin) return;
+		processData(event.data);
+	};
+	const handleStorage = (event) => {
+		if (event.key !== resultKey || !event.newValue) return;
+		try {
+			const data = JSON.parse(event.newValue);
+			localStorage.removeItem(resultKey);
+			processData(data);
+		} catch (_a) {}
+	};
+	const handleBroadcast = (event) => {
+		processData(event.data);
+	};
+	window.addEventListener("message", handleMessage);
+	window.addEventListener("storage", handleStorage);
+	if (broadcastChannel) broadcastChannel.onmessage = handleBroadcast;
+	const pollInterval = window.setInterval(() => {
+		try {
+			const raw = localStorage.getItem(resultKey);
+			if (!raw) return;
+			localStorage.removeItem(resultKey);
+			const data = JSON.parse(raw);
+			processData(data);
+		} catch (_a) {}
+	}, 300);
+	return () => {
+		window.removeEventListener("message", handleMessage);
+		window.removeEventListener("storage", handleStorage);
+		clearInterval(pollInterval);
+		if (broadcastChannel) broadcastChannel.close();
+		try {
+			localStorage.removeItem(resultKey);
+		} catch (_a) {}
+	};
+}
+// node_modules/@capgo/capacitor-social-login/dist/esm/google-provider.js
+var GOOGLE_OFFLINE_REFRESH_MESSAGE$1 = "Google refresh() is not available when using offline mode. Offline mode only returns serverAuthCode for backend token exchange. Send serverAuthCode to your backend and refresh tokens there, or switch google.mode to 'online' for client-side refresh.";
+var GoogleSocialLogin = class extends BaseSocialLogin {
+	constructor() {
+		super(...arguments);
+		this.clientId = null;
+		this.loginType = "online";
+		this.GOOGLE_TOKEN_REQUEST_URL = "https://www.googleapis.com/oauth2/v3/tokeninfo";
+		this.GOOGLE_STATE_KEY = "capgo_social_login_google_state";
+	}
+	async initialize(clientId, mode, hostedDomain, redirectUrl) {
+		this.clientId = clientId;
+		if (mode) this.loginType = mode;
+		this.hostedDomain = hostedDomain;
+		this.redirectUrl = redirectUrl;
+	}
+	async login(options) {
+		if (!this.clientId) throw new Error("Google Client ID not set. Call initialize() first.");
+		let scopes = options.scopes || [];
+		if (scopes.length > 0) {
+			if (!scopes.includes("https://www.googleapis.com/auth/userinfo.email")) scopes.push("https://www.googleapis.com/auth/userinfo.email");
+			if (!scopes.includes("https://www.googleapis.com/auth/userinfo.profile")) scopes.push("https://www.googleapis.com/auth/userinfo.profile");
+			if (!scopes.includes("openid")) scopes.push("openid");
+		} else scopes = [
+			"https://www.googleapis.com/auth/userinfo.email",
+			"https://www.googleapis.com/auth/userinfo.profile",
+			"openid"
+		];
+		const nonce = options.nonce || Math.random().toString(36).substring(2);
+		return this.traditionalOAuth({
+			scopes,
+			nonce,
+			hostedDomain: this.hostedDomain,
+			prompt: options.prompt
+		});
+	}
+	async logout() {
+		if (this.loginType === "offline") return Promise.reject("Offline login doesn't store tokens. logout is not available");
+		const state = this.getGoogleState();
+		if (!state) return;
+		await this.rawLogoutGoogle(state.accessToken);
+	}
+	async isLoggedIn() {
+		if (this.loginType === "offline") return Promise.reject("Offline login doesn't store tokens. isLoggedIn is not available");
+		const state = this.getGoogleState();
+		if (!state) return { isLoggedIn: false };
+		try {
+			const isValidAccessToken = await this.accessTokenIsValid(state.accessToken);
+			const isValidIdToken = this.idTokenValid(state.idToken);
+			if (isValidAccessToken && isValidIdToken) return { isLoggedIn: true };
+			else {
+				try {
+					await this.rawLogoutGoogle(state.accessToken, false);
+				} catch (e) {
+					console.error("Access token is not valid, but cannot logout", e);
+				}
+				return { isLoggedIn: false };
+			}
+		} catch (e) {
+			return Promise.reject(e);
+		}
+	}
+	async getAuthorizationCode() {
+		if (this.loginType === "offline") return Promise.reject("Offline login doesn't store tokens. getAuthorizationCode is not available");
+		const state = this.getGoogleState();
+		if (!state) throw new Error("No Google authorization code available");
+		try {
+			const isValidAccessToken = await this.accessTokenIsValid(state.accessToken);
+			const isValidIdToken = this.idTokenValid(state.idToken);
+			if (isValidAccessToken && isValidIdToken) return {
+				accessToken: state.accessToken,
+				jwt: state.idToken
+			};
+			else {
+				try {
+					await this.rawLogoutGoogle(state.accessToken, false);
+				} catch (e) {
+					console.error("Access token is not valid, but cannot logout", e);
+				}
+				throw new Error("No Google authorization code available");
+			}
+		} catch (e) {
+			return Promise.reject(e);
+		}
+	}
+	async refresh() {
+		if (this.loginType === "offline") {
+			console.warn(`[SocialLogin] ${GOOGLE_OFFLINE_REFRESH_MESSAGE$1}`);
+			return Promise.reject(/* @__PURE__ */ new Error(GOOGLE_OFFLINE_REFRESH_MESSAGE$1));
+		}
+		return Promise.reject(/* @__PURE__ */ new Error("Google refresh is not implemented on web. Use login() again to obtain a new token."));
+	}
+	handleOAuthRedirect(url) {
+		const paramsRaw = url.searchParams;
+		const errorInParams = paramsRaw.get("error");
+		if (errorInParams) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: paramsRaw.get("error_description") || errorInParams };
+		}
+		const code = paramsRaw.get("code");
+		if (code && paramsRaw.has("scope")) return {
+			provider: "google",
+			result: {
+				serverAuthCode: code,
+				responseType: "offline"
+			}
+		};
+		const hash = url.hash.substring(1);
+		if (!hash) return null;
+		const params = new URLSearchParams(hash);
+		const error = params.get("error");
+		if (error) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: params.get("error_description") || error };
+		}
+		const accessToken = params.get("access_token");
+		const idToken = params.get("id_token");
+		if (accessToken && idToken) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			const profile = this.parseJwt(idToken);
+			return {
+				provider: "google",
+				result: {
+					accessToken: { token: accessToken },
+					idToken,
+					profile: {
+						email: profile.email || null,
+						familyName: profile.family_name || null,
+						givenName: profile.given_name || null,
+						id: profile.sub || null,
+						name: profile.name || null,
+						imageUrl: profile.picture || null
+					},
+					responseType: "online"
+				}
+			};
+		}
+		return null;
+	}
+	async accessTokenIsValid(accessToken) {
+		const url = `${this.GOOGLE_TOKEN_REQUEST_URL}?access_token=${encodeURIComponent(accessToken)}`;
+		try {
+			const response = await fetch(url);
+			if (!response.ok) {
+				console.log(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response not successful. Status code: ${response.status}. Assuming that the token is not valid`);
+				return false;
+			}
+			const responseBody = await response.text();
+			if (!responseBody) {
+				console.error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response body is null`);
+				throw new Error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response body is null`);
+			}
+			let jsonObject;
+			try {
+				jsonObject = JSON.parse(responseBody);
+			} catch (e) {
+				console.error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response body is not valid JSON. Error: ${e}`);
+				throw new Error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response body is not valid JSON. Error: ${e}`, { cause: e });
+			}
+			const expiresInStr = jsonObject["expires_in"];
+			if (expiresInStr === void 0 || expiresInStr === null) {
+				console.error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response JSON does not include 'expires_in'.`);
+				throw new Error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. Response JSON does not include 'expires_in'.`);
+			}
+			let expiresInInt;
+			try {
+				expiresInInt = parseInt(expiresInStr, 10);
+				if (isNaN(expiresInInt)) throw new Error(`'expires_in' is not a valid integer`);
+			} catch (e) {
+				console.error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. 'expires_in': ${expiresInStr} is not a valid integer. Error: ${e}`);
+				throw new Error(`Invalid response from ${this.GOOGLE_TOKEN_REQUEST_URL}. 'expires_in': ${expiresInStr} is not a valid integer. Error: ${e}`, { cause: e });
+			}
+			return expiresInInt > 5;
+		} catch (error) {
+			console.error(error);
+			throw error;
+		}
+	}
+	idTokenValid(idToken) {
+		try {
+			const parsed = this.parseJwt(idToken);
+			const currentTime = Math.ceil(Date.now() / 1e3) + 5;
+			return parsed.exp && currentTime < parsed.exp;
+		} catch (_a) {
+			return false;
+		}
+	}
+	async rawLogoutGoogle(accessToken, tokenValid = null) {
+		if (tokenValid === null) tokenValid = await this.accessTokenIsValid(accessToken);
+		if (tokenValid === true) {
+			try {
+				await fetch(`https://accounts.google.com/o/oauth2/revoke?token=${encodeURIComponent(accessToken)}`);
+				this.clearStateGoogle();
+			} catch (_a) {}
+			return;
+		} else {
+			this.clearStateGoogle();
+			return;
+		}
+	}
+	persistStateGoogle(accessToken, idToken) {
+		try {
+			window.localStorage.setItem(this.GOOGLE_STATE_KEY, JSON.stringify({
+				accessToken,
+				idToken
+			}));
+		} catch (e) {
+			console.error("Cannot persist state google", e);
+		}
+	}
+	clearStateGoogle() {
+		try {
+			window.localStorage.removeItem(this.GOOGLE_STATE_KEY);
+		} catch (e) {
+			console.error("Cannot clear state google", e);
+		}
+	}
+	getGoogleState() {
+		try {
+			const state = window.localStorage.getItem(this.GOOGLE_STATE_KEY);
+			if (!state) return null;
+			const { accessToken, idToken } = JSON.parse(state);
+			return {
+				accessToken,
+				idToken
+			};
+		} catch (e) {
+			console.error("Cannot get state google", e);
+			return null;
+		}
+	}
+	async traditionalOAuth({ scopes, hostedDomain, nonce, prompt }) {
+		var _a;
+		const uniqueScopes = [.../* @__PURE__ */ new Set([...scopes || [], "openid"])];
+		const params = new URLSearchParams(Object.assign(Object.assign({
+			client_id: (_a = this.clientId) !== null && _a !== void 0 ? _a : "",
+			redirect_uri: this.redirectUrl || window.location.origin + window.location.pathname,
+			response_type: this.loginType === "offline" ? "code" : "token id_token",
+			scope: uniqueScopes.join(" ")
+		}, nonce && { nonce }), {
+			include_granted_scopes: "true",
+			state: "popup"
+		}));
+		if (hostedDomain !== void 0) params.append("hd", hostedDomain);
+		if (prompt !== void 0) params.append("prompt", prompt);
+		const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+		const width = 500;
+		const height = 600;
+		const left = window.screenX + (window.outerWidth - width) / 2;
+		const top = window.screenY + (window.outerHeight - height) / 2;
+		localStorage.setItem(BaseSocialLogin.OAUTH_STATE_KEY, JSON.stringify({
+			provider: "google",
+			loginType: this.loginType,
+			nonce
+		}));
+		markOAuthPopup(nonce);
+		const popup = window.open(url, "Google Sign In", `width=${width},height=${height},left=${left},top=${top},popup=1`);
+		let popupClosedInterval;
+		let timeoutHandle;
+		let removeOAuthListener = null;
+		return new Promise((resolve, reject) => {
+			if (!popup) {
+				reject(/* @__PURE__ */ new Error("Failed to open popup"));
+				return;
+			}
+			let settled = false;
+			let coopErrorDetected = false;
+			const cleanup = (shouldClose = false) => {
+				clearInterval(popupClosedInterval);
+				clearTimeout(timeoutHandle);
+				if (removeOAuthListener) {
+					removeOAuthListener();
+					removeOAuthListener = null;
+				}
+				if (shouldClose) try {
+					popup.close();
+				} catch (_a) {}
+			};
+			const settle = (shouldClose, action) => {
+				if (settled) return;
+				settled = true;
+				cleanup(shouldClose);
+				action();
+			};
+			const processOAuthResponse = (data) => {
+				if (this.loginType === "online") {
+					const { accessToken, idToken } = data;
+					if (accessToken && idToken) {
+						const profile = this.parseJwt(idToken);
+						this.persistStateGoogle(accessToken.token, idToken);
+						settle(true, () => {
+							resolve({
+								provider: "google",
+								result: {
+									accessToken: { token: accessToken.token },
+									idToken,
+									profile: {
+										email: profile.email || null,
+										familyName: profile.family_name || null,
+										givenName: profile.given_name || null,
+										id: profile.sub || null,
+										name: profile.name || null,
+										imageUrl: profile.picture || null
+									},
+									responseType: "online"
+								}
+							});
+						});
+					} else settle(true, () => {
+						reject(/* @__PURE__ */ new Error("Invalid OAuth response: missing accessToken or idToken"));
+					});
+				} else {
+					const { serverAuthCode } = data;
+					if (!serverAuthCode) {
+						settle(true, () => {
+							reject(/* @__PURE__ */ new Error("Invalid OAuth response: missing serverAuthCode"));
+						});
+						return;
+					}
+					settle(true, () => {
+						resolve({
+							provider: "google",
+							result: {
+								responseType: "offline",
+								serverAuthCode
+							}
+						});
+					});
+				}
+			};
+			removeOAuthListener = listenForOAuthResult("google", nonce, {
+				onResponse: processOAuthResponse,
+				onError: (errorMessage) => {
+					settle(true, () => {
+						reject(inferUserCancelledError(errorMessage));
+					});
+				}
+			});
+			timeoutHandle = setTimeout(() => {
+				settle(true, () => {
+					reject(/* @__PURE__ */ new Error("OAuth timeout"));
+				});
+			}, 3e5);
+			popupClosedInterval = setInterval(() => {
+				if (coopErrorDetected) return;
+				try {
+					if (popup.closed) settle(false, () => {
+						reject(createUserCancelledError("Popup closed"));
+					});
+				} catch (_a) {
+					coopErrorDetected = true;
+				}
+			}, 1e3);
+		});
+	}
+};
+// node_modules/@capgo/capacitor-social-login/dist/esm/oauth2-provider.js
+var normalizeOAuthParamName = (value, fallback) => {
+	if (typeof value !== "string") return fallback;
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? trimmed : fallback;
+};
+/**
+* OAuth2 Social Login Manager
+* Supports multiple OAuth2 provider configurations
+*/
+var OAuth2SocialLogin = class extends BaseSocialLogin {
+	constructor() {
+		super();
+		this.providers = /* @__PURE__ */ new Map();
+		this.TOKENS_KEY_PREFIX = "capgo_social_login_oauth2_tokens_";
+		this.STATE_PREFIX = "capgo_social_login_oauth2_state_";
+		this.CONFIG_KEY_PREFIX = "capgo_social_login_oauth2_config_";
+		this.restoreConfigurationsFromStorage();
+	}
+	normalizeScopeValue(scope) {
+		if (!scope) return "";
+		if (typeof scope === "string") return scope;
+		if (Array.isArray(scope)) return scope.filter(Boolean).join(" ");
+		return "";
+	}
+	normalizeConfig(providerId, config) {
+		var _a, _b, _c, _d, _e, _f, _g, _h;
+		const appId = (_a = config.appId) !== null && _a !== void 0 ? _a : config.clientId;
+		const authorizationBaseUrl = (_b = config.authorizationBaseUrl) !== null && _b !== void 0 ? _b : config.authorizationEndpoint;
+		const accessTokenEndpoint = (_c = config.accessTokenEndpoint) !== null && _c !== void 0 ? _c : config.tokenEndpoint;
+		const logoutUrl = (_d = config.logoutUrl) !== null && _d !== void 0 ? _d : config.endSessionEndpoint;
+		const scopeSource = (_e = config.scope) !== null && _e !== void 0 ? _e : config.scopes;
+		if (!appId) throw new Error(`OAuth2 provider '${providerId}' requires appId (or clientId).`);
+		if (!config.redirectUrl) throw new Error(`OAuth2 provider '${providerId}' requires redirectUrl.`);
+		if (!authorizationBaseUrl && !config.issuerUrl) throw new Error(`OAuth2 provider '${providerId}' requires authorizationBaseUrl (or authorizationEndpoint) or issuerUrl.`);
+		return {
+			appId,
+			clientSecret: config.clientSecret,
+			clientIdParamName: normalizeOAuthParamName(config.clientIdParamName, "client_id"),
+			clientSecretParamName: normalizeOAuthParamName(config.clientSecretParamName, "client_secret"),
+			issuerUrl: config.issuerUrl,
+			authorizationBaseUrl,
+			accessTokenEndpoint,
+			redirectUrl: config.redirectUrl,
+			resourceUrl: config.resourceUrl,
+			responseType: (_f = config.responseType) !== null && _f !== void 0 ? _f : "code",
+			pkceEnabled: (_g = config.pkceEnabled) !== null && _g !== void 0 ? _g : true,
+			scope: this.normalizeScopeValue(scopeSource),
+			additionalParameters: config.additionalParameters,
+			loginHint: config.loginHint,
+			prompt: config.prompt,
+			additionalTokenParameters: config.additionalTokenParameters,
+			additionalResourceHeaders: config.additionalResourceHeaders,
+			logoutUrl,
+			postLogoutRedirectUrl: config.postLogoutRedirectUrl,
+			additionalLogoutParameters: config.additionalLogoutParameters,
+			logsEnabled: (_h = config.logsEnabled) !== null && _h !== void 0 ? _h : false
+		};
+	}
+	async ensureDiscovered(providerId) {
+		const config = this.providers.get(providerId);
+		if (!(config === null || config === void 0 ? void 0 : config.issuerUrl)) return;
+		if (config.authorizationBaseUrl && config.accessTokenEndpoint) return;
+		const discoveryUrl = `${config.issuerUrl.replace(/\/+$/, "")}/.well-known/openid-configuration`;
+		const resp = await fetch(discoveryUrl);
+		if (!resp.ok) {
+			const text = await resp.text().catch(() => "");
+			throw new Error(`OAuth2 discovery failed (${resp.status}): ${text || discoveryUrl}`);
+		}
+		const payload = await resp.json();
+		const authorizationEndpoint = payload["authorization_endpoint"];
+		const tokenEndpoint = payload["token_endpoint"];
+		const endSessionEndpoint = payload["end_session_endpoint"];
+		if (!config.authorizationBaseUrl && typeof authorizationEndpoint === "string") config.authorizationBaseUrl = authorizationEndpoint;
+		if (!config.accessTokenEndpoint && typeof tokenEndpoint === "string") config.accessTokenEndpoint = tokenEndpoint;
+		if (!config.logoutUrl && typeof endSessionEndpoint === "string") config.logoutUrl = endSessionEndpoint;
+		if (config.logsEnabled) console.log(`[OAuth2:${providerId}] Discovery resolved`, {
+			authorizationBaseUrl: config.authorizationBaseUrl,
+			accessTokenEndpoint: config.accessTokenEndpoint,
+			logoutUrl: config.logoutUrl
+		});
+		this.persistConfiguration(providerId, config);
+	}
+	/**
+	* Initialize multiple OAuth2 providers
+	*/
+	async initializeProviders(configs) {
+		for (const [providerId, config] of Object.entries(configs)) {
+			const internalConfig = this.normalizeConfig(providerId, config);
+			this.providers.set(providerId, internalConfig);
+			if (internalConfig.logsEnabled) console.log(`[OAuth2:${providerId}] Initialized with config:`, {
+				appId: internalConfig.appId,
+				issuerUrl: internalConfig.issuerUrl,
+				authorizationBaseUrl: internalConfig.authorizationBaseUrl,
+				redirectUrl: internalConfig.redirectUrl,
+				responseType: internalConfig.responseType,
+				pkceEnabled: internalConfig.pkceEnabled
+			});
+			await this.ensureDiscovered(providerId);
+			this.persistConfiguration(providerId, internalConfig);
+		}
+	}
+	normalizeStoredConfig(config) {
+		return Object.assign(Object.assign({}, config), {
+			clientIdParamName: normalizeOAuthParamName(config.clientIdParamName, "client_id"),
+			clientSecretParamName: normalizeOAuthParamName(config.clientSecretParamName, "client_secret")
+		});
+	}
+	getProvider(providerId) {
+		const config = this.providers.get(providerId);
+		if (!config) throw new Error(`OAuth2 provider '${providerId}' not configured. Call initialize() first.`);
+		config.clientIdParamName = normalizeOAuthParamName(config.clientIdParamName, "client_id");
+		config.clientSecretParamName = normalizeOAuthParamName(config.clientSecretParamName, "client_secret");
+		return config;
+	}
+	getTokensKey(providerId) {
+		return `${this.TOKENS_KEY_PREFIX}${providerId}`;
+	}
+	getConfigKey(providerId) {
+		return `${this.CONFIG_KEY_PREFIX}${providerId}`;
+	}
+	persistConfiguration(providerId, config) {
+		try {
+			localStorage.setItem(this.getConfigKey(providerId), JSON.stringify(config));
+		} catch (err) {
+			console.warn(`Failed to persist OAuth2 configuration for provider '${providerId}'`, err);
+		}
+	}
+	restoreConfigurationsFromStorage() {
+		const keys = Object.keys(localStorage);
+		for (const key of keys) if (key.startsWith(this.CONFIG_KEY_PREFIX)) {
+			const providerId = key.substring(this.CONFIG_KEY_PREFIX.length);
+			try {
+				const raw = localStorage.getItem(key);
+				if (raw) {
+					const config = this.normalizeStoredConfig(JSON.parse(raw));
+					this.providers.set(providerId, config);
+				}
+			} catch (err) {
+				console.warn(`Failed to restore OAuth2 configuration for provider '${providerId}'`, err);
+			}
+		}
+	}
+	async login(options) {
+		var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+		const { providerId } = options;
+		const config = this.getProvider(providerId);
+		await this.ensureDiscovered(providerId);
+		const redirectUri = (_a = options.redirectUrl) !== null && _a !== void 0 ? _a : config.redirectUrl;
+		const scope = this.normalizeScopeValue((_c = (_b = options.scope) !== null && _b !== void 0 ? _b : options.scopes) !== null && _c !== void 0 ? _c : config.scope);
+		const state = (_d = options.state) !== null && _d !== void 0 ? _d : this.generateState();
+		const codeVerifier = (_e = options.codeVerifier) !== null && _e !== void 0 ? _e : this.generateCodeVerifier();
+		const params = new URLSearchParams({
+			response_type: config.responseType,
+			[config.clientIdParamName]: config.appId,
+			redirect_uri: redirectUri,
+			state
+		});
+		if (scope) params.set("scope", scope);
+		const mergedAdditionalParams = Object.assign(Object.assign({}, (_f = config.additionalParameters) !== null && _f !== void 0 ? _f : {}), (_g = options.additionalParameters) !== null && _g !== void 0 ? _g : {});
+		const loginHint = (_h = options.loginHint) !== null && _h !== void 0 ? _h : config.loginHint;
+		const prompt = (_j = options.prompt) !== null && _j !== void 0 ? _j : config.prompt;
+		if (loginHint && !("login_hint" in mergedAdditionalParams)) mergedAdditionalParams.login_hint = loginHint;
+		if (prompt && !("prompt" in mergedAdditionalParams)) mergedAdditionalParams.prompt = prompt;
+		if (config.responseType === "code" && config.pkceEnabled) {
+			const codeChallenge = await this.generateCodeChallenge(codeVerifier);
+			params.set("code_challenge", codeChallenge);
+			params.set("code_challenge_method", "S256");
+		}
+		for (const [key, value] of Object.entries(mergedAdditionalParams)) if (value !== void 0) params.set(key, value);
+		this.persistPendingLogin(state, {
+			providerId,
+			codeVerifier,
+			redirectUri,
+			scope
+		});
+		localStorage.setItem(BaseSocialLogin.OAUTH_STATE_KEY, JSON.stringify({
+			provider: "oauth2",
+			providerId,
+			state,
+			flow: (_k = options.flow) !== null && _k !== void 0 ? _k : "popup"
+		}));
+		if (!config.authorizationBaseUrl) throw new Error(`OAuth2 provider '${providerId}' is missing authorizationBaseUrl (discovery may have failed).`);
+		const authUrl = `${config.authorizationBaseUrl}?${params.toString()}`;
+		if (config.logsEnabled) console.log(`[OAuth2:${providerId}] Opening authorization URL:`, authUrl);
+		if (options.flow === "redirect") {
+			window.location.assign(authUrl);
+			return new Promise(() => {});
+		}
+		const width = 500;
+		const height = 650;
+		const left = window.screenX + (window.outerWidth - width) / 2;
+		const top = window.screenY + (window.outerHeight - height) / 2;
+		const popup = window.open(authUrl, "OAuth2Login", `width=${width},height=${height},left=${left},top=${top},popup=1`);
+		return new Promise((resolve, reject) => {
+			if (!popup) {
+				reject(/* @__PURE__ */ new Error("Unable to open login window. Please allow popups."));
+				return;
+			}
+			const channelName = `oauth2_${state}`;
+			let broadcastChannel = null;
+			try {
+				broadcastChannel = new BroadcastChannel(channelName);
+			} catch (_a) {
+				if (config.logsEnabled) console.log(`[OAuth2:${providerId}] BroadcastChannel not supported, using postMessage only`);
+			}
+			const cleanup = (messageHandler, timeoutHandle, intervalHandle) => {
+				window.removeEventListener("message", messageHandler);
+				clearTimeout(timeoutHandle);
+				clearInterval(intervalHandle);
+				if (broadcastChannel) broadcastChannel.close();
+			};
+			const handleOAuthMessage = (data) => {
+				if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-response") {
+					if ((data === null || data === void 0 ? void 0 : data.provider) && data.provider !== "oauth2") return false;
+					if ((data === null || data === void 0 ? void 0 : data.providerId) && data.providerId !== providerId) return false;
+					cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+					const _a = data, { provider: _ignoredProvider, type: _ignoredType } = _a;
+					resolve({
+						provider: "oauth2",
+						result: __rest(_a, ["provider", "type"])
+					});
+					return true;
+				} else if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-error") {
+					if ((data === null || data === void 0 ? void 0 : data.provider) && data.provider !== "oauth2") return false;
+					cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+					reject(inferUserCancelledError(data.error || "OAuth2 login was cancelled."));
+					return true;
+				}
+				return false;
+			};
+			if (broadcastChannel) broadcastChannel.onmessage = (event) => {
+				handleOAuthMessage(event.data);
+			};
+			const messageHandler = (event) => {
+				if (event.origin !== window.location.origin) return;
+				handleOAuthMessage(event.data);
+			};
+			window.addEventListener("message", messageHandler);
+			const timeoutHandle = window.setTimeout(() => {
+				cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+				try {
+					popup.close();
+				} catch (_a) {}
+				reject(/* @__PURE__ */ new Error("OAuth2 login timed out."));
+			}, 3e5);
+			const popupClosedInterval = window.setInterval(() => {
+				try {
+					if (popup.closed) {
+						cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+						reject(createUserCancelledError("OAuth2 login window was closed."));
+					}
+				} catch (_a) {
+					clearInterval(popupClosedInterval);
+					if (config.logsEnabled) console.log(`[OAuth2:${providerId}] Cannot check popup.closed due to cross-origin restrictions. Relying on message handlers and timeout.`);
+				}
+			}, 1e3);
+		});
+	}
+	async logout(providerId) {
+		await this.ensureDiscovered(providerId);
+		const config = this.providers.get(providerId);
+		const stored = this.getStoredTokens(providerId);
+		localStorage.removeItem(this.getTokensKey(providerId));
+		if (config === null || config === void 0 ? void 0 : config.logoutUrl) try {
+			const url = new URL(config.logoutUrl);
+			if (stored === null || stored === void 0 ? void 0 : stored.idToken) url.searchParams.set("id_token_hint", stored.idToken);
+			const postLogout = config.postLogoutRedirectUrl;
+			if (postLogout) url.searchParams.set("post_logout_redirect_uri", postLogout);
+			if (config.additionalLogoutParameters) for (const [k, v] of Object.entries(config.additionalLogoutParameters)) url.searchParams.set(k, v);
+			window.open(url.toString(), "_blank");
+		} catch (_a) {
+			window.open(config.logoutUrl, "_blank");
+		}
+	}
+	async isLoggedIn(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		if (!tokens) return { isLoggedIn: false };
+		const isValid = tokens.expiresAt > Date.now();
+		if (!isValid) localStorage.removeItem(this.getTokensKey(providerId));
+		return { isLoggedIn: isValid };
+	}
+	async getAuthorizationCode(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		if (!tokens) throw new Error(`OAuth2 access token is not available for provider '${providerId}'.`);
+		return {
+			accessToken: tokens.accessToken,
+			jwt: tokens.idToken
+		};
+	}
+	async refresh(providerId) {
+		await this.refreshToken(providerId);
+	}
+	async refreshToken(providerId, refreshToken, additionalParameters) {
+		var _a, _b, _c, _d, _e, _f;
+		await this.ensureDiscovered(providerId);
+		const config = this.getProvider(providerId);
+		const stored = this.getStoredTokens(providerId);
+		const effectiveRefreshToken = refreshToken !== null && refreshToken !== void 0 ? refreshToken : stored === null || stored === void 0 ? void 0 : stored.refreshToken;
+		if (!effectiveRefreshToken) throw new Error(`No OAuth2 refresh token is available for provider '${providerId}'. Include offline_access scope to receive one.`);
+		if (!config.accessTokenEndpoint) throw new Error(`No accessTokenEndpoint configured for provider '${providerId}'.`);
+		const tokenResponse = await this.refreshWithRefreshToken(providerId, effectiveRefreshToken, additionalParameters);
+		const expiresAt = tokenResponse.expires_in ? Date.now() + tokenResponse.expires_in * 1e3 : Date.now() + 36e5;
+		const scopeArray = (_c = (_b = (_a = tokenResponse.scope) === null || _a === void 0 ? void 0 : _a.split(" ").filter(Boolean)) !== null && _b !== void 0 ? _b : stored === null || stored === void 0 ? void 0 : stored.scope) !== null && _c !== void 0 ? _c : [];
+		let resourceData = null;
+		if (config.resourceUrl) resourceData = await this.fetchResource(providerId, tokenResponse.access_token);
+		const nextRefreshToken = (_d = tokenResponse.refresh_token) !== null && _d !== void 0 ? _d : effectiveRefreshToken;
+		this.persistTokens(providerId, {
+			accessToken: tokenResponse.access_token,
+			refreshToken: nextRefreshToken,
+			idToken: tokenResponse.id_token,
+			expiresAt,
+			scope: scopeArray,
+			tokenType: tokenResponse.token_type
+		});
+		return {
+			providerId,
+			accessToken: {
+				token: tokenResponse.access_token,
+				tokenType: tokenResponse.token_type,
+				expires: new Date(expiresAt).toISOString(),
+				refreshToken: nextRefreshToken
+			},
+			idToken: (_e = tokenResponse.id_token) !== null && _e !== void 0 ? _e : null,
+			refreshToken: nextRefreshToken !== null && nextRefreshToken !== void 0 ? nextRefreshToken : null,
+			resourceData,
+			scope: scopeArray,
+			tokenType: tokenResponse.token_type,
+			expiresIn: (_f = tokenResponse.expires_in) !== null && _f !== void 0 ? _f : null
+		};
+	}
+	async handleOAuthRedirect(url, expectedState) {
+		var _a, _b, _c, _d, _e;
+		const params = new URLSearchParams(url.search);
+		new URLSearchParams(url.hash.slice(1)).forEach((value, key) => {
+			params.set(key, value);
+		});
+		const stateFromUrl = expectedState !== null && expectedState !== void 0 ? expectedState : params.get("state");
+		if (!stateFromUrl) return null;
+		const pending = this.consumePendingLogin(stateFromUrl);
+		if (!pending) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "OAuth2 login session expired or state mismatch." };
+		}
+		const { providerId } = pending;
+		await this.ensureDiscovered(providerId);
+		const config = this.providers.get(providerId);
+		if (!config) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: `OAuth2 provider '${providerId}' configuration not found.` };
+		}
+		const error = params.get("error");
+		if (error) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: params.get("error_description") || error };
+		}
+		try {
+			let tokenResponse;
+			if (params.has("code")) {
+				const code = params.get("code");
+				if (!code) {
+					localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+					return { error: "OAuth2 authorization code missing from redirect." };
+				}
+				tokenResponse = await this.exchangeAuthorizationCode(providerId, code, pending);
+			} else if (params.has("access_token")) tokenResponse = {
+				access_token: params.get("access_token"),
+				token_type: params.get("token_type") || "bearer",
+				expires_in: params.has("expires_in") ? parseInt(params.get("expires_in"), 10) : void 0,
+				scope: params.get("scope") || void 0,
+				id_token: params.get("id_token") || void 0
+			};
+			else {
+				localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+				return { error: "No authorization code or access token in redirect." };
+			}
+			const expiresAt = tokenResponse.expires_in ? Date.now() + tokenResponse.expires_in * 1e3 : Date.now() + 36e5;
+			const scopeArray = (_b = (_a = tokenResponse.scope) === null || _a === void 0 ? void 0 : _a.split(" ").filter(Boolean)) !== null && _b !== void 0 ? _b : [];
+			let resourceData = null;
+			if (config.resourceUrl) resourceData = await this.fetchResource(providerId, tokenResponse.access_token);
+			this.persistTokens(providerId, {
+				accessToken: tokenResponse.access_token,
+				refreshToken: tokenResponse.refresh_token,
+				idToken: tokenResponse.id_token,
+				expiresAt,
+				scope: scopeArray,
+				tokenType: tokenResponse.token_type
+			});
+			return {
+				provider: "oauth2",
+				result: {
+					providerId,
+					accessToken: {
+						token: tokenResponse.access_token,
+						tokenType: tokenResponse.token_type,
+						expires: new Date(expiresAt).toISOString(),
+						refreshToken: tokenResponse.refresh_token
+					},
+					idToken: (_c = tokenResponse.id_token) !== null && _c !== void 0 ? _c : null,
+					refreshToken: (_d = tokenResponse.refresh_token) !== null && _d !== void 0 ? _d : null,
+					resourceData,
+					scope: scopeArray,
+					tokenType: tokenResponse.token_type,
+					expiresIn: (_e = tokenResponse.expires_in) !== null && _e !== void 0 ? _e : null
+				}
+			};
+		} catch (err) {
+			if (err instanceof Error) return { error: err.message };
+			return { error: "OAuth2 login failed unexpectedly." };
+		} finally {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+		}
+	}
+	async exchangeAuthorizationCode(providerId, code, pending) {
+		const config = this.getProvider(providerId);
+		if (!config.accessTokenEndpoint) throw new Error(`No accessTokenEndpoint configured for provider '${providerId}'.`);
+		const params = new URLSearchParams({
+			grant_type: "authorization_code",
+			[config.clientIdParamName]: config.appId,
+			code,
+			redirect_uri: pending.redirectUri
+		});
+		if (config.pkceEnabled) params.set("code_verifier", pending.codeVerifier);
+		if (config.clientSecret) params.set(config.clientSecretParamName, config.clientSecret);
+		if (config.additionalTokenParameters) for (const [k, v] of Object.entries(config.additionalTokenParameters)) params.set(k, v);
+		if (config.logsEnabled) console.log(`[OAuth2:${providerId}] Exchanging code at:`, config.accessTokenEndpoint);
+		const response = await fetch(config.accessTokenEndpoint, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: params.toString()
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`OAuth2 token exchange failed (${response.status}): ${text}`);
+		}
+		return await response.json();
+	}
+	async refreshWithRefreshToken(providerId, refreshToken, additionalParameters) {
+		const config = this.getProvider(providerId);
+		if (!config.accessTokenEndpoint) throw new Error(`No accessTokenEndpoint configured for provider '${providerId}'.`);
+		const params = new URLSearchParams({
+			grant_type: "refresh_token",
+			refresh_token: refreshToken,
+			[config.clientIdParamName]: config.appId
+		});
+		if (config.clientSecret) params.set(config.clientSecretParamName, config.clientSecret);
+		if (config.additionalTokenParameters) for (const [k, v] of Object.entries(config.additionalTokenParameters)) params.set(k, v);
+		if (additionalParameters) for (const [k, v] of Object.entries(additionalParameters)) params.set(k, v);
+		const response = await fetch(config.accessTokenEndpoint, {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: params.toString()
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`OAuth2 refresh failed (${response.status}): ${text}`);
+		}
+		return await response.json();
+	}
+	async fetchResource(providerId, accessToken) {
+		const config = this.getProvider(providerId);
+		if (!config.resourceUrl) throw new Error(`No resourceUrl configured for provider '${providerId}'.`);
+		const headers = { Authorization: `Bearer ${accessToken}` };
+		if (config.additionalResourceHeaders) Object.assign(headers, config.additionalResourceHeaders);
+		const response = await fetch(config.resourceUrl, { headers });
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`Unable to fetch OAuth2 resource (${response.status}): ${text}`);
+		}
+		return await response.json();
+	}
+	persistTokens(providerId, tokens) {
+		localStorage.setItem(this.getTokensKey(providerId), JSON.stringify(tokens));
+	}
+	getStoredTokens(providerId) {
+		const raw = localStorage.getItem(this.getTokensKey(providerId));
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn(`Failed to parse stored OAuth2 tokens for provider '${providerId}'`, err);
+			return null;
+		}
+	}
+	persistPendingLogin(state, payload) {
+		localStorage.setItem(`${this.STATE_PREFIX}${state}`, JSON.stringify(payload));
+	}
+	consumePendingLogin(state) {
+		const key = `${this.STATE_PREFIX}${state}`;
+		const raw = localStorage.getItem(key);
+		localStorage.removeItem(key);
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn("Failed to parse pending OAuth2 login payload", err);
+			return null;
+		}
+	}
+	generateState() {
+		return [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+	}
+	generateCodeVerifier() {
+		const array = /* @__PURE__ */ new Uint8Array(64);
+		crypto.getRandomValues(array);
+		return Array.from(array).map((b) => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"[b % 66]).join("");
+	}
+	async generateCodeChallenge(codeVerifier) {
+		const data = new TextEncoder().encode(codeVerifier);
+		const digest = await crypto.subtle.digest("SHA-256", data);
+		return this.base64UrlEncode(new Uint8Array(digest));
+	}
+	base64UrlEncode(buffer) {
+		let binary = "";
+		buffer.forEach((b) => binary += String.fromCharCode(b));
+		return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	}
+	decodeIdToken(idToken) {
+		const parts = idToken.split(".");
+		if (parts.length < 2) throw new Error("Invalid JWT: missing parts");
+		const normalized = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+		const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+		const json = atob(padded);
+		return JSON.parse(json);
+	}
+	getAccessTokenExpirationDate(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		if (!(tokens === null || tokens === void 0 ? void 0 : tokens.expiresAt)) return { expirationDate: null };
+		return { expirationDate: new Date(tokens.expiresAt).toISOString() };
+	}
+	isAccessTokenAvailable(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		return { isAvailable: !!(tokens === null || tokens === void 0 ? void 0 : tokens.accessToken) };
+	}
+	isAccessTokenExpired(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		if (!(tokens === null || tokens === void 0 ? void 0 : tokens.expiresAt)) return { isExpired: true };
+		return { isExpired: tokens.expiresAt <= Date.now() };
+	}
+	isRefreshTokenAvailable(providerId) {
+		const tokens = this.getStoredTokens(providerId);
+		return { isAvailable: !!(tokens === null || tokens === void 0 ? void 0 : tokens.refreshToken) };
+	}
+};
+// node_modules/@capgo/capacitor-social-login/dist/esm/telegram-provider.js
+var TelegramSocialLogin = class extends BaseSocialLogin {
+	constructor() {
+		super(...arguments);
+		this.botId = null;
+		this.redirectUrl = null;
+		this.origin = null;
+		this.requestAccess = "write";
+		this.languageCode = null;
+		this.TOKENS_KEY = "capgo_social_login_telegram_session_v1";
+		this.STATE_PREFIX = "capgo_social_login_telegram_state_";
+		this.SESSION_TTL_MS = 864e5;
+	}
+	initialize(botId, requestAccess, redirectUrl, origin, languageCode) {
+		this.botId = botId;
+		this.requestAccess = requestAccess !== null && requestAccess !== void 0 ? requestAccess : "write";
+		this.redirectUrl = redirectUrl !== null && redirectUrl !== void 0 ? redirectUrl : null;
+		this.origin = origin !== null && origin !== void 0 ? origin : null;
+		this.languageCode = languageCode !== null && languageCode !== void 0 ? languageCode : null;
+	}
+	async login(options) {
+		var _a, _b, _c, _d, _e;
+		if (!this.botId) throw new Error("Telegram botId is not configured. Call initialize() first.");
+		const redirectUri = (_b = (_a = options.redirectUrl) !== null && _a !== void 0 ? _a : this.redirectUrl) !== null && _b !== void 0 ? _b : window.location.origin + window.location.pathname;
+		const state = (_c = options.state) !== null && _c !== void 0 ? _c : this.generateState();
+		const requestAccess = (_d = options.requestAccess) !== null && _d !== void 0 ? _d : this.requestAccess;
+		const origin = (_e = this.origin) !== null && _e !== void 0 ? _e : this.getOriginFromRedirect(redirectUri);
+		if (!this.isHttpOrigin(origin)) throw new Error("Telegram origin must be a valid http(s) URL registered with BotFather. Pass origin when redirectUrl is not http(s).");
+		const returnTo = this.appendStateToRedirect(redirectUri, state);
+		this.persistPendingLogin(state, {
+			redirectUri,
+			requestAccess
+		});
+		localStorage.setItem(BaseSocialLogin.OAUTH_STATE_KEY, JSON.stringify({
+			provider: "telegram",
+			state
+		}));
+		const authUrl = this.buildAuthUrl(origin, requestAccess, returnTo);
+		const popup = this.openPopup(authUrl);
+		return new Promise((resolve, reject) => {
+			if (!popup) {
+				this.clearPendingTelegramState(state);
+				reject(/* @__PURE__ */ new Error("Unable to open login window. Please allow popups."));
+				return;
+			}
+			let settled = false;
+			let timeoutHandle = 0;
+			let popupClosedInterval = 0;
+			let removeOAuthListener = null;
+			const cleanup = (shouldClose = false) => {
+				clearTimeout(timeoutHandle);
+				clearInterval(popupClosedInterval);
+				if (removeOAuthListener) {
+					removeOAuthListener();
+					removeOAuthListener = null;
+				}
+				this.clearPendingTelegramState(state);
+				if (shouldClose) try {
+					popup.close();
+				} catch (_a) {}
+			};
+			const settle = (shouldClose, action) => {
+				if (settled) return;
+				settled = true;
+				cleanup(shouldClose);
+				action();
+			};
+			removeOAuthListener = listenForOAuthResult("telegram", state, {
+				onResponse: (data) => {
+					if ((data === null || data === void 0 ? void 0 : data.provider) && data.provider !== "telegram") return;
+					const _a = data, { provider: _ignoredProvider, type: _ignoredType, _ts: _ignoredTs } = _a, payload = __rest(_a, [
+						"provider",
+						"type",
+						"_ts"
+					]);
+					settle(true, () => {
+						resolve({
+							provider: "telegram",
+							result: payload
+						});
+					});
+				},
+				onError: (error, code) => {
+					const message = error || "Telegram login was cancelled.";
+					settle(true, () => {
+						reject(code === "USER_CANCELLED" ? createUserCancelledError(message) : inferUserCancelledError(message));
+					});
+				}
+			});
+			timeoutHandle = window.setTimeout(() => {
+				settle(true, () => {
+					reject(/* @__PURE__ */ new Error("Telegram login timed out."));
+				});
+			}, 3e5);
+			popupClosedInterval = window.setInterval(() => {
+				try {
+					if (popup.closed) settle(false, () => {
+						reject(createUserCancelledError("Telegram login window was closed."));
+					});
+				} catch (_a) {
+					clearInterval(popupClosedInterval);
+				}
+			}, 1e3);
+		});
+	}
+	async logout() {
+		localStorage.removeItem(this.TOKENS_KEY);
+	}
+	async isLoggedIn() {
+		const session = this.getStoredSession();
+		if (!session) return { isLoggedIn: false };
+		const isValid = session.expiresAt > Date.now();
+		if (!isValid) localStorage.removeItem(this.TOKENS_KEY);
+		return { isLoggedIn: isValid };
+	}
+	async getAuthorizationCode() {
+		throw new Error("getAuthorizationCode is not available for Telegram.");
+	}
+	async refresh() {
+		throw new Error("Telegram refresh is not supported. Call login() again.");
+	}
+	async handleOAuthRedirect(url, expectedState) {
+		var _a;
+		const params = url.searchParams;
+		const stateFromUrl = params.get("state");
+		if (!stateFromUrl) return null;
+		if (expectedState && expectedState !== stateFromUrl) return { error: "Telegram login session expired or state mismatch." };
+		const pending = this.consumePendingLogin(stateFromUrl);
+		if (!pending) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "Telegram login session expired or state mismatch." };
+		}
+		const error = params.get("error");
+		if (error) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: params.get("error_description") || error };
+		}
+		const id = params.get("id");
+		const authDateRaw = params.get("auth_date");
+		const hash = params.get("hash");
+		if (!id || !authDateRaw || !hash) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "Telegram login payload is incomplete." };
+		}
+		const profile = {
+			id,
+			firstName: (_a = params.get("first_name")) !== null && _a !== void 0 ? _a : "",
+			lastName: params.get("last_name"),
+			username: params.get("username"),
+			photoUrl: params.get("photo_url")
+		};
+		const authDate = Number(authDateRaw);
+		if (!Number.isInteger(authDate)) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "Telegram auth_date is invalid." };
+		}
+		const result = {
+			profile,
+			authDate,
+			hash,
+			requestAccess: pending.requestAccess
+		};
+		this.persistSession({ expiresAt: authDate * 1e3 + this.SESSION_TTL_MS });
+		localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+		return {
+			provider: "telegram",
+			result
+		};
+	}
+	buildAuthUrl(origin, requestAccess, returnTo) {
+		var _a;
+		const params = new URLSearchParams({
+			bot_id: (_a = this.botId) !== null && _a !== void 0 ? _a : "",
+			origin,
+			request_access: requestAccess,
+			return_to: returnTo,
+			embed: "1",
+			mobile: "1"
+		});
+		if (this.languageCode) params.set("lang", this.languageCode);
+		return `https://oauth.telegram.org/auth?${params.toString()}`;
+	}
+	openPopup(authUrl) {
+		const width = 500;
+		const height = 650;
+		const left = window.screenX + (window.outerWidth - width) / 2;
+		const top = window.screenY + (window.outerHeight - height) / 2;
+		return window.open(authUrl, "TelegramLogin", `width=${width},height=${height},left=${left},top=${top},popup=1`);
+	}
+	appendStateToRedirect(redirectUri, state) {
+		try {
+			const redirect = new URL(redirectUri);
+			redirect.searchParams.set("state", state);
+			return redirect.toString();
+		} catch (_a) {
+			return redirectUri;
+		}
+	}
+	isHttpOrigin(value) {
+		if (!value) return false;
+		try {
+			const url = new URL(value);
+			return url.protocol === "http:" || url.protocol === "https:";
+		} catch (_a) {
+			return false;
+		}
+	}
+	getOriginFromRedirect(redirectUri) {
+		return this.isHttpOrigin(redirectUri) ? new URL(redirectUri).origin : void 0;
+	}
+	persistSession(session) {
+		localStorage.setItem(this.TOKENS_KEY, JSON.stringify(session));
+	}
+	getStoredSession() {
+		const raw = localStorage.getItem(this.TOKENS_KEY);
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn("Failed to parse stored Telegram session", err);
+			return null;
+		}
+	}
+	persistPendingLogin(state, payload) {
+		localStorage.setItem(`${this.STATE_PREFIX}${state}`, JSON.stringify(payload));
+	}
+	consumePendingLogin(state) {
+		const key = `${this.STATE_PREFIX}${state}`;
+		const raw = localStorage.getItem(key);
+		localStorage.removeItem(key);
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn("Failed to parse pending Telegram login payload", err);
+			return null;
+		}
+	}
+	clearPendingTelegramState(state) {
+		try {
+			localStorage.removeItem(`${this.STATE_PREFIX}${state}`);
+			const raw = localStorage.getItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			if (!raw) return;
+			const parsed = JSON.parse(raw);
+			if (parsed.provider === "telegram" && parsed.state === state) localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+		} catch (_a) {}
+	}
+	generateState() {
+		return [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+	}
+};
+// node_modules/@capgo/capacitor-social-login/dist/esm/twitter-provider.js
+var TwitterSocialLogin = class extends BaseSocialLogin {
+	constructor() {
+		super(...arguments);
+		this.clientId = null;
+		this.redirectUrl = null;
+		this.defaultScopes = ["tweet.read", "users.read"];
+		this.forceLogin = false;
+		this.TOKENS_KEY = "capgo_social_login_twitter_tokens_v1";
+		this.STATE_PREFIX = "capgo_social_login_twitter_state_";
+	}
+	async initialize(clientId, redirectUrl, defaultScopes, forceLogin, audience) {
+		this.clientId = clientId;
+		this.redirectUrl = redirectUrl !== null && redirectUrl !== void 0 ? redirectUrl : null;
+		if (defaultScopes === null || defaultScopes === void 0 ? void 0 : defaultScopes.length) this.defaultScopes = defaultScopes;
+		this.forceLogin = forceLogin !== null && forceLogin !== void 0 ? forceLogin : false;
+		this.audience = audience !== null && audience !== void 0 ? audience : void 0;
+	}
+	async login(options) {
+		var _a, _b, _c, _d, _e, _f;
+		if (!this.clientId) throw new Error("Twitter Client ID not configured. Call initialize() first.");
+		const redirectUri = (_b = (_a = options.redirectUrl) !== null && _a !== void 0 ? _a : this.redirectUrl) !== null && _b !== void 0 ? _b : window.location.origin + window.location.pathname;
+		const scopes = ((_c = options.scopes) === null || _c === void 0 ? void 0 : _c.length) ? options.scopes : this.defaultScopes;
+		const state = (_d = options.state) !== null && _d !== void 0 ? _d : this.generateState();
+		const codeVerifier = (_e = options.codeVerifier) !== null && _e !== void 0 ? _e : this.generateCodeVerifier();
+		const codeChallenge = await this.generateCodeChallenge(codeVerifier);
+		this.persistPendingLogin(state, {
+			clientId: this.clientId,
+			codeVerifier,
+			redirectUri,
+			scopes
+		});
+		localStorage.setItem(BaseSocialLogin.OAUTH_STATE_KEY, JSON.stringify({
+			provider: "twitter",
+			state
+		}));
+		const params = new URLSearchParams({
+			response_type: "code",
+			client_id: this.clientId,
+			redirect_uri: redirectUri,
+			scope: scopes.join(" "),
+			state,
+			code_challenge: codeChallenge,
+			code_challenge_method: "S256"
+		});
+		if (((_f = options.forceLogin) !== null && _f !== void 0 ? _f : this.forceLogin) === true) params.set("force_login", "true");
+		if (this.audience) params.set("audience", this.audience);
+		const authUrl = `https://x.com/i/oauth2/authorize?${params.toString()}`;
+		const width = 500;
+		const height = 650;
+		const left = window.screenX + (window.outerWidth - width) / 2;
+		const top = window.screenY + (window.outerHeight - height) / 2;
+		const popup = window.open(authUrl, "XLogin", `width=${width},height=${height},left=${left},top=${top},popup=1`);
+		return new Promise((resolve, reject) => {
+			if (!popup) {
+				reject(/* @__PURE__ */ new Error("Unable to open login window. Please allow popups."));
+				return;
+			}
+			const channelName = `twitter_oauth_${state}`;
+			let broadcastChannel = null;
+			try {
+				broadcastChannel = new BroadcastChannel(channelName);
+			} catch (_a) {}
+			const cleanup = (messageHandler, timeoutHandle, intervalHandle) => {
+				window.removeEventListener("message", messageHandler);
+				clearTimeout(timeoutHandle);
+				clearInterval(intervalHandle);
+				if (broadcastChannel) broadcastChannel.close();
+			};
+			const handleOAuthMessage = (data) => {
+				if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-response") {
+					if ((data === null || data === void 0 ? void 0 : data.provider) && data.provider !== "twitter") return false;
+					cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+					const _a = data, { provider: _ignoredProvider, type: _ignoredType } = _a;
+					resolve({
+						provider: "twitter",
+						result: __rest(_a, ["provider", "type"])
+					});
+					return true;
+				} else if ((data === null || data === void 0 ? void 0 : data.type) === "oauth-error") {
+					if ((data === null || data === void 0 ? void 0 : data.provider) && data.provider !== "twitter") return false;
+					cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+					reject(inferUserCancelledError(data.error || "Twitter login was cancelled."));
+					return true;
+				}
+				return false;
+			};
+			if (broadcastChannel) broadcastChannel.onmessage = (event) => {
+				handleOAuthMessage(event.data);
+			};
+			const messageHandler = (event) => {
+				if (event.origin !== window.location.origin) return;
+				handleOAuthMessage(event.data);
+			};
+			window.addEventListener("message", messageHandler);
+			const timeoutHandle = window.setTimeout(() => {
+				cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+				try {
+					popup.close();
+				} catch (_a) {}
+				reject(/* @__PURE__ */ new Error("Twitter login timed out."));
+			}, 3e5);
+			const popupClosedInterval = window.setInterval(() => {
+				try {
+					if (popup.closed) {
+						cleanup(messageHandler, timeoutHandle, popupClosedInterval);
+						reject(createUserCancelledError("Twitter login window was closed."));
+					}
+				} catch (_a) {
+					clearInterval(popupClosedInterval);
+				}
+			}, 1e3);
+		});
+	}
+	async logout() {
+		localStorage.removeItem(this.TOKENS_KEY);
+	}
+	async isLoggedIn() {
+		const tokens = this.getStoredTokens();
+		if (!tokens) return { isLoggedIn: false };
+		const isValid = tokens.expiresAt > Date.now();
+		if (!isValid) localStorage.removeItem(this.TOKENS_KEY);
+		return { isLoggedIn: isValid };
+	}
+	async getAuthorizationCode() {
+		const tokens = this.getStoredTokens();
+		if (!tokens) throw new Error("Twitter access token is not available.");
+		return { accessToken: tokens.accessToken };
+	}
+	async refresh() {
+		const tokens = this.getStoredTokens();
+		if (!(tokens === null || tokens === void 0 ? void 0 : tokens.refreshToken)) throw new Error("No Twitter refresh token is available. Include offline.access scope to receive one.");
+		await this.refreshWithRefreshToken(tokens.refreshToken);
+	}
+	async handleOAuthRedirect(url, expectedState) {
+		const params = url.searchParams;
+		const stateFromUrl = expectedState !== null && expectedState !== void 0 ? expectedState : params.get("state");
+		if (!stateFromUrl) return null;
+		const pending = this.consumePendingLogin(stateFromUrl);
+		if (!pending) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "Twitter login session expired or state mismatch." };
+		}
+		const error = params.get("error");
+		if (error) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: params.get("error_description") || error };
+		}
+		const code = params.get("code");
+		if (!code) {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+			return { error: "Twitter authorization code missing from redirect." };
+		}
+		try {
+			const tokens = await this.exchangeAuthorizationCode(code, pending);
+			const profile = await this.fetchProfile(tokens.access_token);
+			const expiresAt = Date.now() + tokens.expires_in * 1e3;
+			const scopeArray = tokens.scope.split(" ").filter(Boolean);
+			this.persistTokens({
+				accessToken: tokens.access_token,
+				refreshToken: tokens.refresh_token,
+				expiresAt,
+				scope: scopeArray,
+				tokenType: tokens.token_type,
+				userId: profile.id,
+				profile
+			});
+			return {
+				provider: "twitter",
+				result: {
+					accessToken: {
+						token: tokens.access_token,
+						tokenType: tokens.token_type,
+						expires: new Date(expiresAt).toISOString(),
+						userId: profile.id
+					},
+					refreshToken: tokens.refresh_token,
+					scope: scopeArray,
+					tokenType: tokens.token_type,
+					expiresIn: tokens.expires_in,
+					profile
+				}
+			};
+		} catch (err) {
+			if (err instanceof Error) return { error: err.message };
+			return { error: "Twitter login failed unexpectedly." };
+		} finally {
+			localStorage.removeItem(BaseSocialLogin.OAUTH_STATE_KEY);
+		}
+	}
+	async exchangeAuthorizationCode(code, pending) {
+		const params = new URLSearchParams({
+			grant_type: "authorization_code",
+			client_id: pending.clientId,
+			code,
+			redirect_uri: pending.redirectUri,
+			code_verifier: pending.codeVerifier
+		});
+		const response = await fetch("https://api.x.com/2/oauth2/token", {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: params.toString()
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`Twitter token exchange failed (${response.status}): ${text}`);
+		}
+		return await response.json();
+	}
+	async refreshWithRefreshToken(refreshToken) {
+		var _a, _b;
+		const params = new URLSearchParams({
+			grant_type: "refresh_token",
+			refresh_token: refreshToken,
+			client_id: (_a = this.clientId) !== null && _a !== void 0 ? _a : ""
+		});
+		const response = await fetch("https://api.x.com/2/oauth2/token", {
+			method: "POST",
+			headers: { "Content-Type": "application/x-www-form-urlencoded" },
+			body: params.toString()
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`Twitter refresh failed (${response.status}): ${text}`);
+		}
+		const tokens = await response.json();
+		const profile = await this.fetchProfile(tokens.access_token);
+		const expiresAt = Date.now() + tokens.expires_in * 1e3;
+		const scopeArray = tokens.scope.split(" ").filter(Boolean);
+		this.persistTokens({
+			accessToken: tokens.access_token,
+			refreshToken: (_b = tokens.refresh_token) !== null && _b !== void 0 ? _b : refreshToken,
+			expiresAt,
+			scope: scopeArray,
+			tokenType: tokens.token_type,
+			userId: profile.id,
+			profile
+		});
+	}
+	async fetchProfile(accessToken) {
+		var _a, _b, _c, _d;
+		const response = await fetch(`https://api.x.com/2/users/me?user.fields=${[
+			"profile_image_url",
+			"verified",
+			"name",
+			"username"
+		].join(",")}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`Unable to fetch Twitter profile (${response.status}): ${text}`);
+		}
+		const payload = await response.json();
+		if (!payload.data) throw new Error("Twitter profile payload is missing data.");
+		return {
+			id: payload.data.id,
+			username: payload.data.username,
+			name: (_a = payload.data.name) !== null && _a !== void 0 ? _a : null,
+			profileImageUrl: (_b = payload.data.profile_image_url) !== null && _b !== void 0 ? _b : null,
+			verified: (_c = payload.data.verified) !== null && _c !== void 0 ? _c : false,
+			email: (_d = payload.data.email) !== null && _d !== void 0 ? _d : null
+		};
+	}
+	persistTokens(tokens) {
+		localStorage.setItem(this.TOKENS_KEY, JSON.stringify(tokens));
+	}
+	getStoredTokens() {
+		const raw = localStorage.getItem(this.TOKENS_KEY);
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn("Failed to parse stored Twitter tokens", err);
+			return null;
+		}
+	}
+	persistPendingLogin(state, payload) {
+		localStorage.setItem(`${this.STATE_PREFIX}${state}`, JSON.stringify(payload));
+	}
+	consumePendingLogin(state) {
+		const key = `${this.STATE_PREFIX}${state}`;
+		const raw = localStorage.getItem(key);
+		localStorage.removeItem(key);
+		if (!raw) return null;
+		try {
+			return JSON.parse(raw);
+		} catch (err) {
+			console.warn("Failed to parse pending Twitter login payload", err);
+			return null;
+		}
+	}
+	generateState() {
+		return [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+	}
+	generateCodeVerifier() {
+		const array = /* @__PURE__ */ new Uint8Array(64);
+		crypto.getRandomValues(array);
+		return Array.from(array).map((b) => "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"[b % 66]).join("");
+	}
+	async generateCodeChallenge(codeVerifier) {
+		const data = new TextEncoder().encode(codeVerifier);
+		const digest = await crypto.subtle.digest("SHA-256", data);
+		return this.base64UrlEncode(new Uint8Array(digest));
+	}
+	base64UrlEncode(buffer) {
+		let binary = "";
+		buffer.forEach((b) => binary += String.fromCharCode(b));
+		return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	}
+};
+// node_modules/@capgo/capacitor-social-login/dist/esm/oauth-popup-redirect.js
+async function parseRedirectResult() {
+	var _a;
+	const url = new URL(window.location.href);
+	const stateRaw = localStorage.getItem(OAUTH_STATE_KEY);
+	let provider = null;
+	let state;
+	let nonce;
+	if (stateRaw) try {
+		const parsed = JSON.parse(stateRaw);
+		provider = (_a = parsed.provider) !== null && _a !== void 0 ? _a : null;
+		state = parsed.state;
+		nonce = parsed.nonce;
+	} catch (_b) {
+		provider = stateRaw === "true" ? "google" : null;
+	}
+	const googleProvider = new GoogleSocialLogin();
+	const oauth2Provider = new OAuth2SocialLogin();
+	const twitterProvider = new TwitterSocialLogin();
+	const telegramProvider = new TelegramSocialLogin();
+	let result;
+	switch (provider) {
+		case "twitter":
+			result = await twitterProvider.handleOAuthRedirect(url, state);
+			break;
+		case "telegram":
+			result = await telegramProvider.handleOAuthRedirect(url, state);
+			break;
+		case "oauth2":
+			result = await oauth2Provider.handleOAuthRedirect(url, state);
+			break;
+		default: result = googleProvider.handleOAuthRedirect(url);
+	}
+	return {
+		provider,
+		state,
+		nonce,
+		result
+	};
+}
+function buildOAuthMessage(parsed) {
+	const { result } = parsed;
+	if (!result) return null;
+	if ("error" in result) {
+		const error = inferUserCancelledError(result.error);
+		return Object.assign({
+			type: "oauth-error",
+			provider: parsed.provider,
+			error: error.message
+		}, error.code ? { code: error.code } : null);
+	}
+	return Object.assign({
+		type: "oauth-response",
+		provider: result.provider
+	}, result.result);
+}
+async function finishOAuthRedirectInPopup() {
+	var _a, _b, _c, _d, _e;
+	const parsed = await parseRedirectResult();
+	const nonceOrState = (_a = parsed.nonce) !== null && _a !== void 0 ? _a : parsed.state;
+	const message = buildOAuthMessage(parsed);
+	if (!message) {
+		if (shouldAutoFinishOAuthRedirect()) {
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const retryParsed = await parseRedirectResult();
+			const retryMessage = buildOAuthMessage(retryParsed);
+			if (retryMessage) deliverOAuthResult((_b = retryParsed.provider) !== null && _b !== void 0 ? _b : "google", (_c = retryParsed.nonce) !== null && _c !== void 0 ? _c : retryParsed.state, retryMessage);
+			else deliverOAuthResult((_d = parsed.provider) !== null && _d !== void 0 ? _d : "google", nonceOrState, {
+				type: "oauth-error",
+				provider: parsed.provider,
+				error: "OAuth redirect did not contain expected parameters."
+			});
+		}
+	} else deliverOAuthResult((_e = parsed.provider) !== null && _e !== void 0 ? _e : "google", nonceOrState, message);
+	clearOAuthPopupMarker();
+	try {
+		window.close();
+	} catch (_f) {}
+}
+function onHashChange() {
+	if (!shouldAutoFinishOAuthRedirect()) return;
+	finishOAuthRedirectInPopup();
+}
+function initOAuthPopupRedirectHandler() {
+	if (typeof window === "undefined") return;
+	if (shouldAutoFinishOAuthRedirect()) finishOAuthRedirectInPopup();
+	window.addEventListener("hashchange", onHashChange);
+}
+initOAuthPopupRedirectHandler();
+// node_modules/@capgo/capacitor-social-login/dist/esm/linkedin-provider.js
+var LINKEDIN_PROVIDER_ID = "linkedin";
+var LINKEDIN_REDIRECT_PENDING_KEY = "capgo_social_login_linkedin_redirect";
+var LINKEDIN_AUTH_URL = "https://www.linkedin.com/oauth/v2/authorization";
+var LINKEDIN_TOKEN_URL = "https://www.linkedin.com/oauth/v2/accessToken";
+var LINKEDIN_RESOURCE_URL = "https://api.linkedin.com/v2/userinfo";
+var LINKEDIN_DEFAULT_SCOPE = "openid profile email";
+var normalizeScope = (scope) => {
+	if (!scope) return LINKEDIN_DEFAULT_SCOPE;
+	if (Array.isArray(scope)) return scope.filter(Boolean).join(" ");
+	return scope;
+};
+var buildLinkedInOAuthConfig = (config) => {
+	var _a, _b, _c, _d, _e, _f, _g, _h, _j;
+	const scope = normalizeScope((_a = config.scope) !== null && _a !== void 0 ? _a : config.scopes);
+	return Object.assign(Object.assign({}, config), {
+		appId: (_b = config.appId) !== null && _b !== void 0 ? _b : config.clientId,
+		clientSecret: config.clientSecret,
+		authorizationBaseUrl: (_d = (_c = config.authorizationBaseUrl) !== null && _c !== void 0 ? _c : config.authorizationEndpoint) !== null && _d !== void 0 ? _d : LINKEDIN_AUTH_URL,
+		accessTokenEndpoint: (_f = (_e = config.accessTokenEndpoint) !== null && _e !== void 0 ? _e : config.tokenEndpoint) !== null && _f !== void 0 ? _f : LINKEDIN_TOKEN_URL,
+		resourceUrl: (_g = config.resourceUrl) !== null && _g !== void 0 ? _g : LINKEDIN_RESOURCE_URL,
+		responseType: (_h = config.responseType) !== null && _h !== void 0 ? _h : "code",
+		pkceEnabled: (_j = config.pkceEnabled) !== null && _j !== void 0 ? _j : true,
+		scope
+	});
+};
+var createOAuthState = () => [...crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+var buildLinkedInLoginOptions = (options = {}) => {
+	var _a;
+	const scope = (_a = options.scope) !== null && _a !== void 0 ? _a : options.scopes;
+	const loginOptions = Object.assign(Object.assign(Object.assign({}, options), { providerId: LINKEDIN_PROVIDER_ID }), scope === void 0 ? {} : { scope });
+	if (loginOptions.flow === "redirect" && !loginOptions.state) loginOptions.state = createOAuthState();
+	return loginOptions;
+};
+var isLinkedInOAuthResult = (result) => result.provider === "oauth2" && result.result.providerId === "linkedin";
+var asLinkedInLoginResult = (result) => ({
+	provider: "linkedin",
+	result: result.result
+});
+var markLinkedInRedirectPending = (state) => {
+	try {
+		sessionStorage.setItem(LINKEDIN_REDIRECT_PENDING_KEY, state);
+	} catch (_a) {}
+};
+var consumeLinkedInRedirectPending = (state) => {
+	try {
+		const pending = sessionStorage.getItem(LINKEDIN_REDIRECT_PENDING_KEY);
+		sessionStorage.removeItem(LINKEDIN_REDIRECT_PENDING_KEY);
+		return Boolean(pending && state && pending === state);
+	} catch (_a) {
+		return false;
+	}
+};
+// node_modules/@capgo/capacitor-social-login/dist/esm/tiktok-provider.js
+var TIKTOK_PROVIDER_ID = "tiktok";
+var TIKTOK_AUTH_URL = "https://www.tiktok.com/v2/auth/authorize/";
+var TIKTOK_TOKEN_URL = "https://open.tiktokapis.com/v2/oauth/token/";
+var TIKTOK_DEFAULT_SCOPE = "user.info.basic";
+var serializeTikTokScope = (scope) => {
+	if (scope === void 0 || scope === null || scope === "") return;
+	if (Array.isArray(scope)) return scope.filter(Boolean).join(",");
+	return scope;
+};
+var buildTikTokOAuthConfig = (config) => {
+	var _a, _b, _c, _d;
+	return {
+		appId: config.clientKey,
+		clientSecret: config.clientSecret,
+		authorizationBaseUrl: TIKTOK_AUTH_URL,
+		accessTokenEndpoint: TIKTOK_TOKEN_URL,
+		redirectUrl: config.redirectUrl,
+		responseType: "code",
+		pkceEnabled: (_a = config.pkceEnabled) !== null && _a !== void 0 ? _a : true,
+		scope: (_c = serializeTikTokScope((_b = config.scope) !== null && _b !== void 0 ? _b : config.scopes)) !== null && _c !== void 0 ? _c : TIKTOK_DEFAULT_SCOPE,
+		clientIdParamName: "client_key",
+		clientSecretParamName: "client_secret",
+		logsEnabled: (_d = config.logsEnabled) !== null && _d !== void 0 ? _d : false
+	};
+};
+var buildTikTokLoginOptions = (options = {}) => {
+	var _a;
+	const scope = serializeTikTokScope((_a = options.scope) !== null && _a !== void 0 ? _a : options.scopes);
+	return Object.assign(Object.assign({ providerId: TIKTOK_PROVIDER_ID }, scope === void 0 ? {} : { scope }), {
+		state: options.state,
+		codeVerifier: options.codeVerifier,
+		redirectUrl: options.redirectUrl
+	});
+};
+var isTikTokOAuthResult = (result) => result.provider === "oauth2" && result.result.providerId === "tiktok";
+var asTikTokLoginResult = (result) => ({
+	provider: "tiktok",
+	result: result.result
+});
+// node_modules/@capgo/capacitor-social-login/dist/esm/social-login.js
+var GOOGLE_OFFLINE_REFRESH_MESSAGE = "Google refresh() is not available when using offline mode. Offline mode only returns serverAuthCode for backend token exchange. Send serverAuthCode to your backend and refresh tokens there, or switch google.mode to 'online' for client-side refresh.";
+var rawSocialLogin = registerPlugin("SocialLogin", { web: () => __vitePreload(() => import("./web-CLWWkNCF.js").then((m) => new m.SocialLoginWeb()), []) });
+var SocialLoginClient = class {
+	normalizeInitializeOptions(options) {
+		var _a, _b;
+		let next = options;
+		if (next.linkedin) {
+			const { linkedin, oauth2 } = next, rest = __rest(next, ["linkedin", "oauth2"]);
+			next = Object.assign(Object.assign({}, rest), {
+				linkedin,
+				oauth2: Object.assign(Object.assign({}, oauth2 !== null && oauth2 !== void 0 ? oauth2 : {}), { [LINKEDIN_PROVIDER_ID]: (_a = oauth2 === null || oauth2 === void 0 ? void 0 : oauth2["linkedin"]) !== null && _a !== void 0 ? _a : buildLinkedInOAuthConfig(linkedin) })
+			});
+		}
+		if (next.tiktok) {
+			if (!next.tiktok.clientKey || !next.tiktok.redirectUrl) throw new Error("tiktok.clientKey and tiktok.redirectUrl are required");
+			const { tiktok, oauth2 } = next, rest = __rest(next, ["tiktok", "oauth2"]);
+			next = Object.assign(Object.assign({}, rest), {
+				tiktok,
+				oauth2: Object.assign(Object.assign({}, oauth2 !== null && oauth2 !== void 0 ? oauth2 : {}), { [TIKTOK_PROVIDER_ID]: (_b = oauth2 === null || oauth2 === void 0 ? void 0 : oauth2["tiktok"]) !== null && _b !== void 0 ? _b : buildTikTokOAuthConfig(tiktok) })
+			});
+		}
+		return next;
+	}
+	constructor() {
+		this.initialize = this.initialize.bind(this);
+		this.refresh = this.refresh.bind(this);
+	}
+	async initialize(options) {
+		const normalized = this.normalizeInitializeOptions(options);
+		await rawSocialLogin.initialize(normalized);
+		this.initializeOptions = normalized;
+	}
+	async login(options) {
+		var _a;
+		if (options.provider === "linkedin") {
+			const oauthOptions = buildLinkedInLoginOptions((_a = options.options) !== null && _a !== void 0 ? _a : {});
+			if (oauthOptions.flow === "redirect" && oauthOptions.state) markLinkedInRedirectPending(oauthOptions.state);
+			return asLinkedInLoginResult(await rawSocialLogin.login({
+				provider: "oauth2",
+				options: oauthOptions
+			}));
+		}
+		if (options.provider === "tiktok") return asTikTokLoginResult(await rawSocialLogin.login({
+			provider: "oauth2",
+			options: buildTikTokLoginOptions(options.options)
+		}));
+		return rawSocialLogin.login(options);
+	}
+	async logout(options) {
+		if (options.provider === "linkedin") return rawSocialLogin.logout({
+			provider: "oauth2",
+			providerId: LINKEDIN_PROVIDER_ID
+		});
+		if (options.provider === "tiktok") return rawSocialLogin.logout({
+			provider: "oauth2",
+			providerId: TIKTOK_PROVIDER_ID
+		});
+		return rawSocialLogin.logout(options);
+	}
+	async isLoggedIn(options) {
+		if (options.provider === "linkedin") return rawSocialLogin.isLoggedIn({
+			provider: "oauth2",
+			providerId: LINKEDIN_PROVIDER_ID
+		});
+		if (options.provider === "tiktok") return rawSocialLogin.isLoggedIn({
+			provider: "oauth2",
+			providerId: TIKTOK_PROVIDER_ID
+		});
+		return rawSocialLogin.isLoggedIn(options);
+	}
+	async getAuthorizationCode(options) {
+		if (options.provider === "linkedin") return rawSocialLogin.getAuthorizationCode({
+			provider: "oauth2",
+			providerId: LINKEDIN_PROVIDER_ID
+		});
+		if (options.provider === "tiktok") return rawSocialLogin.getAuthorizationCode({
+			provider: "oauth2",
+			providerId: TIKTOK_PROVIDER_ID
+		});
+		return rawSocialLogin.getAuthorizationCode(options);
+	}
+	async refresh(options) {
+		var _a, _b, _c;
+		if (options.provider === "google" && ((_b = (_a = this.initializeOptions) === null || _a === void 0 ? void 0 : _a.google) === null || _b === void 0 ? void 0 : _b.mode) === "offline") console.warn(`[SocialLogin] ${GOOGLE_OFFLINE_REFRESH_MESSAGE}`);
+		if (options.provider === "linkedin") return rawSocialLogin.refresh({
+			provider: "oauth2",
+			options: buildLinkedInLoginOptions((_c = options.options) !== null && _c !== void 0 ? _c : {})
+		});
+		if (options.provider === "tiktok") return rawSocialLogin.refresh({
+			provider: "oauth2",
+			options: buildTikTokLoginOptions(options.options)
+		});
+		return rawSocialLogin.refresh(options);
+	}
+	async refreshToken(options) {
+		if (options.provider === "linkedin") return rawSocialLogin.refreshToken({
+			provider: "oauth2",
+			providerId: LINKEDIN_PROVIDER_ID,
+			refreshToken: options.refreshToken,
+			additionalParameters: options.additionalParameters
+		});
+		if (options.provider === "tiktok") return rawSocialLogin.refreshToken({
+			provider: "oauth2",
+			providerId: TIKTOK_PROVIDER_ID,
+			refreshToken: options.refreshToken,
+			additionalParameters: options.additionalParameters
+		});
+		return rawSocialLogin.refreshToken(options);
+	}
+	async handleRedirectCallback() {
+		const result = await rawSocialLogin.handleRedirectCallback();
+		if (result && isTikTokOAuthResult(result)) return asTikTokLoginResult(result);
+		return result;
+	}
+	async decodeIdToken(options) {
+		return rawSocialLogin.decodeIdToken(options);
+	}
+	async getAccessTokenExpirationDate(options) {
+		return rawSocialLogin.getAccessTokenExpirationDate(options);
+	}
+	async isAccessTokenAvailable(options) {
+		return rawSocialLogin.isAccessTokenAvailable(options);
+	}
+	async isAccessTokenExpired(options) {
+		return rawSocialLogin.isAccessTokenExpired(options);
+	}
+	async isRefreshTokenAvailable(options) {
+		return rawSocialLogin.isRefreshTokenAvailable(options);
+	}
+	async providerSpecificCall(options) {
+		return rawSocialLogin.providerSpecificCall(options);
+	}
+	async getPluginVersion() {
+		return rawSocialLogin.getPluginVersion();
+	}
+	async openSecureWindow(options) {
+		return rawSocialLogin.openSecureWindow(options);
+	}
+	async openAuthSession(options) {
+		return rawSocialLogin.openAuthSession(options);
+	}
+};
+var SocialLogin = new SocialLoginClient();
 // src/services/cloudSync.ts
 var VALID_ID_RE = /^[a-zA-Z0-9_\-]+$/;
 var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -94105,6 +98910,13 @@ var VALID_UNITS = /* @__PURE__ */ new Set([
 	"g",
 	"un",
 	"ml"
+]);
+var VALID_SHOPPING_CATEGORIES = /* @__PURE__ */ new Set([
+	"proteinas",
+	"carbos",
+	"frutas_legumes",
+	"laticinios",
+	"outros"
 ]);
 function clampNum(val, fallback, min, max) {
 	const n = Number(val);
@@ -94274,16 +99086,100 @@ function buildUserDocPayload(user, state, includeCreatedAt) {
 	}
 	return payload;
 }
+function sanitizeOptCm(val) {
+	const n = Number(val);
+	if (!Number.isFinite(n) || n < 15 || n > 280) return void 0;
+	return Math.round(n * 10) / 10;
+}
+function buildBodyMeasurementPayload(uid, entryId, entry) {
+	const payload = {
+		ownerId: uid,
+		id: entryId,
+		date: sanitizeIsoDate(entry.date),
+		note: String(entry.note || "").trim().slice(0, 160),
+		updatedAt: serverTimestamp()
+	};
+	let count = 0;
+	for (const field of [
+		"waistCm",
+		"abdomenCm",
+		"hipCm",
+		"chestCm",
+		"armCm",
+		"thighCm"
+	]) {
+		const val = sanitizeOptCm(entry[field]);
+		if (val !== void 0) {
+			payload[field] = val;
+			count += 1;
+		}
+	}
+	if (count === 0) return null;
+	return payload;
+}
+function buildShoppingItemPayload(uid, itemId, item) {
+	const name = String(item.name || "").trim().slice(0, 100);
+	if (!name) return null;
+	return {
+		ownerId: uid,
+		id: itemId,
+		name,
+		quantityHint: String(item.quantityHint || "").trim().slice(0, 40),
+		category: VALID_SHOPPING_CATEGORIES.has(item.category) ? item.category : "outros",
+		checked: Boolean(item.checked),
+		source: item.source === "manual" ? "manual" : "auto",
+		updatedAt: serverTimestamp()
+	};
+}
 function createEmptyKnownDocs() {
 	return {
 		userExists: false,
 		days: /* @__PURE__ */ new Set(),
 		weightLogs: /* @__PURE__ */ new Set(),
+		bodyMeasurements: /* @__PURE__ */ new Set(),
 		customFoods: /* @__PURE__ */ new Set(),
-		favoriteMeals: /* @__PURE__ */ new Set()
+		favoriteMeals: /* @__PURE__ */ new Set(),
+		shoppingItems: /* @__PURE__ */ new Set()
 	};
 }
+var socialLoginInitialized = false;
+async function ensureNativeGoogleLoginInitialized() {
+	if (socialLoginInitialized) return;
+	await SocialLogin.initialize({ google: {
+		webClientId: GOOGLE_WEB_CLIENT_ID,
+		mode: "online",
+		skipAuthOnlyAuthorizationAfterSignIn: true
+	} });
+	socialLoginInitialized = true;
+}
 async function signInWithGoogleAccount() {
+	if (isRunningInCapacitorNative()) {
+		if (!GOOGLE_WEB_CLIENT_ID) return { errorMessage: "ID de cliente Web do Google não configurado. Use E-mail e senha enquanto ajusta a configuração." };
+		try {
+			await ensureNativeGoogleLoginInitialized();
+			const response = await SocialLogin.login({
+				provider: "google",
+				options: {}
+			});
+			const idToken = response.provider === "google" && "idToken" in response.result && typeof response.result.idToken === "string" ? response.result.idToken : null;
+			if (!idToken) return { errorMessage: "O Google não retornou um token de identificação válido. Confira se o app Android e a chave SHA-1 estão cadastrados no Firebase Console." };
+			const userCredential = await signInWithCredential(auth, GoogleAuthProvider.credential(idToken));
+			if (!userCredential.user.emailVerified) {
+				await SocialLogin.logout({ provider: "google" }).catch(() => {});
+				await signOut(auth).catch(() => {});
+				return { errorMessage: "Sua conta Google precisa estar com o e-mail verificado para sincronizar." };
+			}
+			return { user: userCredential.user };
+		} catch (error) {
+			const code = typeof error === "object" && error !== null && "code" in error ? String(error.code || "").toLowerCase() : "";
+			const rawMessage = (error instanceof Error ? error.message : typeof error === "object" && error !== null && "message" in error ? String(error.message || "") : String(error ?? "")).toLowerCase();
+			if (rawMessage.includes("cancel") || rawMessage.includes("dismiss") || code.includes("cancel")) return { cancelled: true };
+			if (rawMessage.includes("28444") || rawMessage.includes("developer console") || rawMessage.includes("developer_error") || rawMessage.includes("10:") || rawMessage.includes("sha") || rawMessage.includes("nocredential") || rawMessage.includes("no credentials available") || rawMessage.includes("cannot find a matching credential") || rawMessage.includes("reauth")) return { errorMessage: "Login com Google no APK aguarda o cadastro do app Android (com.nutriflow.app) e da chave SHA-1 no Firebase Console, ou não há conta Google disponível neste aparelho. Você também pode entrar com E-mail e senha." };
+			if (code === "auth/network-request-failed" || rawMessage.includes("network") || rawMessage.includes("timeout")) return { errorMessage: "Sem conexão com a internet para autenticar com o Google." };
+			if (code === "auth/account-exists-with-different-credential") return { errorMessage: "Já existe uma conta com este e-mail usando outro método de acesso. Tente entrar com E-mail e senha." };
+			return { errorMessage: "Não foi possível concluir o login com Google no APK neste momento. Você também pode usar E-mail e senha." };
+		}
+	}
 	try {
 		const credential = await signInWithPopup(auth, googleProvider);
 		if (!credential.user.emailVerified) {
@@ -94295,13 +99191,122 @@ async function signInWithGoogleAccount() {
 		const code = typeof error === "object" && error !== null && "code" in error ? String(error.code || "") : "";
 		if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return { cancelled: true };
 		if (code === "auth/popup-blocked") return { errorMessage: "O navegador bloqueou a janela de login do Google. Libere os pop-ups deste site e tente novamente." };
-		if (code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") return { errorMessage: "O login com Google funciona na versão Web/navegador. No APK instalado, seus dados continuam salvos localmente e você pode usar o backup .JSON." };
+		if (code === "auth/operation-not-supported-in-this-environment" || code === "auth/web-storage-unsupported") return { errorMessage: "O login por pop-up do Google não é suportado neste ambiente. Você pode entrar usando E-mail e senha." };
 		if (code === "auth/unauthorized-domain") return { errorMessage: "Domínio ainda não autorizado no Firebase Authentication. Adicione este domínio em Authentication > Settings > Authorized domains." };
 		if (code === "auth/network-request-failed") return { errorMessage: "Sem conexão com a internet para autenticar com o Google." };
 		return { errorMessage: "Não foi possível concluir o login com Google neste momento. Seus registros locais continuam intactos." };
 	}
 }
+function mapEmailAuthError(error) {
+	const code = typeof error === "object" && error !== null && "code" in error ? String(error.code || "") : "";
+	if (code === "auth/email-already-in-use") return "Este e-mail já está cadastrado. Use a aba Entrar ou clique em \"Esqueci minha senha\".";
+	if (code === "auth/invalid-email") return "Digite um endereço de e-mail válido.";
+	if (code === "auth/weak-password") return "A senha precisa ter pelo menos 6 caracteres.";
+	if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") return "E-mail ou senha incorretos. Confira os dados e tente novamente.";
+	if (code === "auth/too-many-requests") return "Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.";
+	if (code === "auth/operation-not-allowed") return "O login por E-mail/senha precisa estar ativado no Firebase Console (Authentication > Método de login).";
+	if (code === "auth/network-request-failed") return "Sem conexão com a internet para concluir a autenticação.";
+	if (code === "auth/user-disabled") return "Esta conta foi desativada no Firebase.";
+	return "Não foi possível concluir a autenticação com e-mail e senha agora.";
+}
+async function signUpWithEmailPassword(rawEmail, password, rawDisplayName) {
+	const email = rawEmail.trim();
+	const displayName = (rawDisplayName || "").trim().slice(0, 80);
+	if (!email) return { errorMessage: "Informe seu e-mail." };
+	if (password.length < 6) return { errorMessage: "A senha deve ter pelo menos 6 caracteres." };
+	try {
+		const credential = await createUserWithEmailAndPassword(auth, email, password);
+		if (displayName) await updateProfile(credential.user, { displayName }).catch(() => {});
+		await sendEmailVerification(credential.user).catch(() => {});
+		return {
+			user: credential.user,
+			needsEmailVerification: !credential.user.emailVerified,
+			email: credential.user.email || email
+		};
+	} catch (error) {
+		return { errorMessage: mapEmailAuthError(error) };
+	}
+}
+async function signInWithEmailPassword(rawEmail, password) {
+	const email = rawEmail.trim();
+	if (!email || !password) return { errorMessage: "Preencha e-mail e senha para entrar." };
+	try {
+		const credential = await signInWithEmailAndPassword(auth, email, password);
+		if (!credential.user.emailVerified) return {
+			user: credential.user,
+			needsEmailVerification: true,
+			email: credential.user.email || email
+		};
+		return {
+			user: credential.user,
+			needsEmailVerification: false,
+			email: credential.user.email || email
+		};
+	} catch (error) {
+		return { errorMessage: mapEmailAuthError(error) };
+	}
+}
+async function resendAccountVerificationEmail() {
+	const user = auth.currentUser;
+	if (!user) return {
+		sent: false,
+		errorMessage: "Nenhuma sessão aguardando verificação."
+	};
+	try {
+		await sendEmailVerification(user);
+		return { sent: true };
+	} catch (error) {
+		return {
+			sent: false,
+			errorMessage: mapEmailAuthError(error)
+		};
+	}
+}
+async function refreshAndCheckEmailVerified() {
+	const user = auth.currentUser;
+	if (!user) return {
+		verified: false,
+		errorMessage: "Faça login novamente para verificar."
+	};
+	try {
+		await user.reload();
+		const current = auth.currentUser;
+		if (current && current.emailVerified) {
+			await current.getIdToken(true);
+			return {
+				verified: true,
+				user: current
+			};
+		}
+		return {
+			verified: false,
+			errorMessage: "Seu e-mail ainda aparece como não verificado. Abra o link enviado para sua caixa de entrada ou spam."
+		};
+	} catch (error) {
+		return {
+			verified: false,
+			errorMessage: mapEmailAuthError(error)
+		};
+	}
+}
+async function sendAccountPasswordReset(rawEmail) {
+	const email = rawEmail.trim();
+	if (!email) return {
+		sent: false,
+		errorMessage: "Digite seu e-mail primeiro para receber o link de redefinição."
+	};
+	try {
+		await sendPasswordResetEmail(auth, email);
+		return { sent: true };
+	} catch (error) {
+		return {
+			sent: false,
+			errorMessage: mapEmailAuthError(error)
+		};
+	}
+}
 async function signOutGoogleAccount() {
+	if (isRunningInCapacitorNative() && socialLoginInitialized) await SocialLogin.logout({ provider: "google" }).catch(() => {});
 	await signOut(auth);
 }
 function subscribeToAuthState(cb) {
@@ -94355,6 +99360,17 @@ function mergeAppStates(cloud, local) {
 	local.supplements.forEach((s) => {
 		if (!supplementMap.has(s.id)) supplementMap.set(s.id, s);
 	});
+	const measurementMap = /* @__PURE__ */ new Map();
+	cloud.bodyMeasurements.forEach((m) => measurementMap.set(m.id, m));
+	local.bodyMeasurements.forEach((m) => {
+		if (!measurementMap.has(m.id)) measurementMap.set(m.id, m);
+	});
+	const shoppingMap = /* @__PURE__ */ new Map();
+	cloud.shoppingList.forEach((s) => shoppingMap.set(normalizeSearchText(s.name), s));
+	local.shoppingList.forEach((s) => {
+		const key = normalizeSearchText(s.name);
+		if (!shoppingMap.has(key)) shoppingMap.set(key, s);
+	});
 	const useCloudProfile = cloud.onboardingCompleted || !local.onboardingCompleted;
 	return normalizeParsedAppState({
 		onboardingCompleted: cloud.onboardingCompleted || local.onboardingCompleted,
@@ -94365,8 +99381,10 @@ function mergeAppStates(cloud, local) {
 		supplements: Array.from(supplementMap.values()),
 		days: mergedDays,
 		weightLogs: combinedWeights,
+		bodyMeasurements: Array.from(measurementMap.values()),
 		customFoods: Array.from(customFoodMap.values()),
-		favoriteMeals: Array.from(favMap.values())
+		favoriteMeals: Array.from(favMap.values()),
+		shoppingList: Array.from(shoppingMap.values())
 	});
 }
 async function initializeCloudSessionForUser(user, localState) {
@@ -94393,12 +99411,16 @@ async function initializeCloudSessionForUser(user, localState) {
 	const userData = userSnap.data();
 	const daysPath = `users/${uid}/days`;
 	const weightPath = `users/${uid}/weightLogs`;
+	const measPath = `users/${uid}/bodyMeasurements`;
 	const foodsPath = `users/${uid}/customFoods`;
 	const favPath = `users/${uid}/favoriteMeals`;
+	const shopPath = `users/${uid}/shoppingItems`;
 	let daysSnap;
 	let weightsSnap;
+	let measSnap;
 	let foodsSnap;
 	let favsSnap;
+	let shopSnap;
 	try {
 		daysSnap = await getDocs(query(collection(db, "users", uid, "days"), where("ownerId", "==", uid)));
 	} catch (error) {
@@ -94410,6 +99432,11 @@ async function initializeCloudSessionForUser(user, localState) {
 		handleFirestoreError(error, OperationType.LIST, weightPath);
 	}
 	try {
+		measSnap = await getDocs(query(collection(db, "users", uid, "bodyMeasurements"), where("ownerId", "==", uid)));
+	} catch (error) {
+		handleFirestoreError(error, OperationType.LIST, measPath);
+	}
+	try {
 		foodsSnap = await getDocs(query(collection(db, "users", uid, "customFoods"), where("ownerId", "==", uid)));
 	} catch (error) {
 		handleFirestoreError(error, OperationType.LIST, foodsPath);
@@ -94418,6 +99445,11 @@ async function initializeCloudSessionForUser(user, localState) {
 		favsSnap = await getDocs(query(collection(db, "users", uid, "favoriteMeals"), where("ownerId", "==", uid)));
 	} catch (error) {
 		handleFirestoreError(error, OperationType.LIST, favPath);
+	}
+	try {
+		shopSnap = await getDocs(query(collection(db, "users", uid, "shoppingItems"), where("ownerId", "==", uid)));
+	} catch (error) {
+		handleFirestoreError(error, OperationType.LIST, shopPath);
 	}
 	const cloudDays = {};
 	daysSnap.forEach((docSnap) => {
@@ -94441,6 +99473,15 @@ async function initializeCloudSessionForUser(user, localState) {
 		});
 	});
 	weightDocs.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
+	const cloudMeasurements = [];
+	measSnap.forEach((docSnap) => {
+		knownDocs.bodyMeasurements.add(docSnap.id);
+		const m = docSnap.data();
+		if (m && typeof m.date === "string") cloudMeasurements.push({
+			...m,
+			id: docSnap.id
+		});
+	});
 	const cloudCustomFoods = [];
 	foodsSnap.forEach((docSnap) => {
 		knownDocs.customFoods.add(docSnap.id);
@@ -94452,6 +99493,15 @@ async function initializeCloudSessionForUser(user, localState) {
 		knownDocs.favoriteMeals.add(docSnap.id);
 		const m = docSnap.data();
 		if (m && m.name && Array.isArray(m.items)) cloudFavoriteMeals.push(m);
+	});
+	const cloudShoppingItems = [];
+	shopSnap.forEach((docSnap) => {
+		knownDocs.shoppingItems.add(docSnap.id);
+		const s = docSnap.data();
+		if (s && s.name) cloudShoppingItems.push({
+			...s,
+			id: docSnap.id
+		});
 	});
 	const cloudState = normalizeParsedAppState({
 		onboardingCompleted: userData.onboardingCompleted,
@@ -94466,8 +99516,10 @@ async function initializeCloudSessionForUser(user, localState) {
 			weight,
 			note
 		})),
+		bodyMeasurements: cloudMeasurements,
 		customFoods: cloudCustomFoods,
-		favoriteMeals: cloudFavoriteMeals
+		favoriteMeals: cloudFavoriteMeals,
+		shoppingList: cloudShoppingItems
 	});
 	const mergedState = localState.onboardingCompleted ? mergeAppStates(cloudState, localState) : cloudState;
 	if (localState.onboardingCompleted) await syncStateDiffToCloud(user, mergedState, null, knownDocs);
@@ -94551,6 +99603,40 @@ async function uploadEntireStateToCloud(user, state, knownDocs) {
 			},
 			onSuccess: () => {
 				knownDocs.favoriteMeals.add(mealId);
+			}
+		});
+	}
+	for (const meas of state.bodyMeasurements) {
+		const entryId = sanitizeFirestoreId(meas.id, "meas");
+		const payload = buildBodyMeasurementPayload(uid, entryId, meas);
+		if (!payload) continue;
+		ops.push({
+			path: `users/${uid}/bodyMeasurements/${entryId}`,
+			apply: (batch) => {
+				batch.set(doc(db, "users", uid, "bodyMeasurements", entryId), {
+					...payload,
+					createdAt: serverTimestamp()
+				});
+			},
+			onSuccess: () => {
+				knownDocs.bodyMeasurements.add(entryId);
+			}
+		});
+	}
+	for (const shop of state.shoppingList) {
+		const itemId = sanitizeFirestoreId(shop.id, "shop");
+		const payload = buildShoppingItemPayload(uid, itemId, shop);
+		if (!payload) continue;
+		ops.push({
+			path: `users/${uid}/shoppingItems/${itemId}`,
+			apply: (batch) => {
+				batch.set(doc(db, "users", uid, "shoppingItems", itemId), {
+					...payload,
+					createdAt: serverTimestamp()
+				});
+			},
+			onSuccess: () => {
+				knownDocs.shoppingItems.add(itemId);
 			}
 		});
 	}
@@ -94737,6 +99823,88 @@ async function syncStateDiffToCloud(user, nextState, prevState, knownDocs) {
 			}
 		}
 	}
+	if (!prevState || JSON.stringify(prevState.bodyMeasurements) !== JSON.stringify(nextState.bodyMeasurements)) {
+		const measMap = /* @__PURE__ */ new Map();
+		nextState.bodyMeasurements.forEach((m) => {
+			const mid = sanitizeFirestoreId(m.id, "meas");
+			measMap.set(mid, {
+				...m,
+				id: mid
+			});
+		});
+		for (const existingId of Array.from(knownDocs.bodyMeasurements)) if (!measMap.has(existingId)) {
+			const delPath = `users/${uid}/bodyMeasurements/${existingId}`;
+			try {
+				await deleteDoc(doc(db, "users", uid, "bodyMeasurements", existingId));
+				knownDocs.bodyMeasurements.delete(existingId);
+			} catch (error) {
+				handleFirestoreError(error, OperationType.DELETE, delPath);
+			}
+		}
+		for (const [entryId, meas] of measMap.entries()) {
+			const prevMeas = prevState?.bodyMeasurements.find((p) => sanitizeFirestoreId(p.id, "meas") === entryId);
+			const isKnown = knownDocs.bodyMeasurements.has(entryId);
+			if (isKnown && prevMeas && JSON.stringify(prevMeas) === JSON.stringify(meas)) continue;
+			const mutable = buildBodyMeasurementPayload(uid, entryId, meas);
+			if (!mutable) continue;
+			const docPath = `users/${uid}/bodyMeasurements/${entryId}`;
+			const ref = doc(db, "users", uid, "bodyMeasurements", entryId);
+			try {
+				if (!isKnown) {
+					const batch = writeBatch(db);
+					batch.set(ref, {
+						...mutable,
+						createdAt: serverTimestamp()
+					});
+					await batch.commit();
+					knownDocs.bodyMeasurements.add(entryId);
+				} else await updateDoc(ref, mutable);
+			} catch (error) {
+				handleFirestoreError(error, isKnown ? OperationType.UPDATE : OperationType.CREATE, docPath);
+			}
+		}
+	}
+	if (!prevState || JSON.stringify(prevState.shoppingList) !== JSON.stringify(nextState.shoppingList)) {
+		const shopMap = /* @__PURE__ */ new Map();
+		nextState.shoppingList.slice(0, 120).forEach((item) => {
+			const sid = sanitizeFirestoreId(item.id, "shop");
+			shopMap.set(sid, {
+				...item,
+				id: sid
+			});
+		});
+		for (const existingId of Array.from(knownDocs.shoppingItems)) if (!shopMap.has(existingId)) {
+			const delPath = `users/${uid}/shoppingItems/${existingId}`;
+			try {
+				await deleteDoc(doc(db, "users", uid, "shoppingItems", existingId));
+				knownDocs.shoppingItems.delete(existingId);
+			} catch (error) {
+				handleFirestoreError(error, OperationType.DELETE, delPath);
+			}
+		}
+		for (const [itemId, item] of shopMap.entries()) {
+			const prevItem = prevState?.shoppingList.find((p) => sanitizeFirestoreId(p.id, "shop") === itemId);
+			const isKnown = knownDocs.shoppingItems.has(itemId);
+			if (isKnown && prevItem && JSON.stringify(prevItem) === JSON.stringify(item)) continue;
+			const mutable = buildShoppingItemPayload(uid, itemId, item);
+			if (!mutable) continue;
+			const docPath = `users/${uid}/shoppingItems/${itemId}`;
+			const ref = doc(db, "users", uid, "shoppingItems", itemId);
+			try {
+				if (!isKnown) {
+					const batch = writeBatch(db);
+					batch.set(ref, {
+						...mutable,
+						createdAt: serverTimestamp()
+					});
+					await batch.commit();
+					knownDocs.shoppingItems.add(itemId);
+				} else await updateDoc(ref, mutable);
+			} catch (error) {
+				handleFirestoreError(error, isKnown ? OperationType.UPDATE : OperationType.CREATE, docPath);
+			}
+		}
+	}
 }
 function subscribeToCloudState(user, callbacks) {
 	const uid = user.uid;
@@ -94844,6 +100012,40 @@ function subscribeToCloudState(user, callbacks) {
 			favoriteMeals: meals
 		}));
 	}, (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/favoriteMeals`)));
+	unsubscribers.push(onSnapshot(query(collection(db, "users", uid, "bodyMeasurements"), where("ownerId", "==", uid)), (snap) => {
+		if (snap.metadata.hasPendingWrites) return;
+		const meas = [];
+		callbacks.knownDocs.bodyMeasurements.clear();
+		snap.forEach((docSnap) => {
+			callbacks.knownDocs.bodyMeasurements.add(docSnap.id);
+			const m = docSnap.data();
+			if (m && typeof m.date === "string") meas.push({
+				...m,
+				id: docSnap.id
+			});
+		});
+		callbacks.onPatchFromCloud((prev) => normalizeParsedAppState({
+			...prev,
+			bodyMeasurements: meas
+		}));
+	}, (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/bodyMeasurements`)));
+	unsubscribers.push(onSnapshot(query(collection(db, "users", uid, "shoppingItems"), where("ownerId", "==", uid)), (snap) => {
+		if (snap.metadata.hasPendingWrites) return;
+		const items = [];
+		callbacks.knownDocs.shoppingItems.clear();
+		snap.forEach((docSnap) => {
+			callbacks.knownDocs.shoppingItems.add(docSnap.id);
+			const s = docSnap.data();
+			if (s && s.name) items.push({
+				...s,
+				id: docSnap.id
+			});
+		});
+		callbacks.onPatchFromCloud((prev) => normalizeParsedAppState({
+			...prev,
+			shoppingList: items
+		}));
+	}, (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/shoppingItems`)));
 	return () => {
 		unsubscribers.forEach((unsub) => unsub());
 	};
@@ -94869,6 +100071,12 @@ function App() {
 	const [hasDashboardModalOpen, setHasDashboardModalOpen] = (0, import_react.useState)(false);
 	const [closeModalsSignal, setCloseModalsSignal] = (0, import_react.useState)(0);
 	const [firebaseUser, setFirebaseUser] = (0, import_react.useState)(null);
+	const [authSession, setAuthSession] = (0, import_react.useState)({
+		user: null,
+		verified: false,
+		nonce: 0
+	});
+	const [pendingVerificationEmail, setPendingVerificationEmail] = (0, import_react.useState)(null);
 	const [cloudSessionReady, setCloudSessionReady] = (0, import_react.useState)(false);
 	const [cloudSyncStatus, setCloudSyncStatus] = (0, import_react.useState)("local");
 	const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = (0, import_react.useState)(void 0);
@@ -94920,79 +100128,103 @@ function App() {
 		}));
 	}, []);
 	(0, import_react.useEffect)(() => {
-		let active = true;
-		let unsubCloud = null;
 		const unsubAuth = subscribeToAuthState((user) => {
-			unsubCloud?.();
-			unsubCloud = null;
-			if (!active) return;
-			if (!user || !user.emailVerified) {
-				setFirebaseUser(null);
-				setCloudSessionReady(false);
-				setCloudSyncStatus("local");
-				setCloudLastSyncedLabel(void 0);
-				knownDocsRef.current = createEmptyKnownDocs();
-				lastSyncedStateRef.current = null;
-				lastSyncedJsonRef.current = "";
+			if (!user) {
+				setPendingVerificationEmail(null);
+				setAuthSession((prev) => ({
+					user: null,
+					verified: false,
+					nonce: prev.nonce + 1
+				}));
 				return;
 			}
-			setFirebaseUser(user);
+			if (!user.emailVerified) {
+				setPendingVerificationEmail(user.email || "");
+				setAuthSession((prev) => ({
+					user: null,
+					verified: false,
+					nonce: prev.nonce + 1
+				}));
+				return;
+			}
+			setPendingVerificationEmail(null);
+			setAuthSession((prev) => ({
+				user,
+				verified: true,
+				nonce: prev.nonce + 1
+			}));
+		});
+		return () => unsubAuth();
+	}, []);
+	(0, import_react.useEffect)(() => {
+		let active = true;
+		let unsubCloud = null;
+		const user = authSession.user;
+		if (!user || !authSession.verified) {
+			setFirebaseUser(null);
 			setCloudSessionReady(false);
-			setCloudSyncStatus("connecting");
-			initializeCloudSessionForUser(user, appStateRef.current).then((session) => {
-				if (!active) return;
-				knownDocsRef.current = session.knownDocs;
-				lastSyncedStateRef.current = session.mergedState;
-				lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
-				setAppState(session.mergedState);
-				setCloudSessionReady(true);
-				setCloudSyncStatus("synced");
-				setCloudLastSyncedLabel(formatSyncTime());
-				if (manualSignInRef.current) {
-					manualSignInRef.current = false;
-					showBanner(session.hadCloudAccount ? "Conta Google Conectada" : "Sincronização Ativada", session.hadCloudAccount ? "Seus dados da nuvem e deste aparelho foram combinados e sincronizados." : "Seus registros locais foram salvos com segurança na sua conta Google.", "water");
-				}
-				unsubCloud = subscribeToCloudState(user, {
-					knownDocs: knownDocsRef.current,
-					onPatchFromCloud: (updater) => {
-						setAppState((prev) => {
-							const next = updater(prev);
-							const nextJson = JSON.stringify(next);
-							if (nextJson === JSON.stringify(prev)) {
-								lastSyncedJsonRef.current = nextJson;
-								return prev;
-							}
+			setCloudSyncStatus("local");
+			setCloudLastSyncedLabel(void 0);
+			knownDocsRef.current = createEmptyKnownDocs();
+			lastSyncedStateRef.current = null;
+			lastSyncedJsonRef.current = "";
+			return () => {};
+		}
+		setFirebaseUser(user);
+		setCloudSessionReady(false);
+		setCloudSyncStatus("connecting");
+		initializeCloudSessionForUser(user, appStateRef.current).then((session) => {
+			if (!active) return;
+			knownDocsRef.current = session.knownDocs;
+			lastSyncedStateRef.current = session.mergedState;
+			lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+			setAppState(session.mergedState);
+			setCloudSessionReady(true);
+			setCloudSyncStatus("synced");
+			setCloudLastSyncedLabel(formatSyncTime());
+			if (manualSignInRef.current) {
+				manualSignInRef.current = false;
+				showBanner(session.hadCloudAccount ? "Conta Conectada" : "Sincronização Ativada", session.hadCloudAccount ? "Seus dados da nuvem e deste aparelho foram combinados e sincronizados." : "Seus registros locais foram salvos com segurança na sua conta na nuvem.", "water");
+			}
+			unsubCloud = subscribeToCloudState(user, {
+				knownDocs: knownDocsRef.current,
+				onPatchFromCloud: (updater) => {
+					setAppState((prev) => {
+						const next = updater(prev);
+						const nextJson = JSON.stringify(next);
+						if (nextJson === JSON.stringify(prev)) {
 							lastSyncedJsonRef.current = nextJson;
-							lastSyncedStateRef.current = next;
-							return next;
-						});
-						setCloudSyncStatus("synced");
-						setCloudLastSyncedLabel(formatSyncTime());
-					},
-					onSyncError: (msg) => {
-						setCloudSyncStatus("error");
-						showBanner("Sincronização na Nuvem", msg, "info");
-					}
-				});
-			}).catch((error) => {
-				if (!active) return;
-				if (isQuotaExceededError(error)) {
+							return prev;
+						}
+						lastSyncedJsonRef.current = nextJson;
+						lastSyncedStateRef.current = next;
+						return next;
+					});
+					setCloudSyncStatus("synced");
+					setCloudLastSyncedLabel(formatSyncTime());
+				},
+				onSyncError: (msg) => {
 					setCloudSyncStatus("error");
-					showBanner("Limite Diário Atingido", "A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.", "info");
-					return;
+					showBanner("Sincronização na Nuvem", msg, "info");
 				}
+			});
+		}).catch((error) => {
+			if (!active) return;
+			if (isQuotaExceededError(error)) {
 				setCloudSyncStatus("error");
-				setFatalCloudError(() => {
-					throw error;
-				});
+				showBanner("Limite Diário Atingido", "A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.", "info");
+				return;
+			}
+			setCloudSyncStatus("error");
+			setFatalCloudError(() => {
+				throw error;
 			});
 		});
 		return () => {
 			active = false;
 			unsubCloud?.();
-			unsubAuth();
 		};
-	}, [showBanner]);
+	}, [authSession, showBanner]);
 	(0, import_react.useEffect)(() => {
 		if (!firebaseUser || !firebaseUser.emailVerified || !cloudSessionReady) return;
 		const currentJson = JSON.stringify(appState);
@@ -95034,13 +100266,91 @@ function App() {
 			setCloudAuthBusy(false);
 		}
 	}, [showBanner]);
+	const handleEmailSignIn = (0, import_react.useCallback)(async (email, password) => {
+		setCloudAuthBusy(true);
+		manualSignInRef.current = true;
+		try {
+			const result = await signInWithEmailPassword(email, password);
+			if (result.errorMessage) {
+				manualSignInRef.current = false;
+				showBanner("Entrar com E-mail", result.errorMessage, "info");
+				return;
+			}
+			if (result.needsEmailVerification) {
+				manualSignInRef.current = false;
+				setPendingVerificationEmail(result.email || email.trim());
+				showBanner("Confirme seu E-mail", "Abra o link de verificação enviado para o seu e-mail e toque em \"Já confirmei meu e-mail\".", "info");
+			}
+		} finally {
+			setCloudAuthBusy(false);
+		}
+	}, [showBanner]);
+	const handleEmailSignUp = (0, import_react.useCallback)(async (email, password, displayName) => {
+		setCloudAuthBusy(true);
+		manualSignInRef.current = true;
+		try {
+			const result = await signUpWithEmailPassword(email, password, (displayName || appStateRef.current.profile.name || "").trim());
+			if (result.errorMessage) {
+				manualSignInRef.current = false;
+				showBanner("Criar Conta", result.errorMessage, "info");
+				return;
+			}
+			if (result.needsEmailVerification) {
+				manualSignInRef.current = false;
+				setPendingVerificationEmail(result.email || email.trim());
+				showBanner("Conta Criada!", "Enviamos um link de confirmação para o seu e-mail. Confirme e toque em \"Já confirmei meu e-mail\".", "water");
+			}
+		} finally {
+			setCloudAuthBusy(false);
+		}
+	}, [showBanner]);
+	const handleCheckEmailVerified = (0, import_react.useCallback)(async () => {
+		setCloudAuthBusy(true);
+		try {
+			const res = await refreshAndCheckEmailVerified();
+			if (res.verified && res.user) {
+				manualSignInRef.current = true;
+				setPendingVerificationEmail(null);
+				setAuthSession((prev) => ({
+					user: res.user,
+					verified: true,
+					nonce: prev.nonce + 1
+				}));
+				return;
+			}
+			if (res.errorMessage) showBanner("Verificação Pendente", res.errorMessage, "info");
+		} finally {
+			setCloudAuthBusy(false);
+		}
+	}, [showBanner]);
+	const handleResendVerification = (0, import_react.useCallback)(async () => {
+		setCloudAuthBusy(true);
+		try {
+			const res = await resendAccountVerificationEmail();
+			if (res.sent) showBanner("E-mail Reenviado", "Confira sua caixa de entrada e também a pasta de Spam/Lixo Eletrônico.", "water");
+			else if (res.errorMessage) showBanner("Reenvio de E-mail", res.errorMessage, "info");
+		} finally {
+			setCloudAuthBusy(false);
+		}
+	}, [showBanner]);
+	const handleSendPasswordReset = (0, import_react.useCallback)(async (email) => {
+		setCloudAuthBusy(true);
+		try {
+			const res = await sendAccountPasswordReset(email);
+			if (res.sent) showBanner("Link Enviado", "Enviamos um e-mail para redefinir sua senha. Confira sua caixa de entrada e Spam.", "water");
+			else if (res.errorMessage) showBanner("Esqueci minha senha", res.errorMessage, "info");
+		} finally {
+			setCloudAuthBusy(false);
+		}
+	}, [showBanner]);
 	const handleGoogleSignOut = (0, import_react.useCallback)(async () => {
 		setCloudAuthBusy(true);
 		try {
 			await signOutGoogleAccount();
-			showBanner("Conta Desconectada", "Você saiu da conta Google. Seus registros continuam salvos localmente neste dispositivo.", "info");
+			setPendingVerificationEmail(null);
+			showBanner("Conta Desconectada", "Você saiu da conta na nuvem. Seus registros continuam salvos localmente neste dispositivo.", "info");
 		} catch {
-			showBanner("Erro ao Sair", "Não foi possível desconectar da conta Google agora.", "info");
+			showBanner("Erro ao Sair", "Não foi possível desconectar da conta agora.", "info");
 		} finally {
 			setCloudAuthBusy(false);
 		}
@@ -95055,7 +100365,7 @@ function App() {
 			lastSyncedJsonRef.current = JSON.stringify(current);
 			setCloudSyncStatus("synced");
 			setCloudLastSyncedLabel(formatSyncTime());
-			showBanner("Nuvem Atualizada", "Todos os seus registros foram sincronizados com sua conta Google.", "water");
+			showBanner("Nuvem Atualizada", "Todos os seus registros foram sincronizados com a sua conta.", "water");
 		} catch (error) {
 			if (isQuotaExceededError(error)) {
 				setCloudSyncStatus("error");
@@ -95437,6 +100747,26 @@ function App() {
 			};
 		});
 	};
+	const handleAddMultipleFoods = (items) => {
+		if (items.length === 0) return;
+		setAppState((prev) => {
+			const current = prev.days[prev.selectedDate] || {
+				water: 0,
+				foods: []
+			};
+			return {
+				...prev,
+				days: {
+					...prev.days,
+					[prev.selectedDate]: {
+						...current,
+						foods: [...current.foods, ...items]
+					}
+				}
+			};
+		});
+		showBanner("Itens Adicionados", `${items.length} ${items.length === 1 ? "item adicionado" : "itens adicionados"} em ${formatDateBR(appState.selectedDate)}.`, "water");
+	};
 	const handleUpdateLoggedFood = (updated) => {
 		setAppState((prev) => {
 			const current = prev.days[prev.selectedDate] || {
@@ -95654,6 +100984,63 @@ function App() {
 			};
 		});
 	};
+	const handleAddBodyMeasurement = (entry) => {
+		setAppState((prev) => ({
+			...prev,
+			bodyMeasurements: [...prev.bodyMeasurements, entry].sort((a, b) => a.date.localeCompare(b.date))
+		}));
+		showBanner("Medidas Salvas", `Registro de ${formatDateBR(entry.date)} salvo com sucesso.`, "water");
+	};
+	const handleDeleteBodyMeasurement = (id) => {
+		setAppState((prev) => ({
+			...prev,
+			bodyMeasurements: prev.bodyMeasurements.filter((m) => m.id !== id)
+		}));
+	};
+	const handleGenerateAutoShoppingList = () => {
+		setAppState((prev) => ({
+			...prev,
+			shoppingList: generateAutoShoppingList(prev.days, prev.favoriteMeals, prev.shoppingList)
+		}));
+		showBanner("Lista Atualizada", "Itens gerados com base nas suas últimas 2 semanas e favoritos.", "water");
+	};
+	const handleToggleShoppingItem = (id) => {
+		setAppState((prev) => ({
+			...prev,
+			shoppingList: prev.shoppingList.map((item) => item.id === id ? {
+				...item,
+				checked: !item.checked
+			} : item)
+		}));
+	};
+	const handleAddManualShoppingItem = (name, quantityHint, category) => {
+		const cleanName = name.trim().slice(0, 100);
+		if (!cleanName) return;
+		const newItem = {
+			id: `shop_man_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+			name: cleanName,
+			quantityHint: quantityHint.trim().slice(0, 40),
+			category,
+			checked: false,
+			source: "manual"
+		};
+		setAppState((prev) => ({
+			...prev,
+			shoppingList: [newItem, ...prev.shoppingList]
+		}));
+	};
+	const handleDeleteShoppingItem = (id) => {
+		setAppState((prev) => ({
+			...prev,
+			shoppingList: prev.shoppingList.filter((item) => item.id !== id)
+		}));
+	};
+	const handleClearCheckedShoppingItems = () => {
+		setAppState((prev) => ({
+			...prev,
+			shoppingList: prev.shoppingList.filter((item) => !item.checked)
+		}));
+	};
 	const handleSaveProfile = (nextProfile) => {
 		setAppState((prev) => ({
 			...prev,
@@ -95732,6 +101119,13 @@ function App() {
 		/* @__PURE__ */ (0, import_jsx_runtime.jsx)(OnboardingScreen, {
 			onComplete: handleCompleteOnboarding,
 			onGoogleSignIn: handleGoogleSignIn,
+			onEmailSignIn: handleEmailSignIn,
+			onEmailSignUp: handleEmailSignUp,
+			onCheckEmailVerified: handleCheckEmailVerified,
+			onResendVerification: handleResendVerification,
+			onSendPasswordReset: handleSendPasswordReset,
+			onSignOutPending: handleGoogleSignOut,
+			pendingVerificationEmail,
 			googleSigningIn: cloudAuthBusy
 		})
 	] });
@@ -95787,6 +101181,7 @@ function App() {
 						onRequestPushPermission: handleRequestPushPermission,
 						onTestReminder: () => triggerWaterReminder(true),
 						onAddFood: handleAddFood,
+						onAddMultipleFoods: handleAddMultipleFoods,
 						onUpdateLoggedFood: handleUpdateLoggedFood,
 						onRemoveFood: handleRemoveFood,
 						onRequestClearTodayFoods: handleRequestClearTodayFoods,
@@ -95794,10 +101189,17 @@ function App() {
 						onCopyMealFromDate: handleCopyMealFromDate,
 						onSaveFavoriteMeal: handleSaveFavoriteMeal,
 						onApplyFavoriteMeal: handleApplyFavoriteMeal,
-						onDeleteFavoriteMeal: handleDeleteFavoriteMeal
+						onDeleteFavoriteMeal: handleDeleteFavoriteMeal,
+						shoppingList: appState.shoppingList,
+						onGenerateAutoShoppingList: handleGenerateAutoShoppingList,
+						onToggleShoppingItem: handleToggleShoppingItem,
+						onAddManualShoppingItem: handleAddManualShoppingItem,
+						onDeleteShoppingItem: handleDeleteShoppingItem,
+						onClearCheckedShoppingItems: handleClearCheckedShoppingItems
 					}),
 					activeTab === "weight" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(WeightTab, {
 						weightLogs: appState.weightLogs,
+						bodyMeasurements: appState.bodyMeasurements,
 						days: appState.days,
 						targets,
 						profile: appState.profile,
@@ -95807,6 +101209,8 @@ function App() {
 						onUpdateTargetWeight: handleUpdateTargetWeight,
 						onAddWeightLog: handleAddWeightLog,
 						onDeleteWeightLog: handleDeleteWeightLog,
+						onAddBodyMeasurement: handleAddBodyMeasurement,
+						onDeleteBodyMeasurement: handleDeleteBodyMeasurement,
 						onOpenDay: (isoDate) => {
 							handleChangeDate(isoDate);
 							setActiveTab("dashboard");
@@ -95829,10 +101233,16 @@ function App() {
 						totalCustomFoods: appState.customFoods.length,
 						totalFavoriteMeals: appState.favoriteMeals.length,
 						cloudUser: cloudAccountInfo,
+						pendingVerificationEmail,
 						cloudSyncStatus,
 						cloudLastSyncedLabel,
 						cloudAuthBusy,
 						onGoogleSignIn: handleGoogleSignIn,
+						onEmailSignIn: handleEmailSignIn,
+						onEmailSignUp: handleEmailSignUp,
+						onCheckEmailVerified: handleCheckEmailVerified,
+						onResendVerification: handleResendVerification,
+						onSendPasswordReset: handleSendPasswordReset,
 						onGoogleSignOut: handleGoogleSignOut,
 						onForceCloudSync: handleForceCloudSync,
 						onSaveProfile: handleSaveProfile,
@@ -95934,4 +101344,4 @@ if ("serviceWorker" in navigator && window.location.protocol.startsWith("http") 
 	navigator.serviceWorker.register("/sw.js").catch(() => {});
 });
 (0, import_client.createRoot)(document.getElementById("root")).render(/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorBoundary, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(App, {}) }));
-export { ExceptionCode as a, __toESM as c, CapacitorException as i, LensFacing as n, WebPlugin as o, _typeof as r, __commonJSMin as s, BarcodeValueType as t };
+export { __commonJSMin as A, inferUserCancelledError as C, CapacitorException as D, _typeof as E, ExceptionCode as O, createUserCancelledError as S, LensFacing as T, OAUTH_STATE_KEY as _, isTikTokOAuthResult as a, shouldAutoFinishOAuthRedirect as b, buildLinkedInLoginOptions as c, isLinkedInOAuthResult as d, markLinkedInRedirectPending as f, GoogleSocialLogin as g, OAuth2SocialLogin as h, buildTikTokOAuthConfig as i, __toESM as j, WebPlugin as k, buildLinkedInOAuthConfig as l, TelegramSocialLogin as m, asTikTokLoginResult as n, LINKEDIN_PROVIDER_ID as o, TwitterSocialLogin as p, buildTikTokLoginOptions as r, asLinkedInLoginResult as s, TIKTOK_PROVIDER_ID as t, consumeLinkedInRedirectPending as u, clearOAuthPopupMarker as v, BarcodeValueType as w, BaseSocialLogin as x, deliverOAuthResult as y };

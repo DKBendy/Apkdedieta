@@ -21,8 +21,13 @@ import {
   type CloudKnownDocs,
   createEmptyKnownDocs,
   initializeCloudSessionForUser,
+  refreshAndCheckEmailVerified,
+  resendAccountVerificationEmail,
+  sendAccountPasswordReset,
+  signInWithEmailPassword,
   signInWithGoogleAccount,
   signOutGoogleAccount,
+  signUpWithEmailPassword,
   subscribeToAuthState,
   subscribeToCloudState,
   syncStateDiffToCloud,
@@ -30,11 +35,14 @@ import {
 import type {
   AlertBannerState,
   AppState,
+  BodyMeasurementLog,
   ExportActionMode,
   FavoriteMeal,
   FoodCatalogItem,
   LoggedFoodItem,
   MealCategory,
+  ShoppingCategory,
+  ShoppingListItem,
   SupplementItem,
   TabKey,
   UserProfile,
@@ -45,6 +53,7 @@ import {
   calculateNutritionTargets,
   computeConsistencyAchievements,
   formatDateBR,
+  generateAutoShoppingList,
   getDefaultState,
   getPreviousDateISO,
   getTodayISO,
@@ -99,6 +108,12 @@ export default function App() {
   const [closeModalsSignal, setCloseModalsSignal] = useState(0);
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authSession, setAuthSession] = useState<{
+    user: User | null;
+    verified: boolean;
+    nonce: number;
+  }>({ user: null, verified: false, nonce: 0 });
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [cloudSessionReady, setCloudSessionReady] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('local');
   const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = useState<string | undefined>(undefined);
@@ -147,101 +162,113 @@ export default function App() {
     setAlert((prev) => ({ ...prev, visible: false }));
   }, []);
 
-  // Autenticação Google + Sessão e Escuta em Tempo Real no Firestore
+  // Escuta alterações do Firebase Auth (Google ou E-mail/Senha)
+  useEffect(() => {
+    const unsubAuth = subscribeToAuthState((user) => {
+      if (!user) {
+        setPendingVerificationEmail(null);
+        setAuthSession((prev) => ({ user: null, verified: false, nonce: prev.nonce + 1 }));
+        return;
+      }
+      if (!user.emailVerified) {
+        setPendingVerificationEmail(user.email || '');
+        setAuthSession((prev) => ({ user: null, verified: false, nonce: prev.nonce + 1 }));
+        return;
+      }
+      setPendingVerificationEmail(null);
+      setAuthSession((prev) => ({ user, verified: true, nonce: prev.nonce + 1 }));
+    });
+    return () => unsubAuth();
+  }, []);
+
+  // Sessão e Escuta em Tempo Real no Firestore para usuário verificado
   useEffect(() => {
     let active = true;
     let unsubCloud: (() => void) | null = null;
+    const user = authSession.user;
 
-    const unsubAuth = subscribeToAuthState((user) => {
-      unsubCloud?.();
-      unsubCloud = null;
-
-      if (!active) return;
-
-      if (!user || !user.emailVerified) {
-        setFirebaseUser(null);
-        setCloudSessionReady(false);
-        setCloudSyncStatus('local');
-        setCloudLastSyncedLabel(undefined);
-        knownDocsRef.current = createEmptyKnownDocs();
-        lastSyncedStateRef.current = null;
-        lastSyncedJsonRef.current = '';
-        return;
-      }
-
-      setFirebaseUser(user);
+    if (!user || !authSession.verified) {
+      setFirebaseUser(null);
       setCloudSessionReady(false);
-      setCloudSyncStatus('connecting');
+      setCloudSyncStatus('local');
+      setCloudLastSyncedLabel(undefined);
+      knownDocsRef.current = createEmptyKnownDocs();
+      lastSyncedStateRef.current = null;
+      lastSyncedJsonRef.current = '';
+      return () => {};
+    }
 
-      initializeCloudSessionForUser(user, appStateRef.current)
-        .then((session) => {
-          if (!active) return;
-          knownDocsRef.current = session.knownDocs;
-          lastSyncedStateRef.current = session.mergedState;
-          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
-          setAppState(session.mergedState);
-          setCloudSessionReady(true);
-          setCloudSyncStatus('synced');
-          setCloudLastSyncedLabel(formatSyncTime());
+    setFirebaseUser(user);
+    setCloudSessionReady(false);
+    setCloudSyncStatus('connecting');
 
-          if (manualSignInRef.current) {
-            manualSignInRef.current = false;
-            showBanner(
-              session.hadCloudAccount ? 'Conta Google Conectada' : 'Sincronização Ativada',
-              session.hadCloudAccount
-                ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
-                : 'Seus registros locais foram salvos com segurança na sua conta Google.',
-              'water',
-            );
-          }
+    initializeCloudSessionForUser(user, appStateRef.current)
+      .then((session) => {
+        if (!active) return;
+        knownDocsRef.current = session.knownDocs;
+        lastSyncedStateRef.current = session.mergedState;
+        lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+        setAppState(session.mergedState);
+        setCloudSessionReady(true);
+        setCloudSyncStatus('synced');
+        setCloudLastSyncedLabel(formatSyncTime());
 
-          unsubCloud = subscribeToCloudState(user, {
-            knownDocs: knownDocsRef.current,
-            onPatchFromCloud: (updater) => {
-              setAppState((prev) => {
-                const next = updater(prev);
-                const nextJson = JSON.stringify(next);
-                if (nextJson === JSON.stringify(prev)) {
-                  lastSyncedJsonRef.current = nextJson;
-                  return prev;
-                }
+        if (manualSignInRef.current) {
+          manualSignInRef.current = false;
+          showBanner(
+            session.hadCloudAccount ? 'Conta Conectada' : 'Sincronização Ativada',
+            session.hadCloudAccount
+              ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
+              : 'Seus registros locais foram salvos com segurança na sua conta na nuvem.',
+            'water',
+          );
+        }
+
+        unsubCloud = subscribeToCloudState(user, {
+          knownDocs: knownDocsRef.current,
+          onPatchFromCloud: (updater) => {
+            setAppState((prev) => {
+              const next = updater(prev);
+              const nextJson = JSON.stringify(next);
+              if (nextJson === JSON.stringify(prev)) {
                 lastSyncedJsonRef.current = nextJson;
-                lastSyncedStateRef.current = next;
-                return next;
-              });
-              setCloudSyncStatus('synced');
-              setCloudLastSyncedLabel(formatSyncTime());
-            },
-            onSyncError: (msg) => {
-              setCloudSyncStatus('error');
-              showBanner('Sincronização na Nuvem', msg, 'info');
-            },
-          });
-        })
-        .catch((error) => {
-          if (!active) return;
-          if (isQuotaExceededError(error)) {
+                return prev;
+              }
+              lastSyncedJsonRef.current = nextJson;
+              lastSyncedStateRef.current = next;
+              return next;
+            });
+            setCloudSyncStatus('synced');
+            setCloudLastSyncedLabel(formatSyncTime());
+          },
+          onSyncError: (msg) => {
             setCloudSyncStatus('error');
-            showBanner(
-              'Limite Diário Atingido',
-              'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.',
-              'info',
-            );
-            return;
-          }
-          setCloudSyncStatus('error');
-          setFatalCloudError(() => {
-            throw error;
-          });
+            showBanner('Sincronização na Nuvem', msg, 'info');
+          },
         });
-    });
+      })
+      .catch((error) => {
+        if (!active) return;
+        if (isQuotaExceededError(error)) {
+          setCloudSyncStatus('error');
+          showBanner(
+            'Limite Diário Atingido',
+            'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.',
+            'info',
+          );
+          return;
+        }
+        setCloudSyncStatus('error');
+        setFatalCloudError(() => {
+          throw error;
+        });
+      });
 
     return () => {
       active = false;
       unsubCloud?.();
-      unsubAuth();
     };
-  }, [showBanner]);
+  }, [authSession, showBanner]);
 
   // Envio incremental debounced das alterações locais para o Firestore
   useEffect(() => {
@@ -299,17 +326,130 @@ export default function App() {
     }
   }, [showBanner]);
 
+  const handleEmailSignIn = useCallback(
+    async (email: string, password: string) => {
+      setCloudAuthBusy(true);
+      manualSignInRef.current = true;
+      try {
+        const result = await signInWithEmailPassword(email, password);
+        if (result.errorMessage) {
+          manualSignInRef.current = false;
+          showBanner('Entrar com E-mail', result.errorMessage, 'info');
+          return;
+        }
+        if (result.needsEmailVerification) {
+          manualSignInRef.current = false;
+          setPendingVerificationEmail(result.email || email.trim());
+          showBanner(
+            'Confirme seu E-mail',
+            'Abra o link de verificação enviado para o seu e-mail e toque em "Já confirmei meu e-mail".',
+            'info',
+          );
+        }
+      } finally {
+        setCloudAuthBusy(false);
+      }
+    },
+    [showBanner],
+  );
+
+  const handleEmailSignUp = useCallback(
+    async (email: string, password: string, displayName?: string) => {
+      setCloudAuthBusy(true);
+      manualSignInRef.current = true;
+      try {
+        const preferredName = (displayName || appStateRef.current.profile.name || '').trim();
+        const result = await signUpWithEmailPassword(email, password, preferredName);
+        if (result.errorMessage) {
+          manualSignInRef.current = false;
+          showBanner('Criar Conta', result.errorMessage, 'info');
+          return;
+        }
+        if (result.needsEmailVerification) {
+          manualSignInRef.current = false;
+          setPendingVerificationEmail(result.email || email.trim());
+          showBanner(
+            'Conta Criada!',
+            'Enviamos um link de confirmação para o seu e-mail. Confirme e toque em "Já confirmei meu e-mail".',
+            'water',
+          );
+        }
+      } finally {
+        setCloudAuthBusy(false);
+      }
+    },
+    [showBanner],
+  );
+
+  const handleCheckEmailVerified = useCallback(async () => {
+    setCloudAuthBusy(true);
+    try {
+      const res = await refreshAndCheckEmailVerified();
+      if (res.verified && res.user) {
+        manualSignInRef.current = true;
+        setPendingVerificationEmail(null);
+        setAuthSession((prev) => ({ user: res.user!, verified: true, nonce: prev.nonce + 1 }));
+        return;
+      }
+      if (res.errorMessage) {
+        showBanner('Verificação Pendente', res.errorMessage, 'info');
+      }
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [showBanner]);
+
+  const handleResendVerification = useCallback(async () => {
+    setCloudAuthBusy(true);
+    try {
+      const res = await resendAccountVerificationEmail();
+      if (res.sent) {
+        showBanner(
+          'E-mail Reenviado',
+          'Confira sua caixa de entrada e também a pasta de Spam/Lixo Eletrônico.',
+          'water',
+        );
+      } else if (res.errorMessage) {
+        showBanner('Reenvio de E-mail', res.errorMessage, 'info');
+      }
+    } finally {
+      setCloudAuthBusy(false);
+    }
+  }, [showBanner]);
+
+  const handleSendPasswordReset = useCallback(
+    async (email: string) => {
+      setCloudAuthBusy(true);
+      try {
+        const res = await sendAccountPasswordReset(email);
+        if (res.sent) {
+          showBanner(
+            'Link Enviado',
+            'Enviamos um e-mail para redefinir sua senha. Confira sua caixa de entrada e Spam.',
+            'water',
+          );
+        } else if (res.errorMessage) {
+          showBanner('Esqueci minha senha', res.errorMessage, 'info');
+        }
+      } finally {
+        setCloudAuthBusy(false);
+      }
+    },
+    [showBanner],
+  );
+
   const handleGoogleSignOut = useCallback(async () => {
     setCloudAuthBusy(true);
     try {
       await signOutGoogleAccount();
+      setPendingVerificationEmail(null);
       showBanner(
         'Conta Desconectada',
-        'Você saiu da conta Google. Seus registros continuam salvos localmente neste dispositivo.',
+        'Você saiu da conta na nuvem. Seus registros continuam salvos localmente neste dispositivo.',
         'info',
       );
     } catch {
-      showBanner('Erro ao Sair', 'Não foi possível desconectar da conta Google agora.', 'info');
+      showBanner('Erro ao Sair', 'Não foi possível desconectar da conta agora.', 'info');
     } finally {
       setCloudAuthBusy(false);
     }
@@ -330,7 +470,7 @@ export default function App() {
       lastSyncedJsonRef.current = JSON.stringify(current);
       setCloudSyncStatus('synced');
       setCloudLastSyncedLabel(formatSyncTime());
-      showBanner('Nuvem Atualizada', 'Todos os seus registros foram sincronizados com sua conta Google.', 'water');
+      showBanner('Nuvem Atualizada', 'Todos os seus registros foram sincronizados com a sua conta.', 'water');
     } catch (error) {
       if (isQuotaExceededError(error)) {
         setCloudSyncStatus('error');
@@ -765,6 +905,28 @@ export default function App() {
     });
   };
 
+  const handleAddMultipleFoods = (items: LoggedFoodItem[]) => {
+    if (items.length === 0) return;
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            foods: [...current.foods, ...items],
+          },
+        },
+      };
+    });
+    showBanner(
+      'Itens Adicionados',
+      `${items.length} ${items.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${formatDateBR(appState.selectedDate)}.`,
+      'water',
+    );
+  };
+
   const handleUpdateLoggedFood = (updated: LoggedFoodItem) => {
     setAppState((prev) => {
       const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
@@ -1014,6 +1176,75 @@ export default function App() {
     });
   };
 
+  const handleAddBodyMeasurement = (entry: BodyMeasurementLog) => {
+    setAppState((prev) => ({
+      ...prev,
+      bodyMeasurements: [...prev.bodyMeasurements, entry].sort((a, b) =>
+        a.date.localeCompare(b.date),
+      ),
+    }));
+    showBanner('Medidas Salvas', `Registro de ${formatDateBR(entry.date)} salvo com sucesso.`, 'water');
+  };
+
+  const handleDeleteBodyMeasurement = (id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      bodyMeasurements: prev.bodyMeasurements.filter((m) => m.id !== id),
+    }));
+  };
+
+  const handleGenerateAutoShoppingList = () => {
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: generateAutoShoppingList(prev.days, prev.favoriteMeals, prev.shoppingList),
+    }));
+    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas e favoritos.', 'water');
+  };
+
+  const handleToggleShoppingItem = (id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: prev.shoppingList.map((item) =>
+        item.id === id ? { ...item, checked: !item.checked } : item,
+      ),
+    }));
+  };
+
+  const handleAddManualShoppingItem = (
+    name: string,
+    quantityHint: string,
+    category: ShoppingCategory,
+  ) => {
+    const cleanName = name.trim().slice(0, 100);
+    if (!cleanName) return;
+    const newItem: ShoppingListItem = {
+      id: `shop_man_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      name: cleanName,
+      quantityHint: quantityHint.trim().slice(0, 40),
+      category,
+      checked: false,
+      source: 'manual',
+    };
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: [newItem, ...prev.shoppingList],
+    }));
+  };
+
+  const handleDeleteShoppingItem = (id: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: prev.shoppingList.filter((item) => item.id !== id),
+    }));
+  };
+
+  const handleClearCheckedShoppingItems = () => {
+    setAppState((prev) => ({
+      ...prev,
+      shoppingList: prev.shoppingList.filter((item) => !item.checked),
+    }));
+  };
+
   const handleSaveProfile = (nextProfile: UserProfile) => {
     setAppState((prev) => ({
       ...prev,
@@ -1114,6 +1345,13 @@ export default function App() {
         <OnboardingScreen
           onComplete={handleCompleteOnboarding}
           onGoogleSignIn={handleGoogleSignIn}
+          onEmailSignIn={handleEmailSignIn}
+          onEmailSignUp={handleEmailSignUp}
+          onCheckEmailVerified={handleCheckEmailVerified}
+          onResendVerification={handleResendVerification}
+          onSendPasswordReset={handleSendPasswordReset}
+          onSignOutPending={handleGoogleSignOut}
+          pendingVerificationEmail={pendingVerificationEmail}
           googleSigningIn={cloudAuthBusy}
         />
       </>
@@ -1172,6 +1410,7 @@ export default function App() {
             onRequestPushPermission={handleRequestPushPermission}
             onTestReminder={() => triggerWaterReminder(true)}
             onAddFood={handleAddFood}
+            onAddMultipleFoods={handleAddMultipleFoods}
             onUpdateLoggedFood={handleUpdateLoggedFood}
             onRemoveFood={handleRemoveFood}
             onRequestClearTodayFoods={handleRequestClearTodayFoods}
@@ -1180,12 +1419,19 @@ export default function App() {
             onSaveFavoriteMeal={handleSaveFavoriteMeal}
             onApplyFavoriteMeal={handleApplyFavoriteMeal}
             onDeleteFavoriteMeal={handleDeleteFavoriteMeal}
+            shoppingList={appState.shoppingList}
+            onGenerateAutoShoppingList={handleGenerateAutoShoppingList}
+            onToggleShoppingItem={handleToggleShoppingItem}
+            onAddManualShoppingItem={handleAddManualShoppingItem}
+            onDeleteShoppingItem={handleDeleteShoppingItem}
+            onClearCheckedShoppingItems={handleClearCheckedShoppingItems}
           />
         )}
 
         {activeTab === 'weight' && (
           <WeightTab
             weightLogs={appState.weightLogs}
+            bodyMeasurements={appState.bodyMeasurements}
             days={appState.days}
             targets={targets}
             profile={appState.profile}
@@ -1195,6 +1441,8 @@ export default function App() {
             onUpdateTargetWeight={handleUpdateTargetWeight}
             onAddWeightLog={handleAddWeightLog}
             onDeleteWeightLog={handleDeleteWeightLog}
+            onAddBodyMeasurement={handleAddBodyMeasurement}
+            onDeleteBodyMeasurement={handleDeleteBodyMeasurement}
             onOpenDay={(isoDate) => {
               handleChangeDate(isoDate);
               setActiveTab('dashboard');
@@ -1226,10 +1474,16 @@ export default function App() {
             totalCustomFoods={appState.customFoods.length}
             totalFavoriteMeals={appState.favoriteMeals.length}
             cloudUser={cloudAccountInfo}
+            pendingVerificationEmail={pendingVerificationEmail}
             cloudSyncStatus={cloudSyncStatus}
             cloudLastSyncedLabel={cloudLastSyncedLabel}
             cloudAuthBusy={cloudAuthBusy}
             onGoogleSignIn={handleGoogleSignIn}
+            onEmailSignIn={handleEmailSignIn}
+            onEmailSignUp={handleEmailSignUp}
+            onCheckEmailVerified={handleCheckEmailVerified}
+            onResendVerification={handleResendVerification}
+            onSendPasswordReset={handleSendPasswordReset}
             onGoogleSignOut={handleGoogleSignOut}
             onForceCloudSync={handleForceCloudSync}
             onSaveProfile={handleSaveProfile}

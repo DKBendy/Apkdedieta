@@ -1,8 +1,16 @@
+import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
+  GoogleAuthProvider,
   User,
+  createUserWithEmailAndPassword,
   onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithCredential,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   Unsubscribe,
@@ -19,6 +27,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import {
+  GOOGLE_WEB_CLIENT_ID,
   OperationType,
   auth,
   db,
@@ -29,6 +38,7 @@ import {
 import type {
   AppState,
   BiologicalSex,
+  BodyMeasurementLog,
   DayData,
   FavoriteMeal,
   FoodCatalogItem,
@@ -36,6 +46,8 @@ import type {
   GoalKey,
   LoggedFoodItem,
   MealCategory,
+  ShoppingCategory,
+  ShoppingListItem,
   SupplementItem,
   UserProfile,
   WaterPreset,
@@ -47,6 +59,7 @@ import {
   normalizeParsedAppState,
   normalizeSearchText,
 } from '../utils/calculations';
+import { isRunningInCapacitorNative } from '../utils/notifications';
 
 const VALID_ID_RE = /^[a-zA-Z0-9_\-]+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,6 +77,13 @@ const VALID_MEALS = new Set<MealCategory>([
   'Lanches',
 ]);
 const VALID_UNITS = new Set<FoodUnit>(['g', 'un', 'ml']);
+const VALID_SHOPPING_CATEGORIES = new Set<ShoppingCategory>([
+  'proteinas',
+  'carbos',
+  'frutas_legumes',
+  'laticinios',
+  'outros',
+]);
 
 function clampNum(val: unknown, fallback: number, min: number, max: number): number {
   const n = Number(val);
@@ -284,12 +304,65 @@ function buildUserDocPayload(user: User, state: AppState, includeCreatedAt: bool
   return payload;
 }
 
+function sanitizeOptCm(val: unknown): number | undefined {
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < 15 || n > 280) return undefined;
+  return Math.round(n * 10) / 10;
+}
+
+function buildBodyMeasurementPayload(
+  uid: string,
+  entryId: string,
+  entry: BodyMeasurementLog,
+): Record<string, unknown> | null {
+  const payload: Record<string, unknown> = {
+    ownerId: uid,
+    id: entryId,
+    date: sanitizeIsoDate(entry.date),
+    note: String(entry.note || '').trim().slice(0, 160),
+    updatedAt: serverTimestamp(),
+  };
+
+  let count = 0;
+  const fields = ['waistCm', 'abdomenCm', 'hipCm', 'chestCm', 'armCm', 'thighCm'] as const;
+  for (const field of fields) {
+    const val = sanitizeOptCm(entry[field]);
+    if (val !== undefined) {
+      payload[field] = val;
+      count += 1;
+    }
+  }
+  if (count === 0) return null;
+  return payload;
+}
+
+function buildShoppingItemPayload(
+  uid: string,
+  itemId: string,
+  item: ShoppingListItem,
+): Record<string, unknown> | null {
+  const name = String(item.name || '').trim().slice(0, 100);
+  if (!name) return null;
+  return {
+    ownerId: uid,
+    id: itemId,
+    name,
+    quantityHint: String(item.quantityHint || '').trim().slice(0, 40),
+    category: VALID_SHOPPING_CATEGORIES.has(item.category) ? item.category : 'outros',
+    checked: Boolean(item.checked),
+    source: item.source === 'manual' ? 'manual' : 'auto',
+    updatedAt: serverTimestamp(),
+  };
+}
+
 export interface CloudKnownDocs {
   userExists: boolean;
   days: Set<string>;
   weightLogs: Set<string>;
+  bodyMeasurements: Set<string>;
   customFoods: Set<string>;
   favoriteMeals: Set<string>;
+  shoppingItems: Set<string>;
 }
 
 export function createEmptyKnownDocs(): CloudKnownDocs {
@@ -297,8 +370,10 @@ export function createEmptyKnownDocs(): CloudKnownDocs {
     userExists: false,
     days: new Set<string>(),
     weightLogs: new Set<string>(),
+    bodyMeasurements: new Set<string>(),
     customFoods: new Set<string>(),
     favoriteMeals: new Set<string>(),
+    shoppingItems: new Set<string>(),
   };
 }
 
@@ -308,7 +383,124 @@ export interface SignInGoogleResult {
   errorMessage?: string;
 }
 
+let socialLoginInitialized = false;
+
+async function ensureNativeGoogleLoginInitialized(): Promise<void> {
+  if (socialLoginInitialized) return;
+  await SocialLogin.initialize({
+    google: {
+      webClientId: GOOGLE_WEB_CLIENT_ID,
+      mode: 'online',
+      skipAuthOnlyAuthorizationAfterSignIn: true,
+    },
+  });
+  socialLoginInitialized = true;
+}
+
 export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
+  if (isRunningInCapacitorNative()) {
+    if (!GOOGLE_WEB_CLIENT_ID) {
+      return {
+        errorMessage:
+          'ID de cliente Web do Google não configurado. Use E-mail e senha enquanto ajusta a configuração.',
+      };
+    }
+
+    try {
+      await ensureNativeGoogleLoginInitialized();
+      const response = await SocialLogin.login({
+        provider: 'google',
+        options: {},
+      });
+
+      const idToken =
+        response.provider === 'google' &&
+        'idToken' in response.result &&
+        typeof response.result.idToken === 'string'
+          ? response.result.idToken
+          : null;
+
+      if (!idToken) {
+        return {
+          errorMessage:
+            'O Google não retornou um token de identificação válido. Confira se o app Android e a chave SHA-1 estão cadastrados no Firebase Console.',
+        };
+      }
+
+      const credential = GoogleAuthProvider.credential(idToken);
+      const userCredential = await signInWithCredential(auth, credential);
+
+      if (!userCredential.user.emailVerified) {
+        await SocialLogin.logout({ provider: 'google' }).catch(() => {});
+        await signOut(auth).catch(() => {});
+        return {
+          errorMessage: 'Sua conta Google precisa estar com o e-mail verificado para sincronizar.',
+        };
+      }
+
+      return { user: userCredential.user };
+    } catch (error: unknown) {
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: unknown }).code || '').toLowerCase()
+          : '';
+      const rawMessage = (
+        error instanceof Error
+          ? error.message
+          : typeof error === 'object' && error !== null && 'message' in error
+            ? String((error as { message?: unknown }).message || '')
+            : String(error ?? '')
+      ).toLowerCase();
+
+      if (
+        rawMessage.includes('cancel') ||
+        rawMessage.includes('dismiss') ||
+        code.includes('cancel')
+      ) {
+        return { cancelled: true };
+      }
+
+      if (
+        rawMessage.includes('28444') ||
+        rawMessage.includes('developer console') ||
+        rawMessage.includes('developer_error') ||
+        rawMessage.includes('10:') ||
+        rawMessage.includes('sha') ||
+        rawMessage.includes('nocredential') ||
+        rawMessage.includes('no credentials available') ||
+        rawMessage.includes('cannot find a matching credential') ||
+        rawMessage.includes('reauth')
+      ) {
+        return {
+          errorMessage:
+            'Login com Google no APK aguarda o cadastro do app Android (com.nutriflow.app) e da chave SHA-1 no Firebase Console, ou não há conta Google disponível neste aparelho. Você também pode entrar com E-mail e senha.',
+        };
+      }
+
+      if (
+        code === 'auth/network-request-failed' ||
+        rawMessage.includes('network') ||
+        rawMessage.includes('timeout')
+      ) {
+        return {
+          errorMessage: 'Sem conexão com a internet para autenticar com o Google.',
+        };
+      }
+
+      if (code === 'auth/account-exists-with-different-credential') {
+        return {
+          errorMessage:
+            'Já existe uma conta com este e-mail usando outro método de acesso. Tente entrar com E-mail e senha.',
+        };
+      }
+
+      return {
+        errorMessage:
+          'Não foi possível concluir o login com Google no APK neste momento. Você também pode usar E-mail e senha.',
+      };
+    }
+  }
+
   try {
     const credential = await signInWithPopup(auth, googleProvider);
     if (!credential.user.emailVerified) {
@@ -339,7 +531,7 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
     ) {
       return {
         errorMessage:
-          'O login com Google funciona na versão Web/navegador. No APK instalado, seus dados continuam salvos localmente e você pode usar o backup .JSON.',
+          'O login por pop-up do Google não é suportado neste ambiente. Você pode entrar usando E-mail e senha.',
       };
     }
     if (code === 'auth/unauthorized-domain') {
@@ -360,7 +552,169 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
   }
 }
 
+export interface EmailAuthResult {
+  user?: User;
+  needsEmailVerification?: boolean;
+  email?: string;
+  errorMessage?: string;
+}
+
+function mapEmailAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+
+  if (code === 'auth/email-already-in-use') {
+    return 'Este e-mail já está cadastrado. Use a aba Entrar ou clique em "Esqueci minha senha".';
+  }
+  if (code === 'auth/invalid-email') {
+    return 'Digite um endereço de e-mail válido.';
+  }
+  if (code === 'auth/weak-password') {
+    return 'A senha precisa ter pelo menos 6 caracteres.';
+  }
+  if (
+    code === 'auth/invalid-credential' ||
+    code === 'auth/wrong-password' ||
+    code === 'auth/user-not-found'
+  ) {
+    return 'E-mail ou senha incorretos. Confira os dados e tente novamente.';
+  }
+  if (code === 'auth/too-many-requests') {
+    return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'O login por E-mail/senha precisa estar ativado no Firebase Console (Authentication > Método de login).';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Sem conexão com a internet para concluir a autenticação.';
+  }
+  if (code === 'auth/user-disabled') {
+    return 'Esta conta foi desativada no Firebase.';
+  }
+  return 'Não foi possível concluir a autenticação com e-mail e senha agora.';
+}
+
+export async function signUpWithEmailPassword(
+  rawEmail: string,
+  password: string,
+  rawDisplayName?: string,
+): Promise<EmailAuthResult> {
+  const email = rawEmail.trim();
+  const displayName = (rawDisplayName || '').trim().slice(0, 80);
+  if (!email) {
+    return { errorMessage: 'Informe seu e-mail.' };
+  }
+  if (password.length < 6) {
+    return { errorMessage: 'A senha deve ter pelo menos 6 caracteres.' };
+  }
+
+  try {
+    const credential = await createUserWithEmailAndPassword(auth, email, password);
+    if (displayName) {
+      await updateProfile(credential.user, { displayName }).catch(() => {});
+    }
+    await sendEmailVerification(credential.user).catch(() => {});
+    return {
+      user: credential.user,
+      needsEmailVerification: !credential.user.emailVerified,
+      email: credential.user.email || email,
+    };
+  } catch (error: unknown) {
+    return { errorMessage: mapEmailAuthError(error) };
+  }
+}
+
+export async function signInWithEmailPassword(
+  rawEmail: string,
+  password: string,
+): Promise<EmailAuthResult> {
+  const email = rawEmail.trim();
+  if (!email || !password) {
+    return { errorMessage: 'Preencha e-mail e senha para entrar.' };
+  }
+
+  try {
+    const credential = await signInWithEmailAndPassword(auth, email, password);
+    if (!credential.user.emailVerified) {
+      return {
+        user: credential.user,
+        needsEmailVerification: true,
+        email: credential.user.email || email,
+      };
+    }
+    return {
+      user: credential.user,
+      needsEmailVerification: false,
+      email: credential.user.email || email,
+    };
+  } catch (error: unknown) {
+    return { errorMessage: mapEmailAuthError(error) };
+  }
+}
+
+export async function resendAccountVerificationEmail(): Promise<{
+  sent: boolean;
+  errorMessage?: string;
+}> {
+  const user = auth.currentUser;
+  if (!user) {
+    return { sent: false, errorMessage: 'Nenhuma sessão aguardando verificação.' };
+  }
+  try {
+    await sendEmailVerification(user);
+    return { sent: true };
+  } catch (error: unknown) {
+    return { sent: false, errorMessage: mapEmailAuthError(error) };
+  }
+}
+
+export async function refreshAndCheckEmailVerified(): Promise<{
+  verified: boolean;
+  user?: User;
+  errorMessage?: string;
+}> {
+  const user = auth.currentUser;
+  if (!user) {
+    return { verified: false, errorMessage: 'Faça login novamente para verificar.' };
+  }
+  try {
+    await user.reload();
+    const current = auth.currentUser;
+    if (current && current.emailVerified) {
+      await current.getIdToken(true);
+      return { verified: true, user: current };
+    }
+    return {
+      verified: false,
+      errorMessage:
+        'Seu e-mail ainda aparece como não verificado. Abra o link enviado para sua caixa de entrada ou spam.',
+    };
+  } catch (error: unknown) {
+    return { verified: false, errorMessage: mapEmailAuthError(error) };
+  }
+}
+
+export async function sendAccountPasswordReset(
+  rawEmail: string,
+): Promise<{ sent: boolean; errorMessage?: string }> {
+  const email = rawEmail.trim();
+  if (!email) {
+    return { sent: false, errorMessage: 'Digite seu e-mail primeiro para receber o link de redefinição.' };
+  }
+  try {
+    await sendPasswordResetEmail(auth, email);
+    return { sent: true };
+  } catch (error: unknown) {
+    return { sent: false, errorMessage: mapEmailAuthError(error) };
+  }
+}
+
 export async function signOutGoogleAccount(): Promise<void> {
+  if (isRunningInCapacitorNative() && socialLoginInitialized) {
+    await SocialLogin.logout({ provider: 'google' }).catch(() => {});
+  }
   await signOut(auth);
 }
 
@@ -433,6 +787,19 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     if (!supplementMap.has(s.id)) supplementMap.set(s.id, s);
   });
 
+  const measurementMap = new Map<string, BodyMeasurementLog>();
+  cloud.bodyMeasurements.forEach((m) => measurementMap.set(m.id, m));
+  local.bodyMeasurements.forEach((m) => {
+    if (!measurementMap.has(m.id)) measurementMap.set(m.id, m);
+  });
+
+  const shoppingMap = new Map<string, ShoppingListItem>();
+  cloud.shoppingList.forEach((s) => shoppingMap.set(normalizeSearchText(s.name), s));
+  local.shoppingList.forEach((s) => {
+    const key = normalizeSearchText(s.name);
+    if (!shoppingMap.has(key)) shoppingMap.set(key, s);
+  });
+
   const useCloudProfile = cloud.onboardingCompleted || !local.onboardingCompleted;
 
   return normalizeParsedAppState({
@@ -447,8 +814,10 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     supplements: Array.from(supplementMap.values()),
     days: mergedDays,
     weightLogs: combinedWeights,
+    bodyMeasurements: Array.from(measurementMap.values()),
     customFoods: Array.from(customFoodMap.values()),
     favoriteMeals: Array.from(favMap.values()),
+    shoppingList: Array.from(shoppingMap.values()),
   });
 }
 
@@ -490,13 +859,17 @@ export async function initializeCloudSessionForUser(
 
   const daysPath = `users/${uid}/days`;
   const weightPath = `users/${uid}/weightLogs`;
+  const measPath = `users/${uid}/bodyMeasurements`;
   const foodsPath = `users/${uid}/customFoods`;
   const favPath = `users/${uid}/favoriteMeals`;
+  const shopPath = `users/${uid}/shoppingItems`;
 
   let daysSnap;
   let weightsSnap;
+  let measSnap;
   let foodsSnap;
   let favsSnap;
+  let shopSnap;
 
   try {
     daysSnap = await getDocs(
@@ -515,6 +888,14 @@ export async function initializeCloudSessionForUser(
   }
 
   try {
+    measSnap = await getDocs(
+      query(collection(db, 'users', uid, 'bodyMeasurements'), where('ownerId', '==', uid)),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, measPath);
+  }
+
+  try {
     foodsSnap = await getDocs(
       query(collection(db, 'users', uid, 'customFoods'), where('ownerId', '==', uid)),
     );
@@ -528,6 +909,14 @@ export async function initializeCloudSessionForUser(
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, favPath);
+  }
+
+  try {
+    shopSnap = await getDocs(
+      query(collection(db, 'users', uid, 'shoppingItems'), where('ownerId', '==', uid)),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, shopPath);
   }
 
   const cloudDays: Record<string, DayData> = {};
@@ -556,6 +945,15 @@ export async function initializeCloudSessionForUser(
   });
   weightDocs.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
 
+  const cloudMeasurements: BodyMeasurementLog[] = [];
+  measSnap.forEach((docSnap) => {
+    knownDocs.bodyMeasurements.add(docSnap.id);
+    const m = docSnap.data() as BodyMeasurementLog;
+    if (m && typeof m.date === 'string') {
+      cloudMeasurements.push({ ...m, id: docSnap.id });
+    }
+  });
+
   const cloudCustomFoods: FoodCatalogItem[] = [];
   foodsSnap.forEach((docSnap) => {
     knownDocs.customFoods.add(docSnap.id);
@@ -574,6 +972,15 @@ export async function initializeCloudSessionForUser(
     }
   });
 
+  const cloudShoppingItems: ShoppingListItem[] = [];
+  shopSnap.forEach((docSnap) => {
+    knownDocs.shoppingItems.add(docSnap.id);
+    const s = docSnap.data() as ShoppingListItem;
+    if (s && s.name) {
+      cloudShoppingItems.push({ ...s, id: docSnap.id });
+    }
+  });
+
   const cloudState = normalizeParsedAppState({
     onboardingCompleted: userData.onboardingCompleted,
     profile: userData.profile,
@@ -583,8 +990,10 @@ export async function initializeCloudSessionForUser(
     supplements: userData.supplements,
     days: cloudDays,
     weightLogs: weightDocs.map(({ date, weight, note }) => ({ date, weight, note })),
+    bodyMeasurements: cloudMeasurements,
     customFoods: cloudCustomFoods,
     favoriteMeals: cloudFavoriteMeals,
+    shoppingList: cloudShoppingItems,
   });
 
   const mergedState = localState.onboardingCompleted
@@ -697,6 +1106,42 @@ async function uploadEntireStateToCloud(
       },
       onSuccess: () => {
         knownDocs.favoriteMeals.add(mealId);
+      },
+    });
+  }
+
+  for (const meas of state.bodyMeasurements) {
+    const entryId = sanitizeFirestoreId(meas.id, 'meas');
+    const payload = buildBodyMeasurementPayload(uid, entryId, meas);
+    if (!payload) continue;
+    ops.push({
+      path: `users/${uid}/bodyMeasurements/${entryId}`,
+      apply: (batch) => {
+        batch.set(doc(db, 'users', uid, 'bodyMeasurements', entryId), {
+          ...payload,
+          createdAt: serverTimestamp(),
+        });
+      },
+      onSuccess: () => {
+        knownDocs.bodyMeasurements.add(entryId);
+      },
+    });
+  }
+
+  for (const shop of state.shoppingList) {
+    const itemId = sanitizeFirestoreId(shop.id, 'shop');
+    const payload = buildShoppingItemPayload(uid, itemId, shop);
+    if (!payload) continue;
+    ops.push({
+      path: `users/${uid}/shoppingItems/${itemId}`,
+      apply: (batch) => {
+        batch.set(doc(db, 'users', uid, 'shoppingItems', itemId), {
+          ...payload,
+          createdAt: serverTimestamp(),
+        });
+      },
+      onSuccess: () => {
+        knownDocs.shoppingItems.add(itemId);
       },
     });
   }
@@ -953,6 +1398,112 @@ export async function syncStateDiffToCloud(
       }
     }
   }
+
+  // 6. Body measurements
+  if (
+    !prevState ||
+    JSON.stringify(prevState.bodyMeasurements) !== JSON.stringify(nextState.bodyMeasurements)
+  ) {
+    const measMap = new Map<string, BodyMeasurementLog>();
+    nextState.bodyMeasurements.forEach((m) => {
+      const mid = sanitizeFirestoreId(m.id, 'meas');
+      measMap.set(mid, { ...m, id: mid });
+    });
+
+    for (const existingId of Array.from(knownDocs.bodyMeasurements)) {
+      if (!measMap.has(existingId)) {
+        const delPath = `users/${uid}/bodyMeasurements/${existingId}`;
+        try {
+          await deleteDoc(doc(db, 'users', uid, 'bodyMeasurements', existingId));
+          knownDocs.bodyMeasurements.delete(existingId);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, delPath);
+        }
+      }
+    }
+
+    for (const [entryId, meas] of measMap.entries()) {
+      const prevMeas = prevState?.bodyMeasurements.find(
+        (p) => sanitizeFirestoreId(p.id, 'meas') === entryId,
+      );
+      const isKnown = knownDocs.bodyMeasurements.has(entryId);
+      if (isKnown && prevMeas && JSON.stringify(prevMeas) === JSON.stringify(meas)) continue;
+
+      const mutable = buildBodyMeasurementPayload(uid, entryId, meas);
+      if (!mutable) continue;
+      const docPath = `users/${uid}/bodyMeasurements/${entryId}`;
+      const ref = doc(db, 'users', uid, 'bodyMeasurements', entryId);
+      try {
+        if (!isKnown) {
+          const batch = writeBatch(db);
+          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
+          await batch.commit();
+          knownDocs.bodyMeasurements.add(entryId);
+        } else {
+          await updateDoc(ref, mutable);
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          isKnown ? OperationType.UPDATE : OperationType.CREATE,
+          docPath,
+        );
+      }
+    }
+  }
+
+  // 7. Shopping list items
+  if (
+    !prevState ||
+    JSON.stringify(prevState.shoppingList) !== JSON.stringify(nextState.shoppingList)
+  ) {
+    const shopMap = new Map<string, ShoppingListItem>();
+    nextState.shoppingList.slice(0, 120).forEach((item) => {
+      const sid = sanitizeFirestoreId(item.id, 'shop');
+      shopMap.set(sid, { ...item, id: sid });
+    });
+
+    for (const existingId of Array.from(knownDocs.shoppingItems)) {
+      if (!shopMap.has(existingId)) {
+        const delPath = `users/${uid}/shoppingItems/${existingId}`;
+        try {
+          await deleteDoc(doc(db, 'users', uid, 'shoppingItems', existingId));
+          knownDocs.shoppingItems.delete(existingId);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.DELETE, delPath);
+        }
+      }
+    }
+
+    for (const [itemId, item] of shopMap.entries()) {
+      const prevItem = prevState?.shoppingList.find(
+        (p) => sanitizeFirestoreId(p.id, 'shop') === itemId,
+      );
+      const isKnown = knownDocs.shoppingItems.has(itemId);
+      if (isKnown && prevItem && JSON.stringify(prevItem) === JSON.stringify(item)) continue;
+
+      const mutable = buildShoppingItemPayload(uid, itemId, item);
+      if (!mutable) continue;
+      const docPath = `users/${uid}/shoppingItems/${itemId}`;
+      const ref = doc(db, 'users', uid, 'shoppingItems', itemId);
+      try {
+        if (!isKnown) {
+          const batch = writeBatch(db);
+          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
+          await batch.commit();
+          knownDocs.shoppingItems.add(itemId);
+        } else {
+          await updateDoc(ref, mutable);
+        }
+      } catch (error) {
+        handleFirestoreError(
+          error,
+          isKnown ? OperationType.UPDATE : OperationType.CREATE,
+          docPath,
+        );
+      }
+    }
+  }
 }
 
 export interface RemotePatchCallbacks {
@@ -1100,6 +1651,46 @@ export function subscribeToCloudState(
         );
       },
       (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/favoriteMeals`),
+    ),
+  );
+
+  unsubscribers.push(
+    onSnapshot(
+      query(collection(db, 'users', uid, 'bodyMeasurements'), where('ownerId', '==', uid)),
+      (snap) => {
+        if (snap.metadata.hasPendingWrites) return;
+        const meas: BodyMeasurementLog[] = [];
+        callbacks.knownDocs.bodyMeasurements.clear();
+        snap.forEach((docSnap) => {
+          callbacks.knownDocs.bodyMeasurements.add(docSnap.id);
+          const m = docSnap.data() as BodyMeasurementLog;
+          if (m && typeof m.date === 'string') meas.push({ ...m, id: docSnap.id });
+        });
+        callbacks.onPatchFromCloud((prev) =>
+          normalizeParsedAppState({ ...prev, bodyMeasurements: meas }),
+        );
+      },
+      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/bodyMeasurements`),
+    ),
+  );
+
+  unsubscribers.push(
+    onSnapshot(
+      query(collection(db, 'users', uid, 'shoppingItems'), where('ownerId', '==', uid)),
+      (snap) => {
+        if (snap.metadata.hasPendingWrites) return;
+        const items: ShoppingListItem[] = [];
+        callbacks.knownDocs.shoppingItems.clear();
+        snap.forEach((docSnap) => {
+          callbacks.knownDocs.shoppingItems.add(docSnap.id);
+          const s = docSnap.data() as ShoppingListItem;
+          if (s && s.name) items.push({ ...s, id: docSnap.id });
+        });
+        callbacks.onPatchFromCloud((prev) =>
+          normalizeParsedAppState({ ...prev, shoppingList: items }),
+        );
+      },
+      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/shoppingItems`),
     ),
   );
 

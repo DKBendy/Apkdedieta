@@ -104,6 +104,34 @@ export interface WeightLog {
   note: string;
 }
 
+export interface BodyMeasurementLog {
+  id: string;
+  date: string;
+  waistCm?: number;
+  abdomenCm?: number;
+  hipCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  note: string;
+}
+
+export type ShoppingCategory =
+  | 'proteinas'
+  | 'carbos'
+  | 'frutas_legumes'
+  | 'laticinios'
+  | 'outros';
+
+export interface ShoppingListItem {
+  id: string;
+  name: string;
+  quantityHint: string;
+  category: ShoppingCategory;
+  checked: boolean;
+  source: 'auto' | 'manual';
+}
+
 export interface AppState {
   onboardingCompleted: boolean;
   profile: UserProfile;
@@ -111,10 +139,12 @@ export interface AppState {
   selectedDate: string;
   days: Record<string, DayData>;
   weightLogs: WeightLog[];
+  bodyMeasurements: BodyMeasurementLog[];
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
   waterPresets: WaterPreset[];
   supplements: SupplementItem[];
+  shoppingList: ShoppingListItem[];
 }
 
 export interface GoalConfigItem {

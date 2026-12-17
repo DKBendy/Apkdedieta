@@ -1,10 +1,15 @@
-import { GOAL_CONFIG } from '../data/foods';
+import { FOOD_CATALOG, GOAL_CONFIG } from '../data/foods';
 import type {
   AppState,
+  BodyMeasurementLog,
   DayData,
+  FavoriteMeal,
   FoodCatalogItem,
   FoodCategoryFilter,
+  FoodUnit,
   NutritionTargets,
+  ShoppingCategory,
+  ShoppingListItem,
   SupplementItem,
   UserProfile,
   WaterPreset,
@@ -79,10 +84,12 @@ export function getDefaultState(): AppState {
       },
     },
     weightLogs: [],
+    bodyMeasurements: [],
     customFoods: [],
     favoriteMeals: [],
     waterPresets: DEFAULT_WATER_PRESETS.map((p) => ({ ...p })),
     supplements: [],
+    shoppingList: [],
   };
 }
 
@@ -157,6 +164,60 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
         }))
     : [];
 
+  const parseOptCm = (val: unknown): number | undefined => {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < 15 || n > 280) return undefined;
+    return Math.round(n * 10) / 10;
+  };
+
+  const normalizedMeasurements: BodyMeasurementLog[] = Array.isArray(parsed.bodyMeasurements)
+    ? parsed.bodyMeasurements
+        .filter((m): m is BodyMeasurementLog => Boolean(m && typeof m === 'object' && typeof m.date === 'string'))
+        .map((m, idx) => ({
+          id: typeof m.id === 'string' && m.id ? m.id : `meas_${Date.now()}_${idx}`,
+          date: m.date,
+          waistCm: parseOptCm(m.waistCm),
+          abdomenCm: parseOptCm(m.abdomenCm),
+          hipCm: parseOptCm(m.hipCm),
+          chestCm: parseOptCm(m.chestCm),
+          armCm: parseOptCm(m.armCm),
+          thighCm: parseOptCm(m.thighCm),
+          note: typeof m.note === 'string' ? m.note.trim().slice(0, 160) : '',
+        }))
+        .filter(
+          (m) =>
+            m.waistCm !== undefined ||
+            m.abdomenCm !== undefined ||
+            m.hipCm !== undefined ||
+            m.chestCm !== undefined ||
+            m.armCm !== undefined ||
+            m.thighCm !== undefined,
+        )
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : [];
+
+  const validShoppingCats = new Set<ShoppingCategory>([
+    'proteinas',
+    'carbos',
+    'frutas_legumes',
+    'laticinios',
+    'outros',
+  ]);
+
+  const normalizedShoppingList: ShoppingListItem[] = Array.isArray(parsed.shoppingList)
+    ? parsed.shoppingList
+        .filter((item): item is ShoppingListItem => Boolean(item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim()))
+        .slice(0, 120)
+        .map((item, idx) => ({
+          id: typeof item.id === 'string' && item.id ? item.id : `shop_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          name: item.name.trim().slice(0, 100),
+          quantityHint: typeof item.quantityHint === 'string' ? item.quantityHint.trim().slice(0, 40) : '',
+          category: validShoppingCats.has(item.category) ? item.category : 'outros',
+          checked: Boolean(item.checked),
+          source: item.source === 'manual' ? 'manual' : 'auto',
+        }))
+    : [];
+
   return {
     ...def,
     ...parsed,
@@ -166,10 +227,12 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
     reminder: { ...def.reminder, ...(parsed.reminder || {}) },
     days: mergedDays,
     weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
+    bodyMeasurements: normalizedMeasurements,
     customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
     favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
     waterPresets: normalizeWaterPresets(parsed.waterPresets),
     supplements: normalizedSupplements,
+    shoppingList: normalizedShoppingList,
   };
 }
 
@@ -794,4 +857,485 @@ export function computeConsistencyAchievements(state: AppState): ConsistencyAchi
     },
   ];
 }
+
+export interface ActiveStreaksSummary {
+  mealCurrentStreak: number;
+  mealBestStreak: number;
+  mealTodayLogged: boolean;
+  waterCurrentStreak: number;
+  waterTodayHit: boolean;
+  totalFoodDays: number;
+}
+
+export function computeActiveStreaks(
+  days: Record<string, DayData>,
+  waterTarget: number,
+  referenceTodayISO: string = getTodayISO(),
+): ActiveStreaksSummary {
+  const foodDateSet = new Set<string>();
+  const waterHitSet = new Set<string>();
+
+  for (const [iso, day] of Object.entries(days)) {
+    if (!day || iso > referenceTodayISO) continue;
+    if (Array.isArray(day.foods) && day.foods.length > 0) {
+      foodDateSet.add(iso);
+    }
+    if (waterTarget > 0 && (Number(day.water) || 0) >= waterTarget) {
+      waterHitSet.add(iso);
+    }
+  }
+
+  const countBackFrom = (dateSet: Set<string>, startIso: string): number => {
+    let count = 0;
+    let cursor = startIso;
+    while (dateSet.has(cursor)) {
+      count += 1;
+      cursor = getOffsetDateISO(cursor, -1);
+    }
+    return count;
+  };
+
+  const yesterdayISO = getOffsetDateISO(referenceTodayISO, -1);
+  const mealTodayLogged = foodDateSet.has(referenceTodayISO);
+  const mealCurrentStreak = mealTodayLogged
+    ? countBackFrom(foodDateSet, referenceTodayISO)
+    : countBackFrom(foodDateSet, yesterdayISO);
+
+  const waterTodayHit = waterHitSet.has(referenceTodayISO);
+  const waterCurrentStreak = waterTodayHit
+    ? countBackFrom(waterHitSet, referenceTodayISO)
+    : countBackFrom(waterHitSet, yesterdayISO);
+
+  const sortedFoodDates = Array.from(foodDateSet).sort();
+  const mealBestStreak = Math.max(mealCurrentStreak, getLongestConsecutiveStreak(sortedFoodDates));
+
+  return {
+    mealCurrentStreak,
+    mealBestStreak,
+    mealTodayLogged,
+    waterCurrentStreak,
+    waterTodayHit,
+    totalFoodDays: foodDateSet.size,
+  };
+}
+
+export interface SmartFoodSuggestion {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  reasonTag: string;
+}
+
+export interface SmartComboSuggestion {
+  id: string;
+  title: string;
+  subtitle: string;
+  items: SmartFoodSuggestion[];
+  totalCalories: number;
+  totalProtein: number;
+  totalCarbs: number;
+  totalFat: number;
+}
+
+function buildSmartFoodEntry(
+  item: FoodCatalogItem,
+  quantity: number,
+  reasonTag: string,
+): SmartFoodSuggestion {
+  const factor = item.unit === 'un' ? quantity : quantity / 100;
+  return {
+    id: item.id,
+    name: item.name,
+    quantity,
+    unit: item.unit,
+    calories: Math.round(item.calPer100 * factor),
+    protein: Math.round(item.protPer100 * factor * 10) / 10,
+    carbs: Math.round(item.carbPer100 * factor * 10) / 10,
+    fat: Math.round(item.fatPer100 * factor * 10) / 10,
+    reasonTag,
+  };
+}
+
+function clampSuggestionQty(item: FoodCatalogItem, rawQty: number): number {
+  if (item.unit === 'un') {
+    return Math.max(1, Math.min(4, Math.round(rawQty)));
+  }
+  if (item.unit === 'ml') {
+    const step = 50;
+    return Math.max(100, Math.min(400, Math.round(rawQty / step) * step));
+  }
+  const step = item.calPer100 > 350 ? 10 : 25;
+  return Math.max(step, Math.min(250, Math.round(rawQty / step) * step));
+}
+
+export function computeMacroCompletionSuggestions(
+  remKcal: number,
+  remProt: number,
+  remCarb: number,
+  remFat: number,
+  catalog: FoodCatalogItem[],
+): {
+  combos: SmartComboSuggestion[];
+  singles: SmartFoodSuggestion[];
+  headline: string;
+} {
+  const safeCatalog = catalog.length > 0 ? catalog : FOOD_CATALOG;
+  const budgetKcal = Math.max(0, Math.round(remKcal));
+  const needProt = Math.max(0, Math.round(remProt * 10) / 10);
+  const needCarb = Math.max(0, Math.round(remCarb * 10) / 10);
+  const needFat = Math.max(0, Math.round(remFat * 10) / 10);
+
+  if (budgetKcal <= 60 && needProt < 8) {
+    const lightSalada = safeCatalog.find((f) => f.id === 'alface_tomate') || safeCatalog[0];
+    return {
+      headline:
+        remKcal < -80
+          ? `Você já passou ${Math.abs(Math.round(remKcal))} kcal hoje. Se sentir fome, priorize opções bem leves:`
+          : 'Sua meta de calorias do dia está praticamente fechada!',
+      combos: [],
+      singles: [buildSmartFoodEntry(lightSalada, 120, 'Leve e saciante')],
+    };
+  }
+
+  let headline = `Faltam ${budgetKcal} kcal`;
+  if (needProt >= 12 && needCarb >= 20) {
+    headline += ` · foco em ${needProt}g de proteína e ${needCarb}g de carboidrato`;
+  } else if (needProt >= 10) {
+    headline += ` · foco principal em +${needProt}g de proteína`;
+  } else if (needCarb >= 18) {
+    headline += ` · energia limpa (+${needCarb}g de carboidrato)`;
+  }
+
+  const scored = safeCatalog
+    .filter((item) => item.calPer100 > 10)
+    .map((item) => {
+      const unitScale = item.unit === 'un' ? 1 : 100;
+      const kcalPerStep = item.calPer100 || 1;
+      const protDensity = item.protPer100 / kcalPerStep;
+      const carbDensity = item.carbPer100 / kcalPerStep;
+      const fatDensity = item.fatPer100 / kcalPerStep;
+
+      let idealQty = item.unit === 'un' ? 1 : 100;
+      let reasonTag = 'Equilibrado';
+      let score = 0;
+
+      if (needProt >= 15 && item.protPer100 / unitScale >= (item.unit === 'un' ? 5 : 15)) {
+        const targetByProt = (needProt / Math.max(1, item.protPer100)) * unitScale;
+        const maxByKcal = ((budgetKcal * 0.85) / kcalPerStep) * unitScale;
+        idealQty = clampSuggestionQty(item, Math.min(targetByProt, maxByKcal));
+        reasonTag = 'Alto em proteína';
+        score = protDensity * 100 + 25;
+      } else if (needCarb >= 20 && item.carbPer100 >= 14) {
+        const targetByCarb = (needCarb / Math.max(1, item.carbPer100)) * unitScale;
+        const maxByKcal = ((budgetKcal * 0.75) / kcalPerStep) * unitScale;
+        idealQty = clampSuggestionQty(item, Math.min(targetByCarb, maxByKcal));
+        reasonTag = 'Fonte de energia';
+        score = carbDensity * 80 + 15;
+      } else {
+        const maxByKcal = ((budgetKcal * 0.65) / kcalPerStep) * unitScale;
+        idealQty = clampSuggestionQty(item, maxByKcal);
+        reasonTag = item.protPer100 >= 6 ? 'Bom equilíbrio' : 'Lanche prático';
+        score = protDensity * 45 + carbDensity * 35 + (needFat > 8 ? fatDensity * 20 : 0);
+      }
+
+      const entry = buildSmartFoodEntry(item, idealQty, reasonTag);
+      const fitPenalty = entry.calories > budgetKcal + 80 ? (entry.calories - budgetKcal) * 0.25 : 0;
+      return {
+        entry,
+        score: score - fitPenalty + (entry.calories > 30 ? 5 : -20),
+      };
+    })
+    .filter((s) => s.entry.calories >= 25 && s.entry.calories <= budgetKcal + 120)
+    .sort((a, b) => b.score - a.score);
+
+  const singles = scored.slice(0, 6).map((s) => s.entry);
+
+  const byId = (id: string) => safeCatalog.find((f) => f.id === id);
+  const combos: SmartComboSuggestion[] = [];
+
+  const chicken = byId('frango_peito_grelhado');
+  const rice = byId('arroz_branco');
+  const beans = byId('feijao_carioca');
+  const egg = byId('ovo_cozido_un') || byId('ovo_frito_un');
+  const bread = byId('pao_frances_un');
+  const banana = byId('banana_prata_un');
+  const oats = byId('aveia_flocos');
+  const milk = byId('leite_integral_ml');
+
+  const summarizeCombo = (
+    id: string,
+    title: string,
+    subtitle: string,
+    items: SmartFoodSuggestion[],
+  ): SmartComboSuggestion => ({
+    id,
+    title,
+    subtitle,
+    items,
+    totalCalories: Math.round(items.reduce((acc, i) => acc + i.calories, 0)),
+    totalProtein: Math.round(items.reduce((acc, i) => acc + i.protein, 0) * 10) / 10,
+    totalCarbs: Math.round(items.reduce((acc, i) => acc + i.carbs, 0) * 10) / 10,
+    totalFat: Math.round(items.reduce((acc, i) => acc + i.fat, 0) * 10) / 10,
+  });
+
+  if (budgetKcal >= 320 && chicken && rice && beans) {
+    const chickenQty = needProt >= 25 ? 150 : 100;
+    const riceQty = needCarb >= 35 ? 150 : 100;
+    const combo1 = summarizeCombo(
+      'combo_prato_br',
+      'Prato Caseiro Completo',
+      'Ótimo para fechar proteína e energia no almoço ou jantar',
+      [
+        buildSmartFoodEntry(chicken, chickenQty, 'Proteína magra'),
+        buildSmartFoodEntry(rice, riceQty, 'Carbo base'),
+        buildSmartFoodEntry(beans, 100, 'Fibras + ferro'),
+      ],
+    );
+    if (combo1.totalCalories <= budgetKcal + 120) {
+      combos.push(combo1);
+    }
+  }
+
+  if (budgetKcal >= 200 && bread && egg) {
+    const eggQty = needProt >= 15 ? 2 : 1;
+    const combo2 = summarizeCombo(
+      'combo_pao_ovo',
+      'Lanche / Café Proteico',
+      'Simples, barato e rico em proteína',
+      [
+        buildSmartFoodEntry(bread, 1, 'Carbo prático'),
+        buildSmartFoodEntry(egg, eggQty, 'Proteína completa'),
+      ],
+    );
+    if (combo2.totalCalories <= budgetKcal + 90) {
+      combos.push(combo2);
+    }
+  }
+
+  if (combos.length < 2 && budgetKcal >= 180 && banana && oats && milk) {
+    const combo3 = summarizeCombo(
+      'combo_banana_aveia',
+      'Banana com Aveia & Leite',
+      'Lanche doce natural com fibras e saciedade',
+      [
+        buildSmartFoodEntry(banana, 1, 'Fruta'),
+        buildSmartFoodEntry(oats, 30, 'Fibras'),
+        buildSmartFoodEntry(milk, 200, 'Cálcio + proteína'),
+      ],
+    );
+    if (combo3.totalCalories <= budgetKcal + 90) {
+      combos.push(combo3);
+    }
+  }
+
+  return { headline, combos, singles };
+}
+
+export function categorizeShoppingName(rawName: string): ShoppingCategory {
+  const n = normalizeSearchText(rawName);
+  if (
+    n.includes('frango') ||
+    n.includes('carne') ||
+    n.includes('bife') ||
+    n.includes('patinho') ||
+    n.includes('ovo') ||
+    n.includes('peixe') ||
+    n.includes('tilapia') ||
+    n.includes('sardinha') ||
+    n.includes('atum') ||
+    n.includes('bisteca') ||
+    n.includes('porco') ||
+    n.includes('whey')
+  ) {
+    return 'proteinas';
+  }
+  if (
+    n.includes('leite') ||
+    n.includes('iogurte') ||
+    n.includes('queijo') ||
+    n.includes('requeijao') ||
+    n.includes('manteiga') ||
+    n.includes('margarina')
+  ) {
+    return 'laticinios';
+  }
+  if (
+    n.includes('banana') ||
+    n.includes('maca') ||
+    n.includes('laranja') ||
+    n.includes('mamao') ||
+    n.includes('melancia') ||
+    n.includes('abacaxi') ||
+    n.includes('alface') ||
+    n.includes('tomate') ||
+    n.includes('legume') ||
+    n.includes('salada') ||
+    n.includes('verdura') ||
+    n.includes('cenoura') ||
+    n.includes('brocolis') ||
+    n.includes('abobora')
+  ) {
+    return 'frutas_legumes';
+  }
+  if (
+    n.includes('arroz') ||
+    n.includes('feijao') ||
+    n.includes('pao') ||
+    n.includes('aveia') ||
+    n.includes('tapioca') ||
+    n.includes('cuscuz') ||
+    n.includes('macarrao') ||
+    n.includes('batata') ||
+    n.includes('mandioca') ||
+    n.includes('farinha')
+  ) {
+    return 'carbos';
+  }
+  return 'outros';
+}
+
+function cleanShoppingBaseName(name: string): string {
+  return name
+    .replace(/\((média[^)]*|cozido|grelhado|unidade[^)]*|escorrida)\)/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+function formatSuggestedWeeklyQuantity(totalQty: number, unit: FoodUnit, scaleDays: number): string {
+  const projected = totalQty * scaleDays;
+  if (unit === 'un') {
+    const count = Math.max(2, Math.round(projected));
+    return `~${count} un.`;
+  }
+  if (unit === 'ml') {
+    const ml = Math.max(300, Math.round(projected / 100) * 100);
+    return ml >= 1000 ? `~${(ml / 1000).toFixed(1).replace('.0', '')} L` : `~${ml} ml`;
+  }
+  const grams = Math.max(150, Math.round(projected / 50) * 50);
+  return grams >= 1000 ? `~${(grams / 1000).toFixed(1).replace('.0', '')} kg` : `~${grams} g`;
+}
+
+export function generateAutoShoppingList(
+  days: Record<string, DayData>,
+  favoriteMeals: FavoriteMeal[],
+  existingList: ShoppingListItem[],
+): ShoppingListItem[] {
+  const today = getTodayISO();
+  const minIso = getOffsetDateISO(today, -14);
+
+  const tally = new Map<
+    string,
+    {
+      displayName: string;
+      totalQty: number;
+      unit: FoodUnit;
+      hits: number;
+    }
+  >();
+
+  let foodDaysObserved = 0;
+
+  for (const [iso, day] of Object.entries(days)) {
+    if (!day || iso < minIso || iso > today) continue;
+    const foods = Array.isArray(day.foods) ? day.foods : [];
+    if (foods.length > 0) foodDaysObserved += 1;
+    for (const f of foods) {
+      const cleanName = cleanShoppingBaseName(f.name);
+      if (!cleanName) continue;
+      const key = `${normalizeSearchText(cleanName)}__${f.unit}`;
+      const cur = tally.get(key);
+      if (cur) {
+        cur.totalQty += Number(f.quantity) || 0;
+        cur.hits += 1;
+      } else {
+        tally.set(key, {
+          displayName: cleanName,
+          totalQty: Number(f.quantity) || 0,
+          unit: f.unit,
+          hits: 1,
+        });
+      }
+    }
+  }
+
+  for (const fav of favoriteMeals) {
+    for (const item of fav.items || []) {
+      const cleanName = cleanShoppingBaseName(item.name);
+      if (!cleanName) continue;
+      const key = `${normalizeSearchText(cleanName)}__${item.unit}`;
+      const cur = tally.get(key);
+      if (cur) {
+        cur.totalQty += Number(item.quantity) || 0;
+        cur.hits += 2;
+      } else {
+        tally.set(key, {
+          displayName: cleanName,
+          totalQty: Number(item.quantity) || 0,
+          unit: item.unit,
+          hits: 2,
+        });
+      }
+    }
+  }
+
+  // Fallback para usuário iniciante sem histórico ainda
+  if (tally.size === 0) {
+    const starterStaples: Array<{ name: string; quantityHint: string; category: ShoppingCategory }> = [
+      { name: 'Peito de frango', quantityHint: '~1 kg', category: 'proteinas' },
+      { name: 'Ovos de galinha', quantityHint: '1 dúzia (12 un.)', category: 'proteinas' },
+      { name: 'Arroz branco', quantityHint: '~1 kg', category: 'carbos' },
+      { name: 'Feijão carioca', quantityHint: '~1 kg', category: 'carbos' },
+      { name: 'Pão francês', quantityHint: '~6 un.', category: 'carbos' },
+      { name: 'Banana prata', quantityHint: '~6 un.', category: 'frutas_legumes' },
+      { name: 'Salada (alface e tomate)', quantityHint: '~500 g', category: 'frutas_legumes' },
+      { name: 'Leite integral ou desnatado', quantityHint: '2 L', category: 'laticinios' },
+    ];
+    const manualItems = existingList.filter((i) => i.source === 'manual');
+    const prevChecked = new Map(existingList.map((i) => [normalizeSearchText(i.name), i.checked]));
+    const autoItems: ShoppingListItem[] = starterStaples.map((s, idx) => ({
+      id: `shop_auto_${idx}_${normalizeSearchText(s.name).replace(/[^a-z0-9]/g, '_').slice(0, 24)}`,
+      name: s.name,
+      quantityHint: s.quantityHint,
+      category: s.category,
+      checked: prevChecked.get(normalizeSearchText(s.name)) ?? false,
+      source: 'auto',
+    }));
+    return [...manualItems, ...autoItems];
+  }
+
+  const prevCheckedByName = new Map(
+    existingList.map((i) => [normalizeSearchText(i.name), i.checked]),
+  );
+  const manualItems = existingList.filter((i) => i.source === 'manual');
+  const manualNamesSet = new Set(manualItems.map((i) => normalizeSearchText(i.name)));
+
+  const weekMultiplier = foodDaysObserved > 0 ? Math.min(7, Math.max(1, 7 / foodDaysObserved)) : 3;
+
+  const autoEntries = Array.from(tally.values())
+    .filter((entry) => !manualNamesSet.has(normalizeSearchText(entry.displayName)))
+    .sort((a, b) => b.hits - a.hits || a.displayName.localeCompare(b.displayName))
+    .slice(0, 24)
+    .map((entry, idx): ShoppingListItem => {
+      const slug = normalizeSearchText(entry.displayName)
+        .replace(/[^a-z0-9]/g, '_')
+        .slice(0, 32);
+      return {
+        id: `shop_auto_${idx}_${slug || idx}`,
+        name: entry.displayName,
+        quantityHint: formatSuggestedWeeklyQuantity(entry.totalQty, entry.unit, weekMultiplier),
+        category: categorizeShoppingName(entry.displayName),
+        checked: prevCheckedByName.get(normalizeSearchText(entry.displayName)) ?? false,
+        source: 'auto',
+      };
+    });
+
+  return [...manualItems, ...autoEntries];
+}
+
 

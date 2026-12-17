@@ -1,19 +1,34 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowRight, Mail, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets } from '../utils/calculations';
+import { EmailAuthPanel } from './EmailAuthPanel';
 import { ThemedSelect } from './ThemedPickers';
 
 interface OnboardingScreenProps {
   onComplete: (profile: UserProfile) => void;
   onGoogleSignIn?: () => void;
+  onEmailSignIn?: (email: string, password: string) => void | Promise<void>;
+  onEmailSignUp?: (email: string, password: string, displayName?: string) => void | Promise<void>;
+  onCheckEmailVerified?: () => void | Promise<void>;
+  onResendVerification?: () => void | Promise<void>;
+  onSendPasswordReset?: (email: string) => void | Promise<void>;
+  onSignOutPending?: () => void | Promise<void>;
+  pendingVerificationEmail?: string | null;
   googleSigningIn?: boolean;
 }
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   onComplete,
   onGoogleSignIn,
+  onEmailSignIn,
+  onEmailSignUp,
+  onCheckEmailVerified,
+  onResendVerification,
+  onSendPasswordReset,
+  onSignOutPending,
+  pendingVerificationEmail = null,
   googleSigningIn = false,
 }) => {
   const [name, setName] = useState('');
@@ -23,6 +38,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [height, setHeight] = useState('');
   const [activity, setActivity] = useState('1.55');
   const [goal, setGoal] = useState<GoalKey>('maintain');
+  const [showEmailAuth, setShowEmailAuth] = useState(false);
 
   const previewTargets = useMemo(() => {
     const w = Number(weight);
@@ -87,20 +103,63 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           </div>
         </div>
 
-        {onGoogleSignIn && (
-          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
-              <p className="text-[11px] text-slate-400">Entre com sua conta Google para restaurar seu histórico.</p>
+        {(onGoogleSignIn || onEmailSignIn) && (
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
+                <p className="text-[11px] text-slate-400">
+                  Entre com E-mail/Senha ou Google para restaurar seu histórico.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {onEmailSignIn && pendingVerificationEmail === null && (
+                  <button
+                    type="button"
+                    disabled={googleSigningIn}
+                    onClick={() => setShowEmailAuth((v) => !v)}
+                    className={`inline-flex items-center gap-1.5 font-bold text-xs px-3 py-2 min-h-[40px] rounded-xl border transition whitespace-nowrap ${
+                      showEmailAuth
+                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                        : 'bg-slate-800 hover:bg-slate-700 text-white border-slate-700'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" />
+                    <span>E-mail e Senha</span>
+                  </button>
+                )}
+                {onGoogleSignIn && pendingVerificationEmail === null && (
+                  <button
+                    type="button"
+                    disabled={googleSigningIn}
+                    onClick={onGoogleSignIn}
+                    className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap"
+                  >
+                    {googleSigningIn ? 'Conectando...' : 'Entrar com Google'}
+                  </button>
+                )}
+              </div>
             </div>
-            <button
-              type="button"
-              disabled={googleSigningIn}
-              onClick={onGoogleSignIn}
-              className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-white font-bold text-xs px-3.5 py-2 min-h-[40px] rounded-xl border border-slate-700 transition whitespace-nowrap"
-            >
-              {googleSigningIn ? 'Conectando...' : 'Entrar com Google'}
-            </button>
+
+            {(showEmailAuth || pendingVerificationEmail !== null) &&
+              onEmailSignIn &&
+              onEmailSignUp &&
+              onCheckEmailVerified &&
+              onResendVerification &&
+              onSendPasswordReset &&
+              onSignOutPending && (
+                <EmailAuthPanel
+                  busy={googleSigningIn}
+                  pendingVerificationEmail={pendingVerificationEmail}
+                  defaultName={name}
+                  onEmailSignIn={onEmailSignIn}
+                  onEmailSignUp={onEmailSignUp}
+                  onCheckEmailVerified={onCheckEmailVerified}
+                  onResendVerification={onResendVerification}
+                  onSendPasswordReset={onSendPasswordReset}
+                  onSignOutPending={onSignOutPending}
+                />
+              )}
           </div>
         )}
 

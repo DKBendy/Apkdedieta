@@ -22,4 +22,5 @@
 9. **Denial-of-Wallet String Bomb**: Owner sends a 50KB `note` string on `weightLogs` or `name` on `customFoods`. Must return `PERMISSION_DENIED`.
 10. **Unbounded List Exhaustion**: Owner sends 10 `waterPresets` (limit 5) or 150 `foods` in a day record (limit 120). Must return `PERMISSION_DENIED`.
 11. **Value Type Poisoning**: Owner sends `{ water: "lots" }` or `{ water: -500 }` on `/users/{uid}/days/2026-12-03`. Must return `PERMISSION_DENIED`.
-12. **Orphaned Subcollection Write**: User attempts `create` on `/users/{uid}/customFoods/f1` when parent `/users/{uid}` does not exist (and is not created in the same batch). Must return `PERMISSION_DENIED`.
+12. **Orphaned Subcollection Write**: User attempts `create` on `/users/{uid}/customFoods/f1`, `/users/{uid}/bodyMeasurements/m1`, or `/users/{uid}/shoppingItems/s1` when parent `/users/{uid}` does not exist (and is not created in the same batch). Must return `PERMISSION_DENIED`.
+13. **Measurement Range & Category Poisoning**: Owner attempts to write `{ waistCm: 9999 }` in `/users/{uid}/bodyMeasurements/{entryId}` or `{ category: "invalid" }` in `/users/{uid}/shoppingItems/{itemId}`. Must return `PERMISSION_DENIED`.

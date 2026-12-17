@@ -13,11 +13,14 @@ import {
   Image as ImageIcon,
   Minus,
   Plus,
+  Ruler,
   Scale,
   Share2,
   Target,
+  Trash2,
 } from 'lucide-react';
 import type {
+  BodyMeasurementLog,
   DayData,
   ExportActionMode,
   NutritionTargets,
@@ -43,6 +46,7 @@ import { ThemedDatePicker } from './ThemedPickers';
 
 interface WeightTabProps {
   weightLogs: WeightLog[];
+  bodyMeasurements: BodyMeasurementLog[];
   days: Record<string, DayData>;
   targets: NutritionTargets;
   profile: UserProfile;
@@ -52,6 +56,8 @@ interface WeightTabProps {
   onUpdateTargetWeight: (nextTarget?: number) => void;
   onAddWeightLog: (log: WeightLog) => void;
   onDeleteWeightLog: (index: number) => void;
+  onAddBodyMeasurement: (entry: BodyMeasurementLog) => void;
+  onDeleteBodyMeasurement: (id: string) => void;
   onOpenDay: (isoDate: string) => void;
   onFeedback: (title: string, message: string) => void;
 }
@@ -120,6 +126,7 @@ function formatShortDateBR(isoDate: string): string {
 
 export const WeightTab: React.FC<WeightTabProps> = ({
   weightLogs,
+  bodyMeasurements,
   days,
   targets,
   profile,
@@ -129,10 +136,12 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   onUpdateTargetWeight,
   onAddWeightLog,
   onDeleteWeightLog,
+  onAddBodyMeasurement,
+  onDeleteBodyMeasurement,
   onOpenDay,
   onFeedback,
 }) => {
-  const [subView, setSubView] = useState<'charts' | 'monthly'>('charts');
+  const [subView, setSubView] = useState<'charts' | 'measurements' | 'monthly'>('charts');
   const [selectedMonth, setSelectedMonth] = useState(() => getTodayISO().slice(0, 7));
   const [exportMode, setExportMode] = useState<ExportActionMode>('save_and_share');
   const [exportingMonthly, setExportingMonthly] = useState<'png' | 'pdf' | null>(null);
@@ -146,6 +155,16 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const [targetWeightInput, setTargetWeightInput] = useState(
     targetWeight ? String(targetWeight) : '',
   );
+
+  // Medidas corporais
+  const [measDate, setMeasDate] = useState(getTodayISO());
+  const [waistCm, setWaistCm] = useState('');
+  const [abdomenCm, setAbdomenCm] = useState('');
+  const [hipCm, setHipCm] = useState('');
+  const [chestCm, setChestCm] = useState('');
+  const [armCm, setArmCm] = useState('');
+  const [thighCm, setThighCm] = useState('');
+  const [measNote, setMeasNote] = useState('');
 
   useEffect(() => {
     setTargetWeightInput(targetWeight ? String(targetWeight) : '');
@@ -161,6 +180,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
   const nutritionCanvasRef = useRef<HTMLCanvasElement>(null);
   const nutritionChartRef = useRef<Chart | null>(null);
+
+  const measCanvasRef = useRef<HTMLCanvasElement>(null);
+  const measChartRef = useRef<Chart | null>(null);
 
   const dailySummaryList = useMemo(() => {
     const recentDates = getRecentDatesISO(periodDays);
@@ -357,6 +379,85 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     };
   }, [dailySummaryList, selectedMetric, subView]);
 
+  const sortedMeasurements = useMemo(
+    () => bodyMeasurements.slice().sort((a, b) => a.date.localeCompare(b.date)),
+    [bodyMeasurements],
+  );
+
+  useEffect(() => {
+    if (subView !== 'measurements') return;
+    const canvas = measCanvasRef.current;
+    if (!canvas) return;
+
+    if (measChartRef.current) {
+      measChartRef.current.destroy();
+    }
+
+    if (sortedMeasurements.length === 0) return;
+
+    measChartRef.current = new Chart(canvas, {
+      type: 'line',
+      data: {
+        labels: sortedMeasurements.map((m) => formatDateBR(m.date)),
+        datasets: [
+          {
+            label: 'Cintura (cm)',
+            data: sortedMeasurements.map((m) => m.waistCm ?? null),
+            borderColor: '#10b981',
+            backgroundColor: 'rgba(16, 185, 129, 0.15)',
+            tension: 0.3,
+            spanGaps: true,
+            pointRadius: 4,
+          },
+          {
+            label: 'Abdômen (cm)',
+            data: sortedMeasurements.map((m) => m.abdomenCm ?? null),
+            borderColor: '#f59e0b',
+            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+            tension: 0.3,
+            spanGaps: true,
+            pointRadius: 4,
+          },
+          {
+            label: 'Quadril (cm)',
+            data: sortedMeasurements.map((m) => m.hipCm ?? null),
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.15)',
+            tension: 0.3,
+            spanGaps: true,
+            pointRadius: 4,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            labels: { color: '#cbd5e1', boxWidth: 16, font: { size: 11 } },
+          },
+        },
+        scales: {
+          x: {
+            ticks: { color: '#94a3b8' },
+            grid: { color: 'rgba(148,163,184,0.1)' },
+          },
+          y: {
+            ticks: { color: '#94a3b8' },
+            grid: { color: 'rgba(148,163,184,0.1)' },
+          },
+        },
+      },
+    });
+
+    return () => {
+      if (measChartRef.current) {
+        measChartRef.current.destroy();
+        measChartRef.current = null;
+      }
+    };
+  }, [sortedMeasurements, subView]);
+
   const latest = weightLogs[weightLogs.length - 1];
   const first = weightLogs[0];
   let deltaSummary = 'Registre novas pesagens para acompanhar a tendência';
@@ -472,14 +573,94 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     }
   };
 
+  const parseOptCm = (raw: string): number | undefined => {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n < 15 || n > 280) return undefined;
+    return Math.round(n * 10) / 10;
+  };
+
+  const handleSubmitMeasurement = (e: React.FormEvent) => {
+    e.preventDefault();
+    const waistVal = parseOptCm(waistCm);
+    const abdomenVal = parseOptCm(abdomenCm);
+    const hipVal = parseOptCm(hipCm);
+    const chestVal = parseOptCm(chestCm);
+    const armVal = parseOptCm(armCm);
+    const thighVal = parseOptCm(thighCm);
+
+    if (
+      waistVal === undefined &&
+      abdomenVal === undefined &&
+      hipVal === undefined &&
+      chestVal === undefined &&
+      armVal === undefined &&
+      thighVal === undefined
+    ) {
+      onFeedback('Medida necessária', 'Informe pelo menos uma circunferência válida (15 a 280 cm).');
+      return;
+    }
+
+    const entry: BodyMeasurementLog = {
+      id: `meas_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      date: measDate || getTodayISO(),
+      note: measNote.trim().slice(0, 160),
+      ...(waistVal !== undefined ? { waistCm: waistVal } : {}),
+      ...(abdomenVal !== undefined ? { abdomenCm: abdomenVal } : {}),
+      ...(hipVal !== undefined ? { hipCm: hipVal } : {}),
+      ...(chestVal !== undefined ? { chestCm: chestVal } : {}),
+      ...(armVal !== undefined ? { armCm: armVal } : {}),
+      ...(thighVal !== undefined ? { thighCm: thighVal } : {}),
+    };
+
+    onAddBodyMeasurement(entry);
+    setWaistCm('');
+    setAbdomenCm('');
+    setHipCm('');
+    setChestCm('');
+    setArmCm('');
+    setThighCm('');
+    setMeasNote('');
+  };
+
+  const latestWaistEntry = [...sortedMeasurements]
+    .reverse()
+    .find((m) => typeof m.waistCm === 'number');
+  const rceValue =
+    latestWaistEntry?.waistCm && heightCm > 0
+      ? Math.round((latestWaistEntry.waistCm / heightCm) * 100) / 100
+      : null;
+
+  const rceStatus =
+    rceValue === null
+      ? null
+      : rceValue < 0.5
+        ? {
+            label: 'Faixa Ideal (< 0,50)',
+            desc: 'Cintura proporcional à estatura — menor risco cardiometabólico.',
+            cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+          }
+        : rceValue < 0.55
+          ? {
+              label: 'Atenção (0,50 – 0,54)',
+              desc: 'Leve acúmulo abdominal. Foco em déficit moderado, proteína e passos diários.',
+              cls: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+            }
+          : {
+              label: 'Elevado (≥ 0,55)',
+              desc: 'Acompanhe a redução da cintura ao longo das semanas junto com sua meta calórica.',
+              cls: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+            };
+
   return (
     <section className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl p-2 border border-slate-800">
-        <div className="grid grid-cols-2 gap-1.5 w-full sm:w-auto">
+        <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setSubView('charts')}
-            className={`px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
               subView === 'charts'
                 ? 'bg-emerald-500 text-slate-950'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -489,8 +670,19 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           </button>
           <button
             type="button"
+            onClick={() => setSubView('measurements')}
+            className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+              subView === 'measurements'
+                ? 'bg-emerald-500 text-slate-950'
+                : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
+            }`}
+          >
+            Medidas Corporais
+          </button>
+          <button
+            type="button"
             onClick={() => setSubView('monthly')}
-            className={`px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            className={`px-3 sm:px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
               subView === 'monthly'
                 ? 'bg-emerald-500 text-slate-950'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -499,14 +691,223 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             Relatório Mensal
           </button>
         </div>
-        <span className="text-[11px] text-slate-400 px-2 hidden sm:inline">
+        <span className="text-[11px] text-slate-400 px-2 hidden lg:inline">
           {subView === 'charts'
             ? 'Acompanhe semanas, consumo diário e registre seu peso'
-            : 'Resumo completo do mês pronto para salvar ou compartilhar'}
+            : subView === 'measurements'
+              ? 'Circunferências corporais e Relação Cintura-Estatura (RCE)'
+              : 'Resumo completo do mês pronto para salvar ou compartilhar'}
         </span>
       </div>
 
-      {subView === 'monthly' ? (
+      {subView === 'measurements' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-5 bg-slate-900 rounded-3xl p-6 border border-slate-800">
+            <h2 className="text-base font-bold text-white mb-1 flex items-center gap-2">
+              <Ruler className="w-5 h-5 text-emerald-400" />
+              <span>Registrar Medidas (cm)</span>
+            </h2>
+            <p className="text-xs text-slate-400 mb-5">
+              Preencha apenas as regiões que desejar acompanhar hoje.
+            </p>
+
+            <form onSubmit={handleSubmitMeasurement} className="space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Data da Medição</label>
+                <ThemedDatePicker
+                  title="Data da Medição"
+                  ariaLabel="Data da Medição"
+                  value={measDate}
+                  onChange={setMeasDate}
+                  markedDates={new Set(bodyMeasurements.map((m) => m.date))}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Cintura (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={waistCm}
+                    onChange={(e) => setWaistCm(e.target.value)}
+                    placeholder="Ex: 82.0"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Abdômen (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={abdomenCm}
+                    onChange={(e) => setAbdomenCm(e.target.value)}
+                    placeholder="Ex: 86.5"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Quadril (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={hipCm}
+                    onChange={(e) => setHipCm(e.target.value)}
+                    placeholder="Ex: 98.0"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Tórax (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={chestCm}
+                    onChange={(e) => setChestCm(e.target.value)}
+                    placeholder="Ex: 101.0"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Braço (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={armCm}
+                    onChange={(e) => setArmCm(e.target.value)}
+                    placeholder="Ex: 34.5"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">Coxa (cm)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min={15}
+                    max={280}
+                    value={thighCm}
+                    onChange={(e) => setThighCm(e.target.value)}
+                    placeholder="Ex: 56.0"
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Observação (opcional)</label>
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={measNote}
+                  onChange={(e) => setMeasNote(e.target.value)}
+                  placeholder="Ex: Avaliação quinzenal"
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[42px] text-sm text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+              >
+                <Plus className="w-4 h-4" /> Salvar Medidas
+              </button>
+            </form>
+          </div>
+
+          <div className="lg:col-span-7 space-y-6">
+            {rceValue !== null && rceStatus && latestWaistEntry && (
+              <div className={`rounded-3xl p-5 border space-y-2 ${rceStatus.cls}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold uppercase tracking-wider">
+                    Relação Cintura-Estatura (RCE)
+                  </span>
+                  <span className="text-lg font-black tabular-nums">
+                    {rceValue.toFixed(2)} · {rceStatus.label}
+                  </span>
+                </div>
+                <p className="text-xs opacity-90 leading-relaxed">
+                  Calculada com cintura de <strong>{latestWaistEntry.waistCm?.toFixed(1)} cm</strong> e altura de{' '}
+                  <strong>{heightCm} cm</strong>. {rceStatus.desc}
+                </p>
+              </div>
+            )}
+
+            <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div>
+                  <h3 className="text-base font-bold text-white">Evolução das Circunferências</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Cintura, abdômen e quadril em centímetros ao longo do tempo.
+                  </p>
+                </div>
+              </div>
+              {sortedMeasurements.length === 0 ? (
+                <div className="h-52 flex items-center justify-center text-center bg-slate-950/50 border border-slate-800 rounded-2xl p-4">
+                  <p className="text-xs text-slate-400 max-w-sm">
+                    Registre sua primeira medição ao lado para visualizar o gráfico comparativo de cintura, abdômen e quadril.
+                  </p>
+                </div>
+              ) : (
+                <div className="h-60 w-full">
+                  <canvas ref={measCanvasRef} />
+                </div>
+              )}
+            </div>
+
+            <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800">
+              <h3 className="text-base font-bold text-white mb-4">Histórico de Medidas</h3>
+              {sortedMeasurements.length === 0 ? (
+                <p className="text-xs text-slate-400">Nenhuma medida corporal registrada ainda.</p>
+              ) : (
+                <div className="divide-y divide-slate-800">
+                  {sortedMeasurements
+                    .slice()
+                    .reverse()
+                    .map((item) => (
+                      <div key={item.id} className="py-3 flex items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-extrabold text-emerald-400 tabular-nums">
+                              {formatDateBR(item.date)}
+                            </span>
+                            {item.note && <span className="text-xs text-slate-400">· {item.note}</span>}
+                          </div>
+                          <div className="flex flex-wrap gap-2 text-xs text-slate-200 tabular-nums">
+                            {item.waistCm !== undefined && <span>Cintura: <strong>{item.waistCm.toFixed(1)} cm</strong></span>}
+                            {item.abdomenCm !== undefined && <span>Abdômen: <strong>{item.abdomenCm.toFixed(1)} cm</strong></span>}
+                            {item.hipCm !== undefined && <span>Quadril: <strong>{item.hipCm.toFixed(1)} cm</strong></span>}
+                            {item.chestCm !== undefined && <span>Tórax: <strong>{item.chestCm.toFixed(1)} cm</strong></span>}
+                            {item.armCm !== undefined && <span>Braço: <strong>{item.armCm.toFixed(1)} cm</strong></span>}
+                            {item.thighCm !== undefined && <span>Coxa: <strong>{item.thighCm.toFixed(1)} cm</strong></span>}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onDeleteBodyMeasurement(item.id)}
+                          aria-label="Excluir medição"
+                          className="text-slate-400 hover:text-rose-400 transition min-h-[36px] px-2 shrink-0 inline-flex items-center gap-1 text-xs"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Excluir
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : subView === 'monthly' ? (
         <div className="space-y-6">
           <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">

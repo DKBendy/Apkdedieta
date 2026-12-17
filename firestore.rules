@@ -33,6 +33,10 @@ service cloud.firestore {
       return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
+    function isValidOptionalCm(data, fieldName) {
+      return !(fieldName in data) || (data[fieldName] is number && data[fieldName] >= 15 && data[fieldName] <= 280);
+    }
+
     function hasParentUser(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
         && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
@@ -158,6 +162,35 @@ service cloud.firestore {
         && data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100000;
     }
 
+    function isValidBodyMeasurementEntry(data, userId, entryId) {
+      return data.keys().hasAll(['ownerId', 'id', 'date', 'note', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'id', 'date', 'waistCm', 'abdomenCm', 'hipCm',
+          'chestCm', 'armCm', 'thighCm', 'note', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.id == entryId
+        && isValidIsoDate(data.date)
+        && data.note is string && data.note.size() <= 160
+        && isValidOptionalCm(data, 'waistCm')
+        && isValidOptionalCm(data, 'abdomenCm')
+        && isValidOptionalCm(data, 'hipCm')
+        && isValidOptionalCm(data, 'chestCm')
+        && isValidOptionalCm(data, 'armCm')
+        && isValidOptionalCm(data, 'thighCm')
+        && (
+          ('waistCm' in data) ||
+          ('abdomenCm' in data) ||
+          ('hipCm' in data) ||
+          ('chestCm' in data) ||
+          ('armCm' in data) ||
+          ('thighCm' in data)
+        );
+    }
+
     function isValidCustomFood(data, userId, foodId) {
       return data.keys().hasAll([
           'ownerId', 'id', 'name', 'unit', 'step', 'quick',
@@ -208,6 +241,21 @@ service cloud.firestore {
         && data.items[0].protein is number && data.items[0].protein >= 0 && data.items[0].protein <= 2000
         && data.items[0].carbs is number && data.items[0].carbs >= 0 && data.items[0].carbs <= 2000
         && data.items[0].fat is number && data.items[0].fat >= 0 && data.items[0].fat <= 2000;
+    }
+
+    function isValidShoppingItemRecord(data, userId, itemId) {
+      return data.keys().hasAll(['ownerId', 'id', 'name', 'quantityHint', 'category', 'checked', 'source', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'name', 'quantityHint', 'category', 'checked', 'source', 'createdAt', 'updatedAt'])
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && isValidId(data.id)
+        && data.id == itemId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.quantityHint is string && data.quantityHint.size() <= 40
+        && data.category in ['proteinas', 'carbos', 'frutas_legumes', 'laticinios', 'outros']
+        && data.checked is bool
+        && data.source in ['auto', 'manual'];
     }
 
     match /users/{userId} {
@@ -304,6 +352,40 @@ service cloud.firestore {
           && hasParentUser(userId);
       }
 
+      match /bodyMeasurements/{entryId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && hasParentUser(userId);
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidBodyMeasurementEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidBodyMeasurementEntry(incoming(), userId, entryId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'waistCm', 'abdomenCm', 'hipCm',
+            'chestCm', 'armCm', 'thighCm', 'note', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && existing().ownerId == request.auth.uid
+          && hasParentUser(userId);
+      }
+
       match /customFoods/{foodId} {
         allow get: if isVerifiedOwner(userId)
           && isValidId(userId)
@@ -366,6 +448,40 @@ service cloud.firestore {
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidId(mealId)
+          && existing().ownerId == request.auth.uid
+          && hasParentUser(userId);
+      }
+
+      match /shoppingItems/{itemId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && hasParentUser(userId);
+        allow list: if isVerifiedOwner(userId)
+          && existing().ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidShoppingItemRecord(incoming(), userId, itemId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasParentUserAfter(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isValidShoppingItemRecord(incoming(), userId, itemId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && hasParentUser(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['checked', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'quantityHint', 'category', 'checked', 'source', 'updatedAt'])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(itemId)
           && existing().ownerId == request.auth.uid
           && hasParentUser(userId);
       }

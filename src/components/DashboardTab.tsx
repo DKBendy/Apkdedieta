@@ -8,8 +8,10 @@ import {
   Bookmark,
   BookmarkPlus,
   Calculator,
+  Camera,
   Check,
   CheckCircle2,
+  ChefHat,
   Copy,
   Droplets,
   Flame,
@@ -20,10 +22,12 @@ import {
   PlusCircle,
   RotateCcw,
   Search,
+  ShoppingBasket,
   SlidersHorizontal,
   Sparkles,
   Trash2,
   Utensils,
+  X,
 } from 'lucide-react';
 import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
@@ -36,10 +40,13 @@ import type {
   MealCategory,
   NutritionTargets,
   ReminderSettings,
+  ShoppingCategory,
+  ShoppingListItem,
   SupplementItem,
   WaterPreset,
 } from '../types/nutriflow';
 import {
+  computeActiveStreaks,
   formatDateBR,
   getFoodCatalogCategory,
   getHouseholdMeasures,
@@ -47,7 +54,17 @@ import {
 } from '../utils/calculations';
 import { scanBarcodeFromImageFile, scanFoodBarcodeNative } from '../utils/barcodeScanner';
 import { lookupFoodByBarcode, searchFoodWithAI } from '../utils/foodSearch';
+import {
+  analyzeMealInput,
+  compressMealImageFile,
+  type AnalyzedMealItem,
+} from '../utils/mealAnalyzer';
 import { isRunningInCapacitorNative } from '../utils/notifications';
+import {
+  RecipeBuilderModal,
+  ShoppingListModal,
+  SmartMacroSuggestionsModal,
+} from './ExtraModals';
 import {
   BarcodeModal,
   CompareFoodsModal,
@@ -92,6 +109,7 @@ interface DashboardTabProps {
   onRequestPushPermission: () => void;
   onTestReminder: () => void;
   onAddFood: (item: LoggedFoodItem) => void;
+  onAddMultipleFoods: (items: LoggedFoodItem[]) => void;
   onUpdateLoggedFood: (item: LoggedFoodItem) => void;
   onRemoveFood: (foodId: string) => void;
   onRequestClearTodayFoods: () => void;
@@ -100,6 +118,12 @@ interface DashboardTabProps {
   onSaveFavoriteMeal: (name: string, defaultMeal: MealCategory, items: LoggedFoodItem[]) => void;
   onApplyFavoriteMeal: (fav: FavoriteMeal, targetMeal: MealCategory) => void;
   onDeleteFavoriteMeal: (favId: string) => void;
+  shoppingList: ShoppingListItem[];
+  onGenerateAutoShoppingList: () => void;
+  onToggleShoppingItem: (id: string) => void;
+  onAddManualShoppingItem: (name: string, quantityHint: string, category: ShoppingCategory) => void;
+  onDeleteShoppingItem: (id: string) => void;
+  onClearCheckedShoppingItems: () => void;
 }
 
 const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
@@ -141,6 +165,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onRequestPushPermission,
   onTestReminder,
   onAddFood,
+  onAddMultipleFoods,
   onUpdateLoggedFood,
   onRemoveFood,
   onRequestClearTodayFoods,
@@ -149,12 +174,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onSaveFavoriteMeal,
   onApplyFavoriteMeal,
   onDeleteFavoriteMeal,
+  shoppingList,
+  onGenerateAutoShoppingList,
+  onToggleShoppingItem,
+  onAddManualShoppingItem,
+  onDeleteShoppingItem,
+  onClearCheckedShoppingItems,
 }) => {
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
-  const [loggerMode, setLoggerMode] = useState<'catalog' | 'online' | 'manual'>('catalog');
+  const [loggerMode, setLoggerMode] = useState<'catalog' | 'smart' | 'online' | 'manual'>('catalog');
   const [loggerHighlighted, setLoggerHighlighted] = useState(false);
   const foodLoggerRef = useRef<HTMLDivElement | null>(null);
+  const smartPhotoInputRef = useRef<HTMLInputElement | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
   const isCustomMode = loggerMode === 'manual';
   const [searchFilter, setSearchFilter] = useState('');
@@ -164,6 +196,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [aiQuery, setAiQuery] = useState('');
   const [aiSearching, setAiSearching] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ message: string; type: 'info' | 'success' | 'error' } | null>(null);
+
+  const [smartMealText, setSmartMealText] = useState('');
+  const [smartImage, setSmartImage] = useState<{
+    base64: string;
+    mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+    previewDataUrl: string;
+  } | null>(null);
+  const [smartAnalyzing, setSmartAnalyzing] = useState(false);
+  const [smartStatus, setSmartStatus] = useState<{
+    message: string;
+    type: 'info' | 'success' | 'error';
+  } | null>(null);
+  const [smartDetectedItems, setSmartDetectedItems] = useState<AnalyzedMealItem[]>([]);
 
   const [editingLoggedItem, setEditingLoggedItem] = useState<LoggedFoodItem | null>(null);
   const [customFoodsOpen, setCustomFoodsOpen] = useState(false);
@@ -179,6 +224,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [waterReminderOpen, setWaterReminderOpen] = useState(false);
   const [supplementsModalOpen, setSupplementsModalOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
+  const [smartSuggestionsOpen, setSmartSuggestionsOpen] = useState(false);
+  const [recipeModalOpen, setRecipeModalOpen] = useState(false);
+  const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
 
   const hasAnyModalOpen = Boolean(
     editingLoggedItem ||
@@ -190,7 +238,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       waterPresetsOpen ||
       waterReminderOpen ||
       supplementsModalOpen ||
-      compareModalOpen,
+      compareModalOpen ||
+      smartSuggestionsOpen ||
+      recipeModalOpen ||
+      shoppingModalOpen,
   );
 
   useEffect(() => {
@@ -209,6 +260,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setWaterReminderOpen(false);
     setSupplementsModalOpen(false);
     setCompareModalOpen(false);
+    setSmartSuggestionsOpen(false);
+    setRecipeModalOpen(false);
+    setShoppingModalOpen(false);
   }, [closeModalsSignal]);
 
   const [customFoodName, setCustomFoodName] = useState('');
@@ -319,6 +373,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const waterGoalHit = targets.waterTarget > 0 && water >= targets.waterTarget;
   const completedGoalsCount = [calGoalHit, protGoalHit, waterGoalHit].filter(Boolean).length;
 
+  const streaks = useMemo(
+    () => computeActiveStreaks(days, targets.waterTarget),
+    [days, targets.waterTarget],
+  );
+  const pendingShoppingCount = useMemo(
+    () => shoppingList.filter((i) => !i.checked).length,
+    [shoppingList],
+  );
+
   const handleSelectCatalog = (id: string) => {
     setActiveAiFood(null);
     setSelectedCatalogId(id);
@@ -402,7 +465,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     return () => window.clearTimeout(clearTimer);
   }, [pendingFoodSelection, onPendingFoodSelectionConsumed]);
 
-  const handleSelectMode = (mode: 'catalog' | 'online' | 'manual') => {
+  const handleSelectMode = (mode: 'catalog' | 'smart' | 'online' | 'manual') => {
     setLoggerMode(mode);
     if (mode !== 'online') {
       setActiveAiFood(null);
@@ -410,6 +473,88 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     if (mode === 'manual') {
       setQuantity(customUnitType === 'un' ? '1' : '100');
     }
+  };
+
+  const handleSmartPhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const compressed = await compressMealImageFile(file);
+      setSmartImage(compressed);
+      setSmartStatus(null);
+    } catch {
+      setSmartStatus({
+        message: 'Não foi possível ler essa foto. Tente outra imagem JPG ou PNG.',
+        type: 'error',
+      });
+    }
+  };
+
+  const handleAnalyzeSmartMeal = async () => {
+    setSmartAnalyzing(true);
+    setSmartStatus({
+      message: smartImage
+        ? 'Analisando foto e descrição da refeição...'
+        : 'Interpretando descrição e estimando porções...',
+      type: 'info',
+    });
+
+    const outcome = await analyzeMealInput({
+      text: smartMealText,
+      imagePayload: smartImage
+        ? { base64: smartImage.base64, mimeType: smartImage.mimeType }
+        : null,
+      mealHint: mealCategory,
+      catalog: fullCatalog,
+    });
+
+    setSmartAnalyzing(false);
+
+    if (outcome.errorMessage || outcome.items.length === 0) {
+      setSmartDetectedItems([]);
+      setSmartStatus({
+        message:
+          outcome.errorMessage ||
+          'Não foi possível identificar itens nessa refeição. Tente detalhar um pouco mais.',
+        type: 'error',
+      });
+      return;
+    }
+
+    setSmartDetectedItems(outcome.items);
+    setSmartStatus({
+      message:
+        outcome.summary ||
+        `${outcome.items.length} ${outcome.items.length === 1 ? 'item identificado' : 'itens identificados'}. Confira e adicione abaixo!`,
+      type: 'success',
+    });
+  };
+
+  const handleAddSmartItems = () => {
+    const chosen = smartDetectedItems.filter((item) => item.selected && item.quantity > 0);
+    if (chosen.length === 0) return;
+
+    const toAdd: LoggedFoodItem[] = chosen.map((item, idx) => ({
+      id: `food_smart_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+      meal: mealCategory,
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      calories: Math.round(item.calories),
+      protein: Math.round(item.protein * 10) / 10,
+      carbs: Math.round(item.carbs * 10) / 10,
+      fat: Math.round(item.fat * 10) / 10,
+    }));
+
+    onAddMultipleFoods(toAdd);
+    setSmartDetectedItems([]);
+    setSmartMealText('');
+    setSmartImage(null);
+    setSmartStatus({
+      message: `${toAdd.length} ${toAdd.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${mealCategory}!`,
+      type: 'success',
+    });
   };
 
   const handleAiSearch = async () => {
@@ -552,6 +697,75 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   return (
     <section className="space-y-6">
+      {/* Faixa de Sequência Ativa + Ações Rápidas (Receitas & Lista de Compras) */}
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div className="flex items-center gap-2.5">
+            <div
+              className={`p-2 rounded-2xl border ${
+                streaks.mealCurrentStreak > 0
+                  ? 'bg-orange-500/15 border-orange-500/35 text-orange-400'
+                  : 'bg-slate-950 border-slate-800 text-slate-500'
+              }`}
+            >
+              <Flame className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-extrabold text-white tabular-nums">
+                  {streaks.mealCurrentStreak > 0
+                    ? `${streaks.mealCurrentStreak} ${streaks.mealCurrentStreak === 1 ? 'dia seguido' : 'dias seguidos'}`
+                    : 'Comece sua sequência hoje'}
+                </span>
+                {streaks.mealBestStreak >= 2 && (
+                  <span className="text-[10px] font-bold bg-slate-950 text-slate-300 border border-slate-800 px-2 py-0.5 rounded-lg tabular-nums">
+                    Recorde: {streaks.mealBestStreak}d
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-slate-400">
+                {streaks.mealTodayLogged
+                  ? 'Hoje garantido · continua contando no seu histórico'
+                  : 'Registre 1 refeição hoje para somar mais 1 dia'}
+              </p>
+            </div>
+          </div>
+
+          <div className="hidden sm:block h-8 w-px bg-slate-800" />
+
+          <div className="flex items-center gap-2 text-xs">
+            <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
+            <span className="text-slate-300 font-semibold tabular-nums">
+              Água na meta:{' '}
+              <strong className="text-sky-300">
+                {streaks.waterCurrentStreak}{' '}
+                {streaks.waterCurrentStreak === 1 ? 'dia seguido' : 'dias seguidos'}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setRecipeModalOpen(true)}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+          >
+            <ChefHat className="w-3.5 h-3.5" /> Criar Receita
+          </button>
+          <button
+            type="button"
+            onClick={() => setShoppingModalOpen(true)}
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+          >
+            <ShoppingBasket className="w-3.5 h-3.5" />
+            <span>
+              Lista de Compras{pendingShoppingCount > 0 ? ` (${pendingShoppingCount})` : ''}
+            </span>
+          </button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between">
           <div>
@@ -771,16 +985,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               if (suggestions.length === 0) return null;
 
               return (
-                <div className="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-1">
-                  <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                    <Lightbulb className="w-3.5 h-3.5" />
-                    O que falta hoje em comida simples
-                  </span>
-                  {suggestions.map((line, i) => (
-                    <p key={i} className="text-[11px] text-slate-300 leading-snug tabular-nums">
-                      • {line}
-                    </p>
-                  ))}
+                <div className="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
+                      <Lightbulb className="w-3.5 h-3.5" />
+                      O que falta hoje em comida simples
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSmartSuggestionsOpen(true)}
+                      className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-lg transition whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3 h-3" /> Completar minha meta
+                    </button>
+                  </div>
+                  <div className="space-y-0.5">
+                    {suggestions.map((line, i) => (
+                      <p key={i} className="text-[11px] text-slate-300 leading-snug tabular-nums">
+                        • {line}
+                      </p>
+                    ))}
+                  </div>
                 </div>
               );
             })()}
@@ -1025,9 +1250,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </div>
 
               {/* Seletor enxuto de modo para reduzir rolagem */}
-              <div className="grid grid-cols-3 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-slate-950 border border-slate-800 rounded-xl">
                 {[
                   { id: 'catalog' as const, label: 'Catálogo' },
+                  { id: 'smart' as const, label: 'Texto / Foto' },
                   { id: 'online' as const, label: 'Online / Código' },
                   { id: 'manual' as const, label: 'Manual' },
                 ].map((tab) => {
@@ -1048,6 +1274,155 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   );
                 })}
               </div>
+
+              {loggerMode === 'smart' && (
+                <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                      <Sparkles className="w-3.5 h-3.5" /> Texto Livre ou Foto do Prato
+                    </span>
+                    <span className="text-[11px] text-slate-400">Multi-itens</span>
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    value={smartMealText}
+                    onChange={(e) => setSmartMealText(e.target.value)}
+                    placeholder='Ex: "2 ovos mexidos, 1 pão francês com requeijão e 150 ml de café com leite"'
+                    className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none resize-none"
+                  />
+
+                  <input
+                    ref={smartPhotoInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handleSmartPhotoSelect}
+                    className="hidden"
+                  />
+
+                  {smartImage && (
+                    <div className="flex items-center justify-between gap-3 bg-slate-900 border border-slate-700 rounded-xl p-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <img
+                          src={smartImage.previewDataUrl}
+                          alt="Prévia da refeição"
+                          className="w-12 h-12 rounded-lg object-cover shrink-0 border border-slate-700"
+                        />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">Foto pronta para análise</p>
+                          <p className="text-[11px] text-slate-400">Toque em Analisar Refeição abaixo</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSmartImage(null)}
+                        aria-label="Remover foto"
+                        className="text-slate-400 hover:text-rose-400 p-1.5 rounded-lg shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                    <button
+                      type="button"
+                      disabled={smartAnalyzing}
+                      onClick={() => smartPhotoInputRef.current?.click()}
+                      className="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-sky-500/30 font-bold text-xs px-3 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>{smartImage ? 'Trocar Foto' : 'Foto da Refeição'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={smartAnalyzing}
+                      onClick={handleAnalyzeSmartMeal}
+                      className="flex-1 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>{smartAnalyzing ? 'Analisando...' : 'Analisar Refeição'}</span>
+                    </button>
+                  </div>
+
+                  {smartStatus && (
+                    <div
+                      className={`text-[11px] rounded-xl px-3 py-2 border leading-relaxed ${
+                        smartStatus.type === 'success'
+                          ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                          : smartStatus.type === 'error'
+                            ? 'bg-rose-950/60 border-rose-500/40 text-rose-200'
+                            : 'bg-sky-950/60 border-sky-500/40 text-sky-200'
+                      }`}
+                    >
+                      {smartStatus.message}
+                    </div>
+                  )}
+
+                  {smartDetectedItems.length > 0 && (
+                    <div className="space-y-2 pt-1">
+                      <span className="text-[11px] font-bold text-slate-300 block">
+                        Itens detectados (desmarque se não quiser incluir algum):
+                      </span>
+                      <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
+                        {smartDetectedItems.map((det) => (
+                          <div
+                            key={det.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border transition ${
+                              det.selected
+                                ? 'bg-slate-900 border-emerald-500/35'
+                                : 'bg-slate-900/40 border-slate-800 opacity-60'
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setSmartDetectedItems((prev) =>
+                                  prev.map((x) =>
+                                    x.id === det.id ? { ...x, selected: !x.selected } : x,
+                                  ),
+                                )
+                              }
+                              className="flex items-center gap-2 text-left min-w-0 flex-1"
+                            >
+                              <span
+                                className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                  det.selected
+                                    ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                                    : 'bg-slate-950 border-slate-700 text-transparent'
+                                }`}
+                              >
+                                <Check className="w-3 h-3" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-bold text-white truncate">{det.name}</p>
+                                <p className="text-[10px] text-slate-400 tabular-nums">
+                                  {det.quantity}
+                                  {det.unit === 'un' ? ' un.' : det.unit} · {det.calories} kcal · P:{' '}
+                                  {det.protein}g · C: {det.carbs}g · G: {det.fat}g
+                                </p>
+                              </div>
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddSmartItems}
+                        disabled={!smartDetectedItems.some((i) => i.selected)}
+                        className="w-full bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs py-3 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5"
+                      >
+                        <PlusCircle className="w-4 h-4" />
+                        <span>
+                          Adicionar {smartDetectedItems.filter((i) => i.selected).length} itens em{' '}
+                          {mealCategory}
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {loggerMode === 'catalog' && (
                 <div className="space-y-2">
@@ -1226,73 +1601,77 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               )}
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <label className="block text-xs font-semibold text-slate-300">{qtyUnitLabel}</label>
-                <div className="flex flex-wrap gap-1">
-                  {(activeTemplate.quick || [50, 100, 150]).map((val) => (
-                    <button
-                      key={val}
-                      type="button"
-                      onClick={() => setQuantity(String(val))}
-                      className="text-[11px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-2 py-1 min-h-[30px] rounded-md transition tabular-nums"
-                    >
-                      {activeTemplate.unit === 'un' ? `${val}un` : `${val}${activeTemplate.unit}`}
-                    </button>
-                  ))}
+            {loggerMode !== 'smart' && (
+              <>
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <label className="block text-xs font-semibold text-slate-300">{qtyUnitLabel}</label>
+                    <div className="flex flex-wrap gap-1">
+                      {(activeTemplate.quick || [50, 100, 150]).map((val) => (
+                        <button
+                          key={val}
+                          type="button"
+                          onClick={() => setQuantity(String(val))}
+                          className="text-[11px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-2 py-1 min-h-[30px] rounded-md transition tabular-nums"
+                        >
+                          {activeTemplate.unit === 'un' ? `${val}un` : `${val}${activeTemplate.unit}`}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 mb-2">
+                    {getHouseholdMeasures(activeTemplate.name, activeTemplate.unit).map((m) => (
+                      <button
+                        key={m.label}
+                        type="button"
+                        onClick={() => setQuantity(String(m.value))}
+                        className={`text-[11px] font-semibold px-2.5 py-1 min-h-[30px] rounded-lg border transition tabular-nums ${
+                          Number(quantity) === m.value
+                            ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                            : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    type="number"
+                    required
+                    min={0.5}
+                    max={3000}
+                    step="any"
+                    value={quantity}
+                    onChange={(e) => setQuantity(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                  />
                 </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5 mb-2">
-                {getHouseholdMeasures(activeTemplate.name, activeTemplate.unit).map((m) => (
-                  <button
-                    key={m.label}
-                    type="button"
-                    onClick={() => setQuantity(String(m.value))}
-                    className={`text-[11px] font-semibold px-2.5 py-1 min-h-[30px] rounded-lg border transition tabular-nums ${
-                      Number(quantity) === m.value
-                        ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
-                        : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
-                    }`}
-                  >
-                    {m.label}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="number"
-                required
-                min={0.5}
-                max={3000}
-                step="any"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
-              />
-            </div>
 
-            <div className="bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
-              <div>
-                <span className="text-[11px] font-bold text-slate-400 block">Cálculo Automático do Item</span>
-                <div className="flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300 tabular-nums">
-                  <span className="text-rose-400">Prot: {previewProt}g</span>
-                  <span className="text-slate-600">·</span>
-                  <span className="text-amber-400">Carb: {previewCarb}g</span>
-                  <span className="text-slate-600">·</span>
-                  <span className="text-teal-400">Gord: {previewFat}g</span>
+                <div className="bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-[11px] font-bold text-slate-400 block">Cálculo Automático do Item</span>
+                    <div className="flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300 tabular-nums">
+                      <span className="text-rose-400">Prot: {previewProt}g</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-amber-400">Carb: {previewCarb}g</span>
+                      <span className="text-slate-600">·</span>
+                      <span className="text-teal-400">Gord: {previewFat}g</span>
+                    </div>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <span className="text-2xl font-black text-emerald-400 tabular-nums">{previewKcal}</span>
+                    <span className="text-xs font-bold text-emerald-500 block leading-none">kcal</span>
+                  </div>
                 </div>
-              </div>
-              <div className="text-right shrink-0">
-                <span className="text-2xl font-black text-emerald-400 tabular-nums">{previewKcal}</span>
-                <span className="text-xs font-bold text-emerald-500 block leading-none">kcal</span>
-              </div>
-            </div>
 
-            <button
-              type="submit"
-              className="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
-            >
-              <PlusCircle className="w-4 h-4" /> Adicionar Alimento à Refeição
-            </button>
+                <button
+                  type="submit"
+                  className="w-full bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+                >
+                  <PlusCircle className="w-4 h-4" /> Adicionar Alimento à Refeição
+                </button>
+              </>
+            )}
           </form>
         </div>
 
@@ -1530,6 +1909,38 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           setQuantity(String(qty));
           scrollToFoodLogger();
         }}
+      />
+
+      <SmartMacroSuggestionsModal
+        open={smartSuggestionsOpen}
+        defaultMeal={mealCategory}
+        remKcal={calDiff}
+        remProt={targets.proteinGrams - totals.prot}
+        remCarb={targets.carbGrams - totals.carb}
+        remFat={targets.fatGrams - totals.fat}
+        catalog={fullCatalog}
+        onClose={() => setSmartSuggestionsOpen(false)}
+        onAddItems={(items) => onAddMultipleFoods(items)}
+      />
+
+      <RecipeBuilderModal
+        open={recipeModalOpen}
+        catalog={fullCatalog}
+        defaultMeal={mealCategory}
+        onClose={() => setRecipeModalOpen(false)}
+        onSaveRecipeFood={onSaveSearchedFood}
+        onLogPortionNow={onAddFood}
+      />
+
+      <ShoppingListModal
+        open={shoppingModalOpen}
+        items={shoppingList}
+        onClose={() => setShoppingModalOpen(false)}
+        onGenerateAuto={onGenerateAutoShoppingList}
+        onToggleItem={onToggleShoppingItem}
+        onAddManualItem={onAddManualShoppingItem}
+        onDeleteItem={onDeleteShoppingItem}
+        onClearChecked={onClearCheckedShoppingItems}
       />
     </section>
   );
