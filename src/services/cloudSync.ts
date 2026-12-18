@@ -61,6 +61,25 @@ import {
   normalizeParsedAppState,
   normalizeSearchText,
 } from '../utils/calculations';
+import {
+  COLLECTION_KEYS,
+  type CloudTimestamps,
+  type CollectionKey,
+  DAY_FIELD_KEYS,
+  type DayFieldKey,
+  type SyncMetaState,
+  USER_FIELD_KEYS,
+  type UserFieldKey,
+  cloneSyncMeta,
+  computeSyncDigest,
+  createEmptyCloudTimestamps,
+  createEmptyDayMeta,
+  getOrCreateDayMeta,
+  markFieldMetaConfirmedByWrite,
+  normalizeDayFieldValue,
+  readFirestoreTimestampMs,
+  recordCloudTimestampAccepted,
+} from '../utils/syncMeta';
 import { isRunningInCapacitorNative } from '../utils/notifications';
 import { listProgressPhotos, upsertProgressPhotoList } from '../utils/progressPhotosDb';
 
@@ -315,26 +334,46 @@ function sanitizeWorkout(w: WorkoutLog, idx: number): WorkoutLog | null {
   };
 }
 
-function buildDayMutablePayload(uid: string, dateId: string, day: DayData): Record<string, unknown> {
+function buildDayFieldValues(day: DayData): {
+  water: number;
+  foods: LoggedFoodItem[];
+  takenSupplements: string[];
+  workouts: WorkoutLog[];
+} {
   const foods = (Array.isArray(day.foods) ? day.foods : [])
     .slice(0, 120)
     .map((item, idx) => sanitizeLoggedFood(item, idx))
     .filter((item): item is LoggedFoodItem => Boolean(item));
-  const takenSupplements = (Array.isArray(day.takenSupplements) ? day.takenSupplements : [])
-    .slice(0, 30)
-    .map((id, idx) => sanitizeFirestoreId(id, `sup_${idx}`));
+  const takenSupplements = Array.from(
+    new Set(
+      (Array.isArray(day.takenSupplements) ? day.takenSupplements : [])
+        .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+        .slice(0, 30)
+        .map((id, idx) => sanitizeFirestoreId(id, `sup_${idx}`)),
+    ),
+  );
   const workouts = (Array.isArray(day.workouts) ? day.workouts : [])
     .slice(0, 20)
     .map((w, idx) => sanitizeWorkout(w, idx))
     .filter((w): w is WorkoutLog => Boolean(w));
 
   return {
-    ownerId: uid,
-    date: dateId,
     water: Math.round(clampNum(day.water, 0, 0, 50000)),
     foods,
     takenSupplements,
     workouts,
+  };
+}
+
+function buildDayMutablePayload(uid: string, dateId: string, day: DayData): Record<string, unknown> {
+  const fields = buildDayFieldValues(day);
+  return {
+    ownerId: uid,
+    date: dateId,
+    water: fields.water,
+    foods: fields.foods,
+    takenSupplements: fields.takenSupplements,
+    workouts: fields.workouts,
     updatedAt: serverTimestamp(),
   };
 }
@@ -440,6 +479,33 @@ function buildUserDocPayload(user: User, state: AppState, includeCreatedAt: bool
   }
 
   return payload;
+}
+
+function buildTargetedUserUpdatePayload(
+  state: AppState,
+  fields: UserFieldKey[],
+): Record<string, unknown> {
+  const patch: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  for (const field of fields) {
+    if (field === 'onboardingCompleted') {
+      patch.onboardingCompleted = Boolean(state.onboardingCompleted);
+    } else if (field === 'selectedDate') {
+      patch.selectedDate = sanitizeIsoDate(state.selectedDate);
+    } else if (field === 'profile') {
+      patch.profile = sanitizeProfileForCloud(state.profile);
+    } else if (field === 'reminder') {
+      patch.reminder = sanitizeReminderForCloud(state.reminder);
+    } else if (field === 'fasting') {
+      patch.fasting = sanitizeFastingForCloud(state.fasting);
+    } else if (field === 'waterPresets') {
+      patch.waterPresets = sanitizeWaterPresetsForCloud(state.waterPresets);
+    } else if (field === 'supplements') {
+      patch.supplements = sanitizeSupplementsForCloud(state.supplements);
+    }
+  }
+  return patch;
 }
 
 function sanitizeOptCm(val: unknown): number | undefined {
@@ -902,21 +968,107 @@ async function upsertFirestoreDocSafe(
   }
 }
 
+async function upsertDayFieldsSafe(
+  ref: ReturnType<typeof doc>,
+  uid: string,
+  dateId: string,
+  day: DayData,
+  changedFields: DayFieldKey[],
+  knownSet: Set<string>,
+): Promise<void> {
+  const cleanFull = stripUndefinedDeep(buildDayMutablePayload(uid, dateId, day));
+  const fieldValues = buildDayFieldValues(day);
+  const targetedPatch: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  for (const field of changedFields) {
+    targetedPatch[field] = fieldValues[field];
+  }
+  const cleanPatch = stripUndefinedDeep(
+    changedFields.length > 0 && changedFields.length < DAY_FIELD_KEYS.length
+      ? targetedPatch
+      : cleanFull,
+  );
+
+  if (knownSet.has(dateId)) {
+    try {
+      await updateDoc(ref, cleanPatch);
+      return;
+    } catch (error) {
+      const code = getFirebaseErrorCode(error);
+      if (code.includes('not-found')) {
+        await setDoc(ref, stripUndefinedDeep({ ...cleanFull, createdAt: serverTimestamp() }));
+        knownSet.add(dateId);
+        return;
+      }
+      if (code.includes('permission-denied') && cleanPatch !== cleanFull) {
+        // Fallback para reparar documento legado com campo irmão inválido
+        await updateDoc(ref, cleanFull);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    knownSet.add(dateId);
+    try {
+      await updateDoc(ref, cleanPatch);
+      return;
+    } catch (error) {
+      const code = getFirebaseErrorCode(error);
+      if (code.includes('permission-denied') && cleanPatch !== cleanFull) {
+        await updateDoc(ref, cleanFull);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  try {
+    await setDoc(ref, stripUndefinedDeep({ ...cleanFull, createdAt: serverTimestamp() }));
+    knownSet.add(dateId);
+  } catch (error) {
+    const code = getFirebaseErrorCode(error);
+    if (code.includes('already-exists') || code.includes('permission-denied')) {
+      const retrySnap = await getDoc(ref).catch(() => null);
+      if (retrySnap?.exists()) {
+        knownSet.add(dateId);
+        await updateDoc(ref, cleanFull);
+        return;
+      }
+    }
+    throw error;
+  }
+}
+
 async function upsertUserDocSafe(
   user: User,
   state: AppState,
   knownDocs: CloudKnownDocs,
+  changedFields: UserFieldKey[],
 ): Promise<void> {
   const userRef = doc(db, 'users', user.uid);
+  const fullUpdate = stripUndefinedDeep(buildUserDocPayload(user, state, false));
+  const patchUpdate =
+    changedFields.length > 0 && changedFields.length < USER_FIELD_KEYS.length
+      ? stripUndefinedDeep(buildTargetedUserUpdatePayload(state, changedFields))
+      : fullUpdate;
+
   if (knownDocs.userExists) {
     try {
-      await updateDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, false)));
+      await updateDoc(userRef, patchUpdate);
       return;
     } catch (error) {
       const code = getFirebaseErrorCode(error);
       if (code.includes('not-found')) {
         await setDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, true)));
         knownDocs.userExists = true;
+        return;
+      }
+      if (code.includes('permission-denied') && patchUpdate !== fullUpdate) {
+        await updateDoc(userRef, fullUpdate);
         return;
       }
       throw error;
@@ -926,7 +1078,7 @@ async function upsertUserDocSafe(
   const snap = await getDoc(userRef);
   if (snap.exists()) {
     knownDocs.userExists = true;
-    await updateDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, false)));
+    await updateDoc(userRef, patchUpdate);
     return;
   }
 
@@ -934,11 +1086,233 @@ async function upsertUserDocSafe(
   knownDocs.userExists = true;
 }
 
+export interface SyncMetaCommitCallbacks {
+  onCommitUserField?: (
+    field: UserFieldKey,
+    writtenVersion: number,
+    writtenDigest: string,
+    previousServerMs: number,
+  ) => void;
+  onCommitDayField?: (
+    dateId: string,
+    field: DayFieldKey,
+    writtenVersion: number,
+    writtenDigest: string,
+    previousServerMs: number,
+  ) => void;
+  onCommitCollection?: (
+    key: CollectionKey,
+    writtenVersion: number,
+    writtenDigest: string,
+    previousServerMs: number,
+  ) => void;
+}
+
+function mergeAppStatesWithMeta(
+  cloud: AppState,
+  cloudTimestamps: CloudTimestamps,
+  local: AppState,
+  localMeta: SyncMetaState,
+): { mergedState: AppState; nextMeta: SyncMetaState } {
+  const nextMeta = cloneSyncMeta(localMeta);
+  const mergedDays: Record<string, DayData> = { ...cloud.days };
+  const allDates = new Set<string>([...Object.keys(cloud.days), ...Object.keys(local.days)]);
+
+  for (const iso of allDates) {
+    if (!ISO_DATE_RE.test(iso)) continue;
+    const localDay = local.days[iso];
+    const cloudDay = cloud.days[iso];
+    const cloudDayMs = cloudTimestamps.daysMs[iso] || 0;
+    const localDayMeta = getOrCreateDayMeta(nextMeta, iso);
+
+    if (!cloudDay && localDay) {
+      const hasLocalMeaningful =
+        (Number(localDay.water) || 0) > 0 ||
+        (localDay.foods?.length || 0) > 0 ||
+        (localDay.takenSupplements?.length || 0) > 0 ||
+        (localDay.workouts?.length || 0) > 0;
+      const hasDirtyField = DAY_FIELD_KEYS.some((f) => localDayMeta[f].dirty);
+      if (hasLocalMeaningful || hasDirtyField) {
+        mergedDays[iso] = localDay;
+      }
+      continue;
+    }
+
+    if (cloudDay && !localDay) {
+      mergedDays[iso] = cloudDay;
+      for (const field of DAY_FIELD_KEYS) {
+        if (!localDayMeta[field].dirty) {
+          const val = normalizeDayFieldValue(cloudDay, field);
+          localDayMeta[field] = recordCloudTimestampAccepted(
+            localDayMeta[field],
+            cloudDayMs,
+            computeSyncDigest(val),
+          );
+        }
+      }
+      continue;
+    }
+
+    if (!cloudDay || !localDay) continue;
+
+    const mergedDay: DayData = {
+      water: Math.max(0, Math.round(Number(cloudDay.water) || 0)),
+      foods: Array.isArray(cloudDay.foods) ? cloudDay.foods : [],
+      takenSupplements: Array.isArray(cloudDay.takenSupplements) ? cloudDay.takenSupplements : [],
+      workouts: Array.isArray(cloudDay.workouts) ? cloudDay.workouts : [],
+    };
+
+    for (const field of DAY_FIELD_KEYS) {
+      const fieldMeta = localDayMeta[field];
+      const localVal = normalizeDayFieldValue(localDay, field);
+      const cloudVal = normalizeDayFieldValue(cloudDay, field);
+      const cloudDigest = computeSyncDigest(cloudVal);
+      const staleByExpectedMs =
+        fieldMeta.minExpectedServerMs > 0 &&
+        cloudDayMs < fieldMeta.minExpectedServerMs &&
+        (!fieldMeta.confirmedDigest || cloudDigest !== fieldMeta.confirmedDigest);
+      const localNewerWithoutServerMs =
+        staleByExpectedMs ||
+        (fieldMeta.serverUpdatedAtMs > 0 && cloudDayMs < fieldMeta.serverUpdatedAtMs);
+
+      if (fieldMeta.dirty || localNewerWithoutServerMs) {
+        // Alteração local pendente ou mais nova SEMPRE vence (inclusive desmarcar suplemento!)
+        if (field === 'water') mergedDay.water = localVal as number;
+        else if (field === 'foods') mergedDay.foods = localVal as LoggedFoodItem[];
+        else if (field === 'takenSupplements') mergedDay.takenSupplements = localVal as string[];
+        else mergedDay.workouts = localVal as WorkoutLog[];
+        continue;
+      }
+
+      if (cloudDayMs > fieldMeta.serverUpdatedAtMs) {
+        // Versão da nuvem mais nova sem pendência local -> aceita
+        if (field === 'water') mergedDay.water = cloudVal as number;
+        else if (field === 'foods') mergedDay.foods = cloudVal as LoggedFoodItem[];
+        else if (field === 'takenSupplements') mergedDay.takenSupplements = cloudVal as string[];
+        else mergedDay.workouts = cloudVal as WorkoutLog[];
+        localDayMeta[field] = recordCloudTimestampAccepted(fieldMeta, cloudDayMs, cloudDigest);
+        continue;
+      }
+
+      // Compatibilidade para dados legados sem updatedAt/pendência em nenhum dos lados:
+      // mescla de forma não destrutiva para nunca perder registros antigos.
+      if (field === 'water') {
+        mergedDay.water = Math.max(Number(cloudDay.water) || 0, Number(localDay.water) || 0);
+      } else if (field === 'foods') {
+        const foodMap = new Map<string, LoggedFoodItem>();
+        (cloudDay.foods || []).forEach((f) => foodMap.set(f.id, f));
+        (localDay.foods || []).forEach((f) => {
+          if (!foodMap.has(f.id)) foodMap.set(f.id, f);
+        });
+        mergedDay.foods = Array.from(foodMap.values());
+      } else if (field === 'workouts') {
+        const workoutMap = new Map<string, WorkoutLog>();
+        (cloudDay.workouts || []).forEach((w) => workoutMap.set(w.id, w));
+        (localDay.workouts || []).forEach((w) => {
+          if (!workoutMap.has(w.id)) workoutMap.set(w.id, w);
+        });
+        mergedDay.workouts = Array.from(workoutMap.values());
+      } else {
+        const supSet = new Set<string>([
+          ...(cloudDay.takenSupplements || []),
+          ...(localDay.takenSupplements || []),
+        ]);
+        mergedDay.takenSupplements = Array.from(supSet);
+      }
+      if (cloudDayMs > 0) {
+        localDayMeta[field] = recordCloudTimestampAccepted(fieldMeta, cloudDayMs, cloudDigest);
+      }
+    }
+
+    mergedDays[iso] = mergedDay;
+  }
+
+  // Coleções com resolução por dirty/timestamp + compatibilidade legada
+  const legacyMerged = mergeAppStates(cloud, local);
+  const pickCollection = <K extends CollectionKey>(key: K): AppState[K] => {
+    const colMeta = nextMeta.collections[key];
+    const cloudMs = cloudTimestamps.collectionsMs[key] || 0;
+    const cloudVal = cloud[key];
+    const localVal = local[key];
+
+    if (colMeta.dirty || (colMeta.serverUpdatedAtMs > 0 && cloudMs < colMeta.serverUpdatedAtMs)) {
+      return localVal;
+    }
+    if (cloudMs > colMeta.serverUpdatedAtMs) {
+      nextMeta.collections[key] = recordCloudTimestampAccepted(
+        colMeta,
+        cloudMs,
+        computeSyncDigest(cloudVal),
+      );
+      return cloudVal;
+    }
+    return legacyMerged[key];
+  };
+
+  const userMs = cloudTimestamps.userMs || 0;
+  const useCloudProfile = cloud.onboardingCompleted || !local.onboardingCompleted;
+  const pickUserField = <K extends UserFieldKey>(key: K): AppState[K] => {
+    const fMeta = nextMeta.user[key];
+    const cloudVal = cloud[key];
+    const localVal = local[key];
+
+    if (fMeta.dirty || (fMeta.serverUpdatedAtMs > 0 && userMs < fMeta.serverUpdatedAtMs)) {
+      return localVal;
+    }
+    if (userMs > fMeta.serverUpdatedAtMs) {
+      nextMeta.user[key] = recordCloudTimestampAccepted(
+        fMeta,
+        userMs,
+        computeSyncDigest(cloudVal),
+      );
+      return cloudVal;
+    }
+    if (key === 'onboardingCompleted') {
+      return (cloud.onboardingCompleted || local.onboardingCompleted) as AppState[K];
+    }
+    if (key === 'supplements') {
+      return legacyMerged.supplements as AppState[K];
+    }
+    if (key === 'fasting') {
+      return (cloud.fasting?.startedAt ? cloud.fasting : local.fasting) as AppState[K];
+    }
+    if (key === 'waterPresets') {
+      return (
+        useCloudProfile && cloud.waterPresets.length > 0
+          ? cloud.waterPresets
+          : local.waterPresets
+      ) as AppState[K];
+    }
+    return (useCloudProfile ? cloudVal : localVal) as AppState[K];
+  };
+
+  const mergedState = normalizeParsedAppState({
+    onboardingCompleted: pickUserField('onboardingCompleted'),
+    profile: pickUserField('profile'),
+    reminder: pickUserField('reminder'),
+    fasting: pickUserField('fasting'),
+    selectedDate: pickUserField('selectedDate'),
+    waterPresets: pickUserField('waterPresets'),
+    supplements: pickUserField('supplements'),
+    days: mergedDays,
+    weightLogs: pickCollection('weightLogs'),
+    bodyMeasurements: pickCollection('bodyMeasurements'),
+    customFoods: pickCollection('customFoods'),
+    favoriteMeals: pickCollection('favoriteMeals'),
+    weeklyPlan: pickCollection('weeklyPlan'),
+    shoppingList: pickCollection('shoppingList'),
+  });
+
+  return { mergedState, nextMeta };
+}
+
 export async function initializeCloudSessionForUser(
   user: User,
   localState: AppState,
+  localSyncMeta: SyncMetaState,
 ): Promise<{
   mergedState: AppState;
+  nextSyncMeta: SyncMetaState;
   knownDocs: CloudKnownDocs;
   hadCloudAccount: boolean;
   syncOutcome: CloudSyncOutcome;
@@ -962,9 +1336,39 @@ export async function initializeCloudSessionForUser(
     }
 
     if (!userSnap.exists()) {
-      const outcome = await syncStateDiffToCloudInternal(user, localState, null, knownDocs);
+      const nextSyncMeta = cloneSyncMeta(localSyncMeta);
+      const outcome = await syncStateDiffToCloudInternal(
+        user,
+        localState,
+        null,
+        knownDocs,
+        nextSyncMeta,
+        {
+          onCommitUserField: (field, ver, digest, prevMs) => {
+            nextSyncMeta.user[field] = markFieldMetaConfirmedByWrite(
+              nextSyncMeta.user[field],
+              ver,
+              digest,
+              prevMs,
+            );
+          },
+          onCommitDayField: (dateId, field, ver, digest, prevMs) => {
+            const dm = getOrCreateDayMeta(nextSyncMeta, dateId);
+            dm[field] = markFieldMetaConfirmedByWrite(dm[field], ver, digest, prevMs);
+          },
+          onCommitCollection: (key, ver, digest, prevMs) => {
+            nextSyncMeta.collections[key] = markFieldMetaConfirmedByWrite(
+              nextSyncMeta.collections[key],
+              ver,
+              digest,
+              prevMs,
+            );
+          },
+        },
+      );
       return {
         mergedState: localState,
+        nextSyncMeta,
         knownDocs,
         hadCloudAccount: false,
         syncOutcome: outcome,
@@ -972,7 +1376,9 @@ export async function initializeCloudSessionForUser(
     }
 
     knownDocs.userExists = true;
-    const userData = userSnap.data() as Partial<AppState>;
+    const rawUserData = userSnap.data() as Partial<AppState> & { updatedAt?: unknown };
+    const cloudTimestamps = createEmptyCloudTimestamps();
+    cloudTimestamps.userMs = readFirestoreTimestampMs(rawUserData.updatedAt);
 
     const safeGetCollection = async (subcollection: string) => {
       try {
@@ -1009,7 +1415,8 @@ export async function initializeCloudSessionForUser(
     const cloudDays: Record<string, DayData> = {};
     daysSnap?.forEach((docSnap) => {
       knownDocs.days.add(docSnap.id);
-      const d = docSnap.data() as Partial<DayData>;
+      const d = docSnap.data() as Partial<DayData> & { updatedAt?: unknown };
+      cloudTimestamps.daysMs[docSnap.id] = readFirestoreTimestampMs(d.updatedAt);
       cloudDays[docSnap.id] = {
         water: Math.max(0, Number(d.water) || 0),
         foods: Array.isArray(d.foods) ? d.foods : [],
@@ -1021,7 +1428,11 @@ export async function initializeCloudSessionForUser(
     const weightDocs: Array<{ date: string; weight: number; note: string; sortOrder: number }> = [];
     weightsSnap?.forEach((docSnap) => {
       knownDocs.weightLogs.add(docSnap.id);
-      const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number }>;
+      const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number; updatedAt?: unknown }>;
+      cloudTimestamps.collectionsMs.weightLogs = Math.max(
+        cloudTimestamps.collectionsMs.weightLogs,
+        readFirestoreTimestampMs(w.updatedAt),
+      );
       if (typeof w.date === 'string' && typeof w.weight === 'number') {
         weightDocs.push({
           date: w.date,
@@ -1036,7 +1447,11 @@ export async function initializeCloudSessionForUser(
     const cloudMeasurements: BodyMeasurementLog[] = [];
     measSnap?.forEach((docSnap) => {
       knownDocs.bodyMeasurements.add(docSnap.id);
-      const m = docSnap.data() as BodyMeasurementLog;
+      const m = docSnap.data() as BodyMeasurementLog & { updatedAt?: unknown };
+      cloudTimestamps.collectionsMs.bodyMeasurements = Math.max(
+        cloudTimestamps.collectionsMs.bodyMeasurements,
+        readFirestoreTimestampMs(m.updatedAt),
+      );
       if (m && typeof m.date === 'string') {
         cloudMeasurements.push({ ...m, id: docSnap.id });
       }
@@ -1045,7 +1460,11 @@ export async function initializeCloudSessionForUser(
     const cloudCustomFoods: FoodCatalogItem[] = [];
     foodsSnap?.forEach((docSnap) => {
       knownDocs.customFoods.add(docSnap.id);
-      const f = docSnap.data() as FoodCatalogItem;
+      const f = docSnap.data() as FoodCatalogItem & { updatedAt?: unknown };
+      cloudTimestamps.collectionsMs.customFoods = Math.max(
+        cloudTimestamps.collectionsMs.customFoods,
+        readFirestoreTimestampMs(f.updatedAt),
+      );
       if (f && f.name) {
         cloudCustomFoods.push(f);
       }
@@ -1054,7 +1473,11 @@ export async function initializeCloudSessionForUser(
     const cloudFavoriteMeals: FavoriteMeal[] = [];
     favsSnap?.forEach((docSnap) => {
       knownDocs.favoriteMeals.add(docSnap.id);
-      const m = docSnap.data() as FavoriteMeal;
+      const m = docSnap.data() as FavoriteMeal & { updatedAt?: unknown };
+      cloudTimestamps.collectionsMs.favoriteMeals = Math.max(
+        cloudTimestamps.collectionsMs.favoriteMeals,
+        readFirestoreTimestampMs(m.updatedAt),
+      );
       if (m && m.name && Array.isArray(m.items)) {
         cloudFavoriteMeals.push(m);
       }
@@ -1063,7 +1486,11 @@ export async function initializeCloudSessionForUser(
     const cloudShoppingItems: ShoppingListItem[] = [];
     shopSnap?.forEach((docSnap) => {
       knownDocs.shoppingItems.add(docSnap.id);
-      const s = docSnap.data() as ShoppingListItem;
+      const s = docSnap.data() as ShoppingListItem & { updatedAt?: unknown };
+      cloudTimestamps.collectionsMs.shoppingList = Math.max(
+        cloudTimestamps.collectionsMs.shoppingList,
+        readFirestoreTimestampMs(s.updatedAt),
+      );
       if (s && s.name) {
         cloudShoppingItems.push({ ...s, id: docSnap.id });
       }
@@ -1072,20 +1499,24 @@ export async function initializeCloudSessionForUser(
     const cloudWeeklyPlan: WeeklyPlanItem[] = [];
     weeklySnap?.forEach((docSnap) => {
       knownDocs.weeklyPlanItems.add(docSnap.id);
-      const w = docSnap.data() as WeeklyPlanItem;
+      const w = docSnap.data() as WeeklyPlanItem & { updatedAt?: unknown };
+      cloudTimestamps.collectionsMs.weeklyPlan = Math.max(
+        cloudTimestamps.collectionsMs.weeklyPlan,
+        readFirestoreTimestampMs(w.updatedAt),
+      );
       if (w && w.name) {
         cloudWeeklyPlan.push({ ...w, id: docSnap.id });
       }
     });
 
     const cloudState = normalizeParsedAppState({
-      onboardingCompleted: userData.onboardingCompleted,
-      profile: userData.profile,
-      reminder: userData.reminder,
-      fasting: userData.fasting,
-      selectedDate: userData.selectedDate,
-      waterPresets: userData.waterPresets,
-      supplements: userData.supplements,
+      onboardingCompleted: rawUserData.onboardingCompleted,
+      profile: rawUserData.profile,
+      reminder: rawUserData.reminder,
+      fasting: rawUserData.fasting,
+      selectedDate: rawUserData.selectedDate,
+      waterPresets: rawUserData.waterPresets,
+      supplements: rawUserData.supplements,
       days: cloudDays,
       weightLogs: weightDocs.map(({ date, weight, note }) => ({ date, weight, note })),
       bodyMeasurements: cloudMeasurements,
@@ -1095,9 +1526,9 @@ export async function initializeCloudSessionForUser(
       shoppingList: cloudShoppingItems,
     });
 
-    const mergedState = localState.onboardingCompleted
-      ? mergeAppStates(cloudState, localState)
-      : cloudState;
+    const { mergedState, nextMeta } = localState.onboardingCompleted
+      ? mergeAppStatesWithMeta(cloudState, cloudTimestamps, localState, localSyncMeta)
+      : { mergedState: cloudState, nextMeta: cloneSyncMeta(localSyncMeta) };
 
     let syncOutcome: CloudSyncOutcome = {
       syncedCount: 0,
@@ -1106,15 +1537,49 @@ export async function initializeCloudSessionForUser(
       errorMessage: null,
     };
 
+    const hasDirty =
+      USER_FIELD_KEYS.some((k) => nextMeta.user[k].dirty) ||
+      COLLECTION_KEYS.some((k) => nextMeta.collections[k].dirty) ||
+      Object.values(nextMeta.days).some((d) => DAY_FIELD_KEYS.some((f) => d[f].dirty));
+
     if (
       localState.onboardingCompleted &&
-      JSON.stringify(mergedState) !== JSON.stringify(cloudState)
+      (hasDirty || JSON.stringify(mergedState) !== JSON.stringify(cloudState))
     ) {
-      syncOutcome = await syncStateDiffToCloudInternal(user, mergedState, cloudState, knownDocs);
+      syncOutcome = await syncStateDiffToCloudInternal(
+        user,
+        mergedState,
+        cloudState,
+        knownDocs,
+        nextMeta,
+        {
+          onCommitUserField: (field, ver, digest, prevMs) => {
+            nextMeta.user[field] = markFieldMetaConfirmedByWrite(
+              nextMeta.user[field],
+              ver,
+              digest,
+              prevMs,
+            );
+          },
+          onCommitDayField: (dateId, field, ver, digest, prevMs) => {
+            const dm = getOrCreateDayMeta(nextMeta, dateId);
+            dm[field] = markFieldMetaConfirmedByWrite(dm[field], ver, digest, prevMs);
+          },
+          onCommitCollection: (key, ver, digest, prevMs) => {
+            nextMeta.collections[key] = markFieldMetaConfirmedByWrite(
+              nextMeta.collections[key],
+              ver,
+              digest,
+              prevMs,
+            );
+          },
+        },
+      );
     }
 
     return {
       mergedState,
+      nextSyncMeta: nextMeta,
       knownDocs,
       hadCloudAccount: true,
       syncOutcome,
@@ -1127,6 +1592,8 @@ async function syncStateDiffToCloudInternal(
   nextState: AppState,
   prevState: AppState | null,
   knownDocs: CloudKnownDocs,
+  syncMeta: SyncMetaState | null,
+  commitCallbacks?: SyncMetaCommitCallbacks,
 ): Promise<CloudSyncOutcome> {
   const outcome: CloudSyncOutcome = {
     syncedCount: 0,
@@ -1157,23 +1624,42 @@ async function syncStateDiffToCloudInternal(
     }
   };
 
-  // 1. User document (perfil, metas, lembretes, presets, suplementos)
-  const userNeedsWrite =
-    !knownDocs.userExists ||
-    !prevState ||
-    prevState.onboardingCompleted !== nextState.onboardingCompleted ||
-    prevState.selectedDate !== nextState.selectedDate ||
-    JSON.stringify(prevState.profile) !== JSON.stringify(nextState.profile) ||
-    JSON.stringify(prevState.reminder) !== JSON.stringify(nextState.reminder) ||
-    JSON.stringify(prevState.fasting) !== JSON.stringify(nextState.fasting) ||
-    JSON.stringify(prevState.waterPresets) !== JSON.stringify(nextState.waterPresets) ||
-    JSON.stringify(prevState.supplements) !== JSON.stringify(nextState.supplements);
-
-  if (userNeedsWrite) {
-    await recordStep(`users/${uid}`, () => upsertUserDocSafe(user, nextState, knownDocs));
+  // 1. User document (perfil, metas, lembretes, presets, suplementos) — atualização direcionada por campo
+  const changedUserFields: UserFieldKey[] = [];
+  for (const field of USER_FIELD_KEYS) {
+    const isDirty = Boolean(syncMeta?.user[field].dirty);
+    const diffed =
+      !prevState ||
+      computeSyncDigest(prevState[field]) !== computeSyncDigest(nextState[field]);
+    if (!knownDocs.userExists || isDirty || diffed) {
+      changedUserFields.push(field);
+    }
   }
 
-  // 2. Days (refeições, água, suplementos tomados, treinos)
+  if (changedUserFields.length > 0) {
+    const capturedUserFields = changedUserFields.map((field) => ({
+      field,
+      version: syncMeta?.user[field].version ?? 0,
+      digest: computeSyncDigest(nextState[field]),
+      prevServerMs: syncMeta?.user[field].serverUpdatedAtMs ?? 0,
+    }));
+
+    const ok = await recordStep(`users/${uid}`, () =>
+      upsertUserDocSafe(user, nextState, knownDocs, changedUserFields),
+    );
+    if (ok && commitCallbacks?.onCommitUserField) {
+      for (const item of capturedUserFields) {
+        commitCallbacks.onCommitUserField(
+          item.field,
+          item.version,
+          item.digest,
+          item.prevServerMs,
+        );
+      }
+    }
+  }
+
+  // 2. Days (refeições, água, suplementos tomados, treinos) — atualização direcionada por campo
   for (const existingDateId of Array.from(knownDocs.days)) {
     if (outcome.quotaExceeded) break;
     if (!nextState.days[existingDateId]) {
@@ -1190,21 +1676,54 @@ async function syncStateDiffToCloudInternal(
     if (!ISO_DATE_RE.test(dateId)) continue;
     const prevDay = prevState?.days[dateId];
     const isKnown = knownDocs.days.has(dateId);
+    const dayMeta = syncMeta?.days[dateId];
+
     const meaningful =
       (Number(nextDay.water) || 0) > 0 ||
       (nextDay.foods?.length || 0) > 0 ||
       (nextDay.takenSupplements?.length || 0) > 0 ||
       (nextDay.workouts?.length || 0) > 0;
+    const hasDirtyDayField = Boolean(
+      dayMeta && DAY_FIELD_KEYS.some((f) => dayMeta[f].dirty),
+    );
 
-    if (!isKnown && !meaningful) continue;
-    if (isKnown && prevDay && JSON.stringify(prevDay) === JSON.stringify(nextDay)) continue;
+    if (!isKnown && !meaningful && !hasDirtyDayField) continue;
+
+    const changedDayFields: DayFieldKey[] = [];
+    for (const field of DAY_FIELD_KEYS) {
+      const isFieldDirty = Boolean(dayMeta?.[field].dirty);
+      const prevDigest = computeSyncDigest(normalizeDayFieldValue(prevDay, field));
+      const nextDigest = computeSyncDigest(normalizeDayFieldValue(nextDay, field));
+      if (!isKnown || isFieldDirty || prevDigest !== nextDigest) {
+        changedDayFields.push(field);
+      }
+    }
+
+    if (changedDayFields.length === 0) continue;
+
+    const capturedDayFields = changedDayFields.map((field) => ({
+      field,
+      version: dayMeta?.[field].version ?? 0,
+      digest: computeSyncDigest(normalizeDayFieldValue(nextDay, field)),
+      prevServerMs: dayMeta?.[field].serverUpdatedAtMs ?? 0,
+    }));
 
     const dayPath = `users/${uid}/days/${dateId}`;
     const dayRef = doc(db, 'users', uid, 'days', dateId);
-    const mutable = buildDayMutablePayload(uid, dateId, nextDay);
-    await recordStep(dayPath, () =>
-      upsertFirestoreDocSafe(dayRef, mutable, knownDocs.days, dateId),
+    const ok = await recordStep(dayPath, () =>
+      upsertDayFieldsSafe(dayRef, uid, dateId, nextDay, changedDayFields, knownDocs.days),
     );
+    if (ok && commitCallbacks?.onCommitDayField) {
+      for (const item of capturedDayFields) {
+        commitCallbacks.onCommitDayField(
+          dateId,
+          item.field,
+          item.version,
+          item.digest,
+          item.prevServerMs,
+        );
+      }
+    }
   }
 
   // 3. Weight logs
@@ -1460,6 +1979,32 @@ async function syncStateDiffToCloudInternal(
     }
   }
 
+  // Confirmação por coleção quando nenhum item da coleção falhou
+  const maybeCommitCollection = (key: CollectionKey, prefix: string) => {
+    const failedInCol = outcome.failedPaths.some((p) => p.includes(`/${prefix}/`));
+    if (!failedInCol && !outcome.quotaExceeded && commitCallbacks?.onCommitCollection) {
+      const cMeta = syncMeta?.collections[key];
+      const changed =
+        Boolean(cMeta?.dirty) ||
+        !prevState ||
+        computeSyncDigest(prevState[key]) !== computeSyncDigest(nextState[key]);
+      if (changed) {
+        commitCallbacks.onCommitCollection(
+          key,
+          cMeta?.version ?? 0,
+          computeSyncDigest(nextState[key]),
+          cMeta?.serverUpdatedAtMs ?? 0,
+        );
+      }
+    }
+  };
+  maybeCommitCollection('weightLogs', 'weightLogs');
+  maybeCommitCollection('customFoods', 'customFoods');
+  maybeCommitCollection('favoriteMeals', 'favoriteMeals');
+  maybeCommitCollection('bodyMeasurements', 'bodyMeasurements');
+  maybeCommitCollection('shoppingList', 'shoppingItems');
+  maybeCommitCollection('weeklyPlan', 'weeklyPlanItems');
+
   return outcome;
 }
 
@@ -1468,15 +2013,31 @@ export async function syncStateDiffToCloud(
   nextState: AppState,
   prevState: AppState | null,
   knownDocs: CloudKnownDocs,
+  syncMeta: SyncMetaState | null = null,
+  commitCallbacks?: SyncMetaCommitCallbacks,
 ): Promise<CloudSyncOutcome> {
   return enqueueUidWrite(user.uid, () =>
-    syncStateDiffToCloudInternal(user, nextState, prevState, knownDocs),
+    syncStateDiffToCloudInternal(user, nextState, prevState, knownDocs, syncMeta, commitCallbacks),
   );
 }
 
 export interface RemotePatchCallbacks {
-  onPatchFromCloud: (updater: (prev: AppState) => AppState) => void;
   knownDocs: CloudKnownDocs;
+  onCloudUserDoc: (
+    patch: Partial<Pick<AppState, UserFieldKey>>,
+    cloudUpdatedAtMs: number,
+    fromCache: boolean,
+  ) => void;
+  onCloudDays: (
+    days: Record<string, { data: DayData; updatedAtMs: number }>,
+    fromCache: boolean,
+  ) => void;
+  onCloudCollection: <K extends CollectionKey>(
+    key: K,
+    value: AppState[K],
+    cloudUpdatedAtMs: number,
+    fromCache: boolean,
+  ) => void;
   onSyncError: (message: string) => void;
 }
 
@@ -1496,26 +2057,25 @@ export function subscribeToCloudState(
     onSnapshot(
       doc(db, 'users', uid),
       (snap) => {
-        if (snap.metadata.hasPendingWrites || !snap.exists()) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache || !snap.exists()) return;
         callbacks.knownDocs.userExists = true;
-        const data = snap.data() as Partial<AppState>;
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({
-            ...prev,
-            onboardingCompleted:
-              data.onboardingCompleted !== undefined
-                ? Boolean(data.onboardingCompleted)
-                : prev.onboardingCompleted,
-            profile: data.profile ? { ...prev.profile, ...data.profile } : prev.profile,
-            reminder: data.reminder ? { ...prev.reminder, ...data.reminder } : prev.reminder,
-            fasting: data.fasting ? { ...prev.fasting, ...data.fasting } : prev.fasting,
-            selectedDate:
-              typeof data.selectedDate === 'string' && ISO_DATE_RE.test(data.selectedDate)
-                ? data.selectedDate
-                : prev.selectedDate,
-            waterPresets: Array.isArray(data.waterPresets) ? data.waterPresets : prev.waterPresets,
-            supplements: Array.isArray(data.supplements) ? data.supplements : prev.supplements,
-          }),
+        const data = snap.data() as Partial<AppState> & { updatedAt?: unknown };
+        const patch: Partial<Pick<AppState, UserFieldKey>> = {};
+        if (data.onboardingCompleted !== undefined) {
+          patch.onboardingCompleted = Boolean(data.onboardingCompleted);
+        }
+        if (data.profile) patch.profile = data.profile;
+        if (data.reminder) patch.reminder = data.reminder;
+        if (data.fasting) patch.fasting = data.fasting;
+        if (typeof data.selectedDate === 'string' && ISO_DATE_RE.test(data.selectedDate)) {
+          patch.selectedDate = data.selectedDate;
+        }
+        if (Array.isArray(data.waterPresets)) patch.waterPresets = data.waterPresets;
+        if (Array.isArray(data.supplements)) patch.supplements = data.supplements;
+        callbacks.onCloudUserDoc(
+          patch,
+          readFirestoreTimestampMs(data.updatedAt),
+          snap.metadata.fromCache,
         );
       },
       (err) => handleSnapshotError(err, `users/${uid}`),
@@ -1526,25 +2086,23 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'days'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
-        const nextDays: Record<string, DayData> = {};
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.days.clear();
-        }
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+        const nextDays: Record<string, { data: DayData; updatedAtMs: number }> = {};
+        callbacks.knownDocs.days.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.days.add(docSnap.id);
-          const d = docSnap.data() as Partial<DayData>;
+          const d = docSnap.data() as Partial<DayData> & { updatedAt?: unknown };
           nextDays[docSnap.id] = {
-            water: Math.max(0, Number(d.water) || 0),
-            foods: Array.isArray(d.foods) ? d.foods : [],
-            takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
-            workouts: Array.isArray(d.workouts) ? d.workouts : [],
+            data: {
+              water: Math.max(0, Number(d.water) || 0),
+              foods: Array.isArray(d.foods) ? d.foods : [],
+              takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
+              workouts: Array.isArray(d.workouts) ? d.workouts : [],
+            },
+            updatedAtMs: readFirestoreTimestampMs(d.updatedAt),
           };
         });
-        callbacks.onPatchFromCloud((prev) => {
-          const merged: Record<string, DayData> = { ...prev.days, ...nextDays };
-          return normalizeParsedAppState({ ...prev, days: merged });
-        });
+        callbacks.onCloudDays(nextDays, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/days`),
     ),
@@ -1554,14 +2112,14 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'weightLogs'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const list: Array<WeightLog & { sortOrder: number }> = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.weightLogs.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.weightLogs.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.weightLogs.add(docSnap.id);
-          const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number }>;
+          const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number; updatedAt?: unknown }>;
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(w.updatedAt));
           if (typeof w.date === 'string' && typeof w.weight === 'number') {
             list.push({
               date: w.date,
@@ -1572,11 +2130,11 @@ export function subscribeToCloudState(
           }
         });
         list.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({
-            ...prev,
-            weightLogs: list.map(({ date, weight, note }) => ({ date, weight, note })),
-          }),
+        callbacks.onCloudCollection(
+          'weightLogs',
+          list.map(({ date, weight, note }) => ({ date, weight, note })),
+          maxUpdatedAtMs,
+          snap.metadata.fromCache,
         );
       },
       (err) => handleSnapshotError(err, `users/${uid}/weightLogs`),
@@ -1587,19 +2145,17 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'customFoods'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const foods: FoodCatalogItem[] = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.customFoods.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.customFoods.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.customFoods.add(docSnap.id);
-          const f = docSnap.data() as FoodCatalogItem;
+          const f = docSnap.data() as FoodCatalogItem & { updatedAt?: unknown };
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(f.updatedAt));
           if (f && f.name) foods.push(f);
         });
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({ ...prev, customFoods: foods }),
-        );
+        callbacks.onCloudCollection('customFoods', foods, maxUpdatedAtMs, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/customFoods`),
     ),
@@ -1609,19 +2165,17 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'favoriteMeals'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const meals: FavoriteMeal[] = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.favoriteMeals.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.favoriteMeals.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.favoriteMeals.add(docSnap.id);
-          const m = docSnap.data() as FavoriteMeal;
+          const m = docSnap.data() as FavoriteMeal & { updatedAt?: unknown };
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(m.updatedAt));
           if (m && m.name && Array.isArray(m.items)) meals.push(m);
         });
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({ ...prev, favoriteMeals: meals }),
-        );
+        callbacks.onCloudCollection('favoriteMeals', meals, maxUpdatedAtMs, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/favoriteMeals`),
     ),
@@ -1631,19 +2185,17 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'bodyMeasurements'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const meas: BodyMeasurementLog[] = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.bodyMeasurements.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.bodyMeasurements.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.bodyMeasurements.add(docSnap.id);
-          const m = docSnap.data() as BodyMeasurementLog;
+          const m = docSnap.data() as BodyMeasurementLog & { updatedAt?: unknown };
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(m.updatedAt));
           if (m && typeof m.date === 'string') meas.push({ ...m, id: docSnap.id });
         });
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({ ...prev, bodyMeasurements: meas }),
-        );
+        callbacks.onCloudCollection('bodyMeasurements', meas, maxUpdatedAtMs, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/bodyMeasurements`),
     ),
@@ -1653,19 +2205,17 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'shoppingItems'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const items: ShoppingListItem[] = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.shoppingItems.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.shoppingItems.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.shoppingItems.add(docSnap.id);
-          const s = docSnap.data() as ShoppingListItem;
+          const s = docSnap.data() as ShoppingListItem & { updatedAt?: unknown };
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(s.updatedAt));
           if (s && s.name) items.push({ ...s, id: docSnap.id });
         });
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({ ...prev, shoppingList: items }),
-        );
+        callbacks.onCloudCollection('shoppingList', items, maxUpdatedAtMs, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/shoppingItems`),
     ),
@@ -1675,19 +2225,17 @@ export function subscribeToCloudState(
     onSnapshot(
       query(collection(db, 'users', uid, 'weeklyPlanItems'), where('ownerId', '==', uid)),
       (snap) => {
-        if (snap.metadata.hasPendingWrites) return;
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
         const items: WeeklyPlanItem[] = [];
-        if (!snap.metadata.fromCache) {
-          callbacks.knownDocs.weeklyPlanItems.clear();
-        }
+        let maxUpdatedAtMs = 0;
+        callbacks.knownDocs.weeklyPlanItems.clear();
         snap.forEach((docSnap) => {
           callbacks.knownDocs.weeklyPlanItems.add(docSnap.id);
-          const w = docSnap.data() as WeeklyPlanItem;
+          const w = docSnap.data() as WeeklyPlanItem & { updatedAt?: unknown };
+          maxUpdatedAtMs = Math.max(maxUpdatedAtMs, readFirestoreTimestampMs(w.updatedAt));
           if (w && w.name) items.push({ ...w, id: docSnap.id });
         });
-        callbacks.onPatchFromCloud((prev) =>
-          normalizeParsedAppState({ ...prev, weeklyPlan: items }),
-        );
+        callbacks.onCloudCollection('weeklyPlan', items, maxUpdatedAtMs, snap.metadata.fromCache);
       },
       (err) => handleSnapshotError(err, `users/${uid}/weeklyPlanItems`),
     ),

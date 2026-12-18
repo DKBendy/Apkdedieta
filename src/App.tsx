@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import type { User } from 'firebase/auth';
 import { AlertBanner } from './components/AlertBanner';
@@ -17,6 +17,7 @@ import { WeightTab } from './components/WeightTab';
 import { isQuotaExceededError } from './firebase';
 import {
   type CloudKnownDocs,
+  type SyncMetaCommitCallbacks,
   createEmptyKnownDocs,
   deleteProgressPhotoFromCloud,
   formatFriendlyCloudError,
@@ -30,6 +31,25 @@ import {
   syncStateDiffToCloud,
   uploadProgressPhotoToCloud,
 } from './services/cloudSync';
+import {
+  type CollectionKey,
+  DAY_FIELD_KEYS,
+  SYNC_META_STORAGE_KEY,
+  type SyncMetaState,
+  USER_FIELD_KEYS,
+  createEmptySyncMeta,
+  getOrCreateDayMeta,
+  hasAnyDirtyScope,
+  loadSyncMeta,
+  markFieldMetaConfirmedByWrite,
+  markLocalMutationsInMeta,
+  normalizeDayFieldValue,
+  overlayDirtySyncMeta,
+  reconcileCollectionFromCloud,
+  reconcileDayFromCloud,
+  reconcileUserDocFromCloud,
+  saveSyncMeta,
+} from './utils/syncMeta';
 import type {
   AlertBannerState,
   AppState,
@@ -90,7 +110,7 @@ interface ConfirmState {
 }
 
 export default function App() {
-  const [appState, setAppState] = useState<AppState>(() => loadAppState());
+  const [appState, setRawAppState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [splashPhase, setSplashPhase] = useState<'visible' | 'fading' | 'hidden'>('visible');
   const [confirmState, setConfirmState] = useState<ConfirmState>({
@@ -135,12 +155,141 @@ export default function App() {
   const alertTimerRef = useRef<number | null>(null);
   const lastBackPressRef = useRef<number>(0);
   const appStateRef = useRef(appState);
-  appStateRef.current = appState;
+  const syncMetaRef = useRef<SyncMetaState>(loadSyncMeta());
   const knownDocsRef = useRef<CloudKnownDocs>(createEmptyKnownDocs());
   const lastSyncedStateRef = useRef<AppState | null>(null);
-  const lastSyncedJsonRef = useRef<string>('');
   const manualSignInRef = useRef(false);
   const lastSyncErrorToastAtRef = useRef<number>(0);
+  const fastSyncRequestedRef = useRef(false);
+  const retryTimerRef = useRef<number | null>(null);
+  const retryAttemptRef = useRef(0);
+  const isFlushingRef = useRef(false);
+  const flushAgainRef = useRef(false);
+  const [localMutationNonce, setLocalMutationNonce] = useState(0);
+
+  const setAppState = useCallback((updater: SetStateAction<AppState>) => {
+    const prev = appStateRef.current;
+    const next =
+      typeof updater === 'function' ? (updater as (p: AppState) => AppState)(prev) : updater;
+    if (next === prev) return;
+    const { meta: nextMeta, changedCount, touchedSupplementsOrDay } = markLocalMutationsInMeta(
+      syncMetaRef.current,
+      prev,
+      next,
+    );
+    if (changedCount > 0) {
+      syncMetaRef.current = nextMeta;
+      saveSyncMeta(nextMeta);
+      saveAppState(next);
+      retryAttemptRef.current = 0;
+      if (touchedSupplementsOrDay) {
+        fastSyncRequestedRef.current = true;
+      }
+      setLocalMutationNonce((n) => n + 1);
+    }
+    appStateRef.current = next;
+    setRawAppState(next);
+  }, []);
+
+  const overlayDirtyLocalFields = useCallback(
+    (incoming: AppState, currentLocal: AppState, meta: SyncMetaState): AppState => {
+      const next: AppState = {
+        ...incoming,
+        days: { ...incoming.days },
+      };
+      for (const key of USER_FIELD_KEYS) {
+        if (meta.user[key].dirty) {
+          (next as unknown as Record<string, unknown>)[key] = currentLocal[key];
+        }
+      }
+      for (const key of ['weightLogs', 'bodyMeasurements', 'customFoods', 'favoriteMeals', 'shoppingList', 'weeklyPlan'] as CollectionKey[]) {
+        if (meta.collections[key].dirty) {
+          (next as unknown as Record<string, unknown>)[key] = currentLocal[key];
+        }
+      }
+      for (const [dateId, dayMeta] of Object.entries(meta.days)) {
+        const localDay = currentLocal.days[dateId];
+        if (!localDay) continue;
+        const anyDirty = DAY_FIELD_KEYS.some((f) => dayMeta[f].dirty);
+        if (!anyDirty) continue;
+        const baseDay = next.days[dateId] || {
+          water: 0,
+          foods: [],
+          takenSupplements: [],
+          workouts: [],
+        };
+        const mergedDay = { ...baseDay };
+        for (const field of DAY_FIELD_KEYS) {
+          if (dayMeta[field].dirty) {
+            const val = normalizeDayFieldValue(localDay, field);
+            if (field === 'water') mergedDay.water = val as number;
+            else if (field === 'foods') mergedDay.foods = val as AppState['days'][string]['foods'];
+            else if (field === 'takenSupplements') mergedDay.takenSupplements = val as string[];
+            else mergedDay.workouts = val as AppState['days'][string]['workouts'];
+          }
+        }
+        next.days[dateId] = mergedDay;
+      }
+      return next;
+    },
+    [],
+  );
+
+  const createSyncCommitCallbacks = useCallback(
+    (): SyncMetaCommitCallbacks => ({
+      onCommitUserField: (field, writtenVersion, writtenDigest, previousServerMs) => {
+        const updated = markFieldMetaConfirmedByWrite(
+          syncMetaRef.current.user[field],
+          writtenVersion,
+          writtenDigest,
+          previousServerMs,
+        );
+        syncMetaRef.current = {
+          ...syncMetaRef.current,
+          user: { ...syncMetaRef.current.user, [field]: updated },
+        };
+        saveSyncMeta(syncMetaRef.current);
+      },
+      onCommitDayField: (dateId, field, writtenVersion, writtenDigest, previousServerMs) => {
+        const currentDayMeta = getOrCreateDayMeta(syncMetaRef.current, dateId);
+        const updated = markFieldMetaConfirmedByWrite(
+          currentDayMeta[field],
+          writtenVersion,
+          writtenDigest,
+          previousServerMs,
+        );
+        syncMetaRef.current = {
+          ...syncMetaRef.current,
+          days: {
+            ...syncMetaRef.current.days,
+            [dateId]: { ...currentDayMeta, [field]: updated },
+          },
+        };
+        saveSyncMeta(syncMetaRef.current);
+      },
+      onCommitCollection: (key, writtenVersion, writtenDigest, previousServerMs) => {
+        const updated = markFieldMetaConfirmedByWrite(
+          syncMetaRef.current.collections[key],
+          writtenVersion,
+          writtenDigest,
+          previousServerMs,
+        );
+        syncMetaRef.current = {
+          ...syncMetaRef.current,
+          collections: { ...syncMetaRef.current.collections, [key]: updated },
+        };
+        saveSyncMeta(syncMetaRef.current);
+      },
+    }),
+    [],
+  );
+
+  const clearRetryTimer = useCallback(() => {
+    if (retryTimerRef.current) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+  }, []);
 
   const formatSyncTime = () =>
     new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -213,6 +362,84 @@ export default function App() {
     return () => unsubAuth();
   }, []);
 
+  const flushPendingToCloud = useCallback(
+    async (user: User, isManual = false) => {
+      if (!user.emailVerified) return null;
+      if (isFlushingRef.current) {
+        flushAgainRef.current = true;
+        return null;
+      }
+      isFlushingRef.current = true;
+      clearRetryTimer();
+      setCloudSyncStatus('syncing');
+
+      const snapshotState = appStateRef.current;
+      const snapshotMeta = syncMetaRef.current;
+      const commitCallbacks = createSyncCommitCallbacks();
+
+      try {
+        const outcome = await syncStateDiffToCloud(
+          user,
+          snapshotState,
+          lastSyncedStateRef.current,
+          knownDocsRef.current,
+          snapshotMeta,
+          commitCallbacks,
+        );
+
+        const stillDirty = hasAnyDirtyScope(syncMetaRef.current);
+
+        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
+          if (!stillDirty) {
+            lastSyncedStateRef.current = snapshotState;
+            retryAttemptRef.current = 0;
+            setCloudSyncError(null);
+            setCloudSyncStatus('synced');
+            setCloudLastSyncedLabel(formatSyncTime());
+          } else {
+            // Usuário fez outra alteração enquanto o envio estava em voo -> reenvia já!
+            flushAgainRef.current = true;
+          }
+          return outcome;
+        }
+
+        reportNonBlockingSyncError(
+          outcome.errorMessage ||
+            'Alguns registros ficaram pendentes na nuvem, mas continuam salvos neste dispositivo.',
+          isManual,
+        );
+
+        if (!outcome.quotaExceeded && retryAttemptRef.current < 6) {
+          const delays = [3000, 8000, 20000, 45000, 45000, 45000];
+          const delayMs = delays[retryAttemptRef.current] ?? 45000;
+          retryAttemptRef.current += 1;
+          retryTimerRef.current = window.setTimeout(() => {
+            if (authSession.user && authSession.verified && hasAnyDirtyScope(syncMetaRef.current)) {
+              void flushPendingToCloud(authSession.user, false);
+            }
+          }, delayMs);
+        }
+        return outcome;
+      } catch (error) {
+        reportNonBlockingSyncError(formatFriendlyCloudError(error), isManual);
+        return null;
+      } finally {
+        isFlushingRef.current = false;
+        if (flushAgainRef.current) {
+          flushAgainRef.current = false;
+          if (hasAnyDirtyScope(syncMetaRef.current)) {
+            window.setTimeout(() => {
+              if (authSession.user && authSession.verified) {
+                void flushPendingToCloud(authSession.user, false);
+              }
+            }, 120);
+          }
+        }
+      }
+    },
+    [authSession.user, authSession.verified, clearRetryTimer, createSyncCommitCallbacks, reportNonBlockingSyncError],
+  );
+
   // Sessão e Escuta em Tempo Real no Firestore para usuário verificado
   useEffect(() => {
     let active = true;
@@ -221,6 +448,7 @@ export default function App() {
     const user = authSession.user;
 
     if (!user) {
+      clearRetryTimer();
       setFirebaseUser(null);
       setCloudSessionReady(false);
       setCloudSyncStatus('local');
@@ -228,11 +456,11 @@ export default function App() {
       setCloudLastSyncedLabel(undefined);
       knownDocsRef.current = createEmptyKnownDocs();
       lastSyncedStateRef.current = null;
-      lastSyncedJsonRef.current = '';
       return () => {};
     }
 
     if (!authSession.verified) {
+      clearRetryTimer();
       setFirebaseUser(user);
       setCloudSessionReady(false);
       setCloudSyncStatus('error');
@@ -241,7 +469,6 @@ export default function App() {
       );
       knownDocsRef.current = createEmptyKnownDocs();
       lastSyncedStateRef.current = null;
-      lastSyncedJsonRef.current = '';
       return () => {};
     }
 
@@ -250,27 +477,45 @@ export default function App() {
     setCloudSyncError(null);
     setCloudSyncStatus('connecting');
 
-    initializeCloudSessionForUser(user, appStateRef.current)
+    initializeCloudSessionForUser(user, appStateRef.current, syncMetaRef.current)
       .then((session) => {
         if (!active) return;
         knownDocsRef.current = session.knownDocs;
-        setAppState(session.mergedState);
+
+        // Se o usuário clicou em algo durante o carregamento inicial, preserva o campo sujo local
+        const liveMeta = syncMetaRef.current;
+        const resolvedState = overlayDirtyLocalFields(
+          session.mergedState,
+          appStateRef.current,
+          liveMeta,
+        );
+        const resolvedMeta = overlayDirtySyncMeta(session.nextSyncMeta, liveMeta);
+        syncMetaRef.current = resolvedMeta;
+        saveSyncMeta(resolvedMeta);
+
+        appStateRef.current = resolvedState;
+        setRawAppState(resolvedState);
         setCloudSessionReady(true);
 
         const hadPartialFailure =
           session.syncOutcome.failedPaths.length > 0 || session.syncOutcome.quotaExceeded;
+        const stillHasLocalDirty = hasAnyDirtyScope(resolvedMeta);
+
         if (hadPartialFailure) {
           lastSyncedStateRef.current = null;
-          lastSyncedJsonRef.current = '';
           reportNonBlockingSyncError(
             session.syncOutcome.errorMessage ||
               'Alguns registros ficaram pendentes na sincronização. Seus dados locais continuam salvos.',
             manualSignInRef.current,
           );
           manualSignInRef.current = false;
-        } else {
+        } else if (stillHasLocalDirty) {
           lastSyncedStateRef.current = session.mergedState;
-          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+          setCloudSyncStatus('syncing');
+          setLocalMutationNonce((n) => n + 1);
+          manualSignInRef.current = false;
+        } else {
+          lastSyncedStateRef.current = resolvedState;
           setCloudSyncError(null);
           setCloudSyncStatus('synced');
           setCloudLastSyncedLabel(formatSyncTime());
@@ -289,21 +534,118 @@ export default function App() {
 
         unsubCloud = subscribeToCloudState(user, {
           knownDocs: knownDocsRef.current,
-          onPatchFromCloud: (updater) => {
-            setAppState((prev) => {
-              const next = updater(prev);
-              const nextJson = JSON.stringify(next);
-              if (nextJson === JSON.stringify(prev)) {
-                lastSyncedJsonRef.current = nextJson;
-                return prev;
+          onCloudUserDoc: (patch, cloudUpdatedAtMs, fromCache) => {
+            const { mergedPatch, nextUserMeta, acceptedAny } = reconcileUserDocFromCloud(
+              patch,
+              syncMetaRef.current,
+              cloudUpdatedAtMs,
+              fromCache,
+            );
+            syncMetaRef.current = { ...syncMetaRef.current, user: nextUserMeta };
+            saveSyncMeta(syncMetaRef.current);
+
+            if (acceptedAny && Object.keys(mergedPatch).length > 0) {
+              const prev = appStateRef.current;
+              const next = normalizeParsedAppState({
+                ...prev,
+                ...mergedPatch,
+              });
+              if (JSON.stringify(next) !== JSON.stringify(prev)) {
+                appStateRef.current = next;
+                setRawAppState(next);
               }
-              lastSyncedJsonRef.current = nextJson;
-              lastSyncedStateRef.current = next;
-              return next;
-            });
-            setCloudSyncError(null);
-            setCloudSyncStatus('synced');
-            setCloudLastSyncedLabel(formatSyncTime());
+              if (lastSyncedStateRef.current) {
+                lastSyncedStateRef.current = {
+                  ...lastSyncedStateRef.current,
+                  ...mergedPatch,
+                };
+              }
+            }
+            if (!hasAnyDirtyScope(syncMetaRef.current)) {
+              setCloudSyncError(null);
+              setCloudSyncStatus('synced');
+              setCloudLastSyncedLabel(formatSyncTime());
+            }
+          },
+          onCloudDays: (cloudDaysMap, fromCache) => {
+            const prev = appStateRef.current;
+            let changedState = false;
+            const nextDays = { ...prev.days };
+            const nextDaysMeta = { ...syncMetaRef.current.days };
+
+            for (const [dateId, entry] of Object.entries(cloudDaysMap)) {
+              const { mergedDay, nextDayMeta, acceptedAny } = reconcileDayFromCloud(
+                prev.days[dateId],
+                entry.data,
+                syncMetaRef.current.days[dateId],
+                entry.updatedAtMs,
+                fromCache,
+              );
+              nextDaysMeta[dateId] = nextDayMeta;
+              if (acceptedAny) {
+                if (JSON.stringify(prev.days[dateId]) !== JSON.stringify(mergedDay)) {
+                  nextDays[dateId] = mergedDay;
+                  changedState = true;
+                }
+                if (lastSyncedStateRef.current) {
+                  lastSyncedStateRef.current = {
+                    ...lastSyncedStateRef.current,
+                    days: {
+                      ...lastSyncedStateRef.current.days,
+                      [dateId]: mergedDay,
+                    },
+                  };
+                }
+              }
+            }
+
+            syncMetaRef.current = { ...syncMetaRef.current, days: nextDaysMeta };
+            saveSyncMeta(syncMetaRef.current);
+
+            if (changedState) {
+              const normalized = normalizeParsedAppState({ ...prev, days: nextDays });
+              appStateRef.current = normalized;
+              setRawAppState(normalized);
+            }
+            if (!hasAnyDirtyScope(syncMetaRef.current)) {
+              setCloudSyncError(null);
+              setCloudSyncStatus('synced');
+              setCloudLastSyncedLabel(formatSyncTime());
+            }
+          },
+          onCloudCollection: (key, value, cloudUpdatedAtMs, fromCache) => {
+            const prev = appStateRef.current;
+            const { mergedValue, nextMeta, accepted } = reconcileCollectionFromCloud(
+              prev[key],
+              value,
+              syncMetaRef.current.collections[key],
+              cloudUpdatedAtMs,
+              fromCache,
+            );
+            syncMetaRef.current = {
+              ...syncMetaRef.current,
+              collections: { ...syncMetaRef.current.collections, [key]: nextMeta },
+            };
+            saveSyncMeta(syncMetaRef.current);
+
+            if (accepted) {
+              if (JSON.stringify(prev[key]) !== JSON.stringify(mergedValue)) {
+                const normalized = normalizeParsedAppState({ ...prev, [key]: mergedValue });
+                appStateRef.current = normalized;
+                setRawAppState(normalized);
+              }
+              if (lastSyncedStateRef.current) {
+                lastSyncedStateRef.current = {
+                  ...lastSyncedStateRef.current,
+                  [key]: mergedValue,
+                };
+              }
+            }
+            if (!hasAnyDirtyScope(syncMetaRef.current)) {
+              setCloudSyncError(null);
+              setCloudSyncStatus('synced');
+              setCloudLastSyncedLabel(formatSyncTime());
+            }
           },
           onSyncError: (msg) => {
             reportNonBlockingSyncError(msg, false);
@@ -333,87 +675,51 @@ export default function App() {
 
     return () => {
       active = false;
+      clearRetryTimer();
       unsubCloud?.();
       unsubPhotos?.();
     };
-  }, [authSession, showBanner, reportNonBlockingSyncError]);
+  }, [
+    authSession,
+    showBanner,
+    reportNonBlockingSyncError,
+    clearRetryTimer,
+    overlayDirtyLocalFields,
+  ]);
 
-  // Envio incremental debounced das alterações locais para o Firestore
+  // Envio incremental imediato (suplementos) ou debounced das alterações locais para o Firestore
   useEffect(() => {
     if (!firebaseUser || !cloudSessionReady || !authSession.verified) return;
-    const currentJson = JSON.stringify(appState);
-    if (currentJson === lastSyncedJsonRef.current) return;
+    if (!hasAnyDirtyScope(syncMetaRef.current)) return;
+
+    const isFast = fastSyncRequestedRef.current;
+    fastSyncRequestedRef.current = false;
+    const delayMs = isFast ? 80 : 450;
 
     const timer = window.setTimeout(() => {
-      setCloudSyncStatus('syncing');
-      syncStateDiffToCloud(
-        firebaseUser,
-        appState,
-        lastSyncedStateRef.current,
-        knownDocsRef.current,
-      )
-        .then((outcome) => {
-          if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
-            lastSyncedStateRef.current = appState;
-            lastSyncedJsonRef.current = currentJson;
-            setCloudSyncError(null);
-            setCloudSyncStatus('synced');
-            setCloudLastSyncedLabel(formatSyncTime());
-            return;
-          }
-          reportNonBlockingSyncError(
-            outcome.errorMessage ||
-              'Alguns registros ficaram pendentes na nuvem, mas continuam salvos neste dispositivo.',
-            false,
-          );
-        })
-        .catch((error) => {
-          reportNonBlockingSyncError(formatFriendlyCloudError(error), false);
-        });
-    }, 550);
+      void flushPendingToCloud(firebaseUser, false);
+    }, delayMs);
 
     return () => window.clearTimeout(timer);
-  }, [appState, firebaseUser, cloudSessionReady, authSession.verified, reportNonBlockingSyncError]);
+  }, [localMutationNonce, firebaseUser, cloudSessionReady, authSession.verified, flushPendingToCloud]);
 
   // Reconexão automática quando o dispositivo volta a ficar online
   useEffect(() => {
     const handleOnline = () => {
       if (!authSession.user || !authSession.verified) return;
+      retryAttemptRef.current = 0;
       if (!cloudSessionReady) {
         setAuthSession((prev) => ({ ...prev, nonce: prev.nonce + 1 }));
         return;
       }
-      const current = appStateRef.current;
-      const currentJson = JSON.stringify(current);
-      if (cloudSyncStatus === 'error' || currentJson !== lastSyncedJsonRef.current) {
-        setCloudSyncStatus('syncing');
-        syncStateDiffToCloud(
-          authSession.user,
-          current,
-          lastSyncedStateRef.current,
-          knownDocsRef.current,
-        )
-          .then((outcome) => {
-            if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
-              lastSyncedStateRef.current = current;
-              lastSyncedJsonRef.current = currentJson;
-              setCloudSyncError(null);
-              setCloudSyncStatus('synced');
-              setCloudLastSyncedLabel(formatSyncTime());
-            } else if (outcome.errorMessage) {
-              setCloudSyncStatus('error');
-              setCloudSyncError(outcome.errorMessage);
-            }
-          })
-          .catch(() => {
-            // Reconexão silenciosa falhou; usuário ainda pode tentar manualmente
-          });
+      if (cloudSyncStatus === 'error' || hasAnyDirtyScope(syncMetaRef.current)) {
+        void flushPendingToCloud(authSession.user, false);
       }
     };
 
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
-  }, [authSession.user, authSession.verified, cloudSessionReady, cloudSyncStatus]);
+  }, [authSession.user, authSession.verified, cloudSessionReady, cloudSyncStatus, flushPendingToCloud]);
 
   const handleGoogleSignIn = useCallback(async () => {
     setCloudAuthBusy(true);
@@ -458,31 +764,37 @@ export default function App() {
     }
 
     setCloudSyncStatus('syncing');
+    retryAttemptRef.current = 0;
+    clearRetryTimer();
     try {
-      const current = appStateRef.current;
       let outcome;
       if (!cloudSessionReady) {
-        const session = await initializeCloudSessionForUser(firebaseUser, current);
+        const session = await initializeCloudSessionForUser(
+          firebaseUser,
+          appStateRef.current,
+          syncMetaRef.current,
+        );
         knownDocsRef.current = session.knownDocs;
-        setAppState(session.mergedState);
+        const resolvedState = overlayDirtyLocalFields(
+          session.mergedState,
+          appStateRef.current,
+          syncMetaRef.current,
+        );
+        const resolvedMeta = overlayDirtySyncMeta(session.nextSyncMeta, syncMetaRef.current);
+        syncMetaRef.current = resolvedMeta;
+        saveSyncMeta(resolvedMeta);
+        appStateRef.current = resolvedState;
+        setRawAppState(resolvedState);
         setCloudSessionReady(true);
         outcome = session.syncOutcome;
-        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
-          lastSyncedStateRef.current = session.mergedState;
-          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded && !hasAnyDirtyScope(resolvedMeta)) {
+          lastSyncedStateRef.current = resolvedState;
         }
       } else {
-        outcome = await syncStateDiffToCloud(
-          firebaseUser,
-          current,
-          lastSyncedStateRef.current,
-          knownDocsRef.current,
-        );
-        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
-          lastSyncedStateRef.current = current;
-          lastSyncedJsonRef.current = JSON.stringify(current);
-        }
+        outcome = await flushPendingToCloud(firebaseUser, true);
       }
+
+      if (!outcome) return;
 
       if (outcome.failedPaths.length > 0 || outcome.quotaExceeded) {
         reportNonBlockingSyncError(
@@ -516,7 +828,15 @@ export default function App() {
         : formatFriendlyCloudError(error);
       reportNonBlockingSyncError(msg, true);
     }
-  }, [firebaseUser, cloudSessionReady, showBanner, reportNonBlockingSyncError]);
+  }, [
+    firebaseUser,
+    cloudSessionReady,
+    clearRetryTimer,
+    overlayDirtyLocalFields,
+    flushPendingToCloud,
+    showBanner,
+    reportNonBlockingSyncError,
+  ]);
 
   const handleSyncPhotoUpload = useCallback(
     async (entry: ProgressPhotoEntry) => {
@@ -1587,9 +1907,12 @@ export default function App() {
       message: 'Isso apagará seu histórico de refeições, água, pesagens e configurações salvas neste dispositivo. Deseja continuar?',
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(SYNC_META_STORAGE_KEY);
+        syncMetaRef.current = createEmptySyncMeta();
         void clearAllProgressPhotos();
         const fresh = getDefaultState();
-        setAppState(fresh);
+        appStateRef.current = fresh;
+        setRawAppState(fresh);
       },
     });
   };
