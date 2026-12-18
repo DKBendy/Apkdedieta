@@ -20,7 +20,6 @@ import {
   setDoc,
   updateDoc,
   where,
-  writeBatch,
 } from 'firebase/firestore';
 import {
   GOOGLE_WEB_CLIENT_ID,
@@ -103,6 +102,81 @@ function clampNum(val: unknown, fallback: number, min: number, max: number): num
   const n = Number(val);
   if (!Number.isFinite(n)) return fallback;
   return Math.min(max, Math.max(min, n));
+}
+
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  if (typeof val !== 'object' || val === null || Array.isArray(val)) return false;
+  const proto = Object.getPrototypeOf(val);
+  return proto === Object.prototype || proto === null;
+}
+
+export function stripUndefinedDeep<T>(value: T): T {
+  if (typeof value === 'number') {
+    return (Number.isFinite(value) ? value : 0) as T;
+  }
+  if (Array.isArray(value)) {
+    const cleaned = value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item));
+    return cleaned as unknown as T;
+  }
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v === undefined) continue;
+      out[k] = stripUndefinedDeep(v);
+    }
+    return out as T;
+  }
+  return value;
+}
+
+export function formatFriendlyCloudError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  const msg = (
+    error instanceof Error
+      ? error.message
+      : typeof error === 'object' && error !== null && 'message' in error
+        ? String((error as { message?: unknown }).message || '')
+        : String(error ?? '')
+  ).toLowerCase();
+
+  if (isQuotaExceededError(error)) {
+    return 'A cota diária gratuita do Firestore foi atingida hoje. Seus dados continuam salvos localmente.';
+  }
+  if (
+    code.includes('unavailable') ||
+    code.includes('network') ||
+    msg.includes('offline') ||
+    msg.includes('network') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('timeout')
+  ) {
+    return 'Sem conexão estável com a nuvem no momento. Seus registros locais continuam salvos e serão sincronizados quando a internet voltar.';
+  }
+  if (code.includes('unauthenticated') || msg.includes('unauthenticated')) {
+    return 'Sua sessão Google precisa ser renovada. Entre novamente na aba Perfil se quiser retomar a nuvem.';
+  }
+  if (code.includes('permission-denied') || msg.includes('permission-denied') || msg.includes('insufficient permissions')) {
+    return 'Um registro não pôde ser gravado na nuvem por validação de segurança. Os demais dados e sua cópia local permanecem protegidos.';
+  }
+  return 'Não foi possível concluir a sincronização com a nuvem agora. Seus registros continuam salvos neste dispositivo.';
+}
+
+const uidWriteQueues = new Map<string, Promise<unknown>>();
+
+function enqueueUidWrite<T>(uid: string, task: () => Promise<T>): Promise<T> {
+  const previous = uidWriteQueues.get(uid) ?? Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  const cleanup = next.then(
+    () => undefined,
+    () => undefined,
+  );
+  uidWriteQueues.set(uid, cleanup);
+  return next;
 }
 
 export function sanitizeFirestoreId(raw: string, fallbackPrefix: string): string {
@@ -768,6 +842,98 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
   });
 }
 
+export interface CloudSyncOutcome {
+  syncedCount: number;
+  failedPaths: string[];
+  quotaExceeded: boolean;
+  errorMessage: string | null;
+}
+
+function getFirebaseErrorCode(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String((error as { code?: unknown }).code || '').toLowerCase()
+    : '';
+}
+
+async function upsertFirestoreDocSafe(
+  ref: ReturnType<typeof doc>,
+  mutablePayload: Record<string, unknown>,
+  knownSet: Set<string>,
+  docId: string,
+): Promise<void> {
+  const cleanMutable = stripUndefinedDeep(mutablePayload);
+
+  if (knownSet.has(docId)) {
+    try {
+      await updateDoc(ref, cleanMutable);
+      return;
+    } catch (error) {
+      const code = getFirebaseErrorCode(error);
+      if (code.includes('not-found')) {
+        await setDoc(ref, stripUndefinedDeep({ ...cleanMutable, createdAt: serverTimestamp() }));
+        knownSet.add(docId);
+        return;
+      }
+      throw error;
+    }
+  }
+
+  const snap = await getDoc(ref);
+  if (snap.exists()) {
+    knownSet.add(docId);
+    await updateDoc(ref, cleanMutable);
+    return;
+  }
+
+  try {
+    await setDoc(ref, stripUndefinedDeep({ ...cleanMutable, createdAt: serverTimestamp() }));
+    knownSet.add(docId);
+  } catch (error) {
+    const code = getFirebaseErrorCode(error);
+    if (code.includes('already-exists') || code.includes('permission-denied')) {
+      const retrySnap = await getDoc(ref).catch(() => null);
+      if (retrySnap?.exists()) {
+        knownSet.add(docId);
+        await updateDoc(ref, cleanMutable);
+        return;
+      }
+    }
+    throw error;
+  }
+}
+
+async function upsertUserDocSafe(
+  user: User,
+  state: AppState,
+  knownDocs: CloudKnownDocs,
+): Promise<void> {
+  const userRef = doc(db, 'users', user.uid);
+  if (knownDocs.userExists) {
+    try {
+      await updateDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, false)));
+      return;
+    } catch (error) {
+      const code = getFirebaseErrorCode(error);
+      if (code.includes('not-found')) {
+        await setDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, true)));
+        knownDocs.userExists = true;
+        return;
+      }
+      throw error;
+    }
+  }
+
+  const snap = await getDoc(userRef);
+  if (snap.exists()) {
+    knownDocs.userExists = true;
+    await updateDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, false)));
+    return;
+  }
+
+  await setDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, true)));
+  knownDocs.userExists = true;
+}
+
 export async function initializeCloudSessionForUser(
   user: User,
   localState: AppState,
@@ -775,389 +941,223 @@ export async function initializeCloudSessionForUser(
   mergedState: AppState;
   knownDocs: CloudKnownDocs;
   hadCloudAccount: boolean;
+  syncOutcome: CloudSyncOutcome;
 }> {
   if (!user.emailVerified) {
-    throw new Error('Usuário sem e-mail verificado.');
+    throw new Error('Sua conta Google precisa estar com o e-mail verificado para sincronizar.');
   }
 
-  const uid = user.uid;
-  const knownDocs = createEmptyKnownDocs();
-  const userPath = `users/${uid}`;
-  const userRef = doc(db, 'users', uid);
+  return enqueueUidWrite(user.uid, async () => {
+    const uid = user.uid;
+    const knownDocs = createEmptyKnownDocs();
+    const userPath = `users/${uid}`;
+    const userRef = doc(db, 'users', uid);
 
-  let userSnap;
-  try {
-    userSnap = await getDoc(userRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, userPath);
-  }
-
-  if (!userSnap.exists()) {
-    await uploadEntireStateToCloud(user, localState, knownDocs);
-    return {
-      mergedState: localState,
-      knownDocs,
-      hadCloudAccount: false,
-    };
-  }
-
-  knownDocs.userExists = true;
-  const userData = userSnap.data() as Partial<AppState>;
-
-  const daysPath = `users/${uid}/days`;
-  const weightPath = `users/${uid}/weightLogs`;
-  const measPath = `users/${uid}/bodyMeasurements`;
-  const foodsPath = `users/${uid}/customFoods`;
-  const favPath = `users/${uid}/favoriteMeals`;
-  const shopPath = `users/${uid}/shoppingItems`;
-  const weeklyPath = `users/${uid}/weeklyPlanItems`;
-
-  let daysSnap;
-  let weightsSnap;
-  let measSnap;
-  let foodsSnap;
-  let favsSnap;
-  let shopSnap;
-  let weeklySnap;
-
-  try {
-    daysSnap = await getDocs(
-      query(collection(db, 'users', uid, 'days'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, daysPath);
-  }
-
-  try {
-    weightsSnap = await getDocs(
-      query(collection(db, 'users', uid, 'weightLogs'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, weightPath);
-  }
-
-  try {
-    measSnap = await getDocs(
-      query(collection(db, 'users', uid, 'bodyMeasurements'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, measPath);
-  }
-
-  try {
-    foodsSnap = await getDocs(
-      query(collection(db, 'users', uid, 'customFoods'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, foodsPath);
-  }
-
-  try {
-    favsSnap = await getDocs(
-      query(collection(db, 'users', uid, 'favoriteMeals'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, favPath);
-  }
-
-  try {
-    shopSnap = await getDocs(
-      query(collection(db, 'users', uid, 'shoppingItems'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, shopPath);
-  }
-
-  try {
-    weeklySnap = await getDocs(
-      query(collection(db, 'users', uid, 'weeklyPlanItems'), where('ownerId', '==', uid)),
-    );
-  } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, weeklyPath);
-  }
-
-  const cloudDays: Record<string, DayData> = {};
-  daysSnap.forEach((docSnap) => {
-    knownDocs.days.add(docSnap.id);
-    const d = docSnap.data() as Partial<DayData>;
-    cloudDays[docSnap.id] = {
-      water: Math.max(0, Number(d.water) || 0),
-      foods: Array.isArray(d.foods) ? d.foods : [],
-      takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
-      workouts: Array.isArray(d.workouts) ? d.workouts : [],
-    };
-  });
-
-  const weightDocs: Array<{ date: string; weight: number; note: string; sortOrder: number }> = [];
-  weightsSnap.forEach((docSnap) => {
-    knownDocs.weightLogs.add(docSnap.id);
-    const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number }>;
-    if (typeof w.date === 'string' && typeof w.weight === 'number') {
-      weightDocs.push({
-        date: w.date,
-        weight: w.weight,
-        note: typeof w.note === 'string' ? w.note : '',
-        sortOrder: typeof w.sortOrder === 'number' ? w.sortOrder : 0,
-      });
-    }
-  });
-  weightDocs.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
-
-  const cloudMeasurements: BodyMeasurementLog[] = [];
-  measSnap.forEach((docSnap) => {
-    knownDocs.bodyMeasurements.add(docSnap.id);
-    const m = docSnap.data() as BodyMeasurementLog;
-    if (m && typeof m.date === 'string') {
-      cloudMeasurements.push({ ...m, id: docSnap.id });
-    }
-  });
-
-  const cloudCustomFoods: FoodCatalogItem[] = [];
-  foodsSnap.forEach((docSnap) => {
-    knownDocs.customFoods.add(docSnap.id);
-    const f = docSnap.data() as FoodCatalogItem;
-    if (f && f.name) {
-      cloudCustomFoods.push(f);
-    }
-  });
-
-  const cloudFavoriteMeals: FavoriteMeal[] = [];
-  favsSnap.forEach((docSnap) => {
-    knownDocs.favoriteMeals.add(docSnap.id);
-    const m = docSnap.data() as FavoriteMeal;
-    if (m && m.name && Array.isArray(m.items)) {
-      cloudFavoriteMeals.push(m);
-    }
-  });
-
-  const cloudShoppingItems: ShoppingListItem[] = [];
-  shopSnap.forEach((docSnap) => {
-    knownDocs.shoppingItems.add(docSnap.id);
-    const s = docSnap.data() as ShoppingListItem;
-    if (s && s.name) {
-      cloudShoppingItems.push({ ...s, id: docSnap.id });
-    }
-  });
-
-  const cloudWeeklyPlan: WeeklyPlanItem[] = [];
-  weeklySnap.forEach((docSnap) => {
-    knownDocs.weeklyPlanItems.add(docSnap.id);
-    const w = docSnap.data() as WeeklyPlanItem;
-    if (w && w.name) {
-      cloudWeeklyPlan.push({ ...w, id: docSnap.id });
-    }
-  });
-
-  const cloudState = normalizeParsedAppState({
-    onboardingCompleted: userData.onboardingCompleted,
-    profile: userData.profile,
-    reminder: userData.reminder,
-    fasting: userData.fasting,
-    selectedDate: userData.selectedDate,
-    waterPresets: userData.waterPresets,
-    supplements: userData.supplements,
-    days: cloudDays,
-    weightLogs: weightDocs.map(({ date, weight, note }) => ({ date, weight, note })),
-    bodyMeasurements: cloudMeasurements,
-    customFoods: cloudCustomFoods,
-    favoriteMeals: cloudFavoriteMeals,
-    weeklyPlan: cloudWeeklyPlan,
-    shoppingList: cloudShoppingItems,
-  });
-
-  const mergedState = localState.onboardingCompleted
-    ? mergeAppStates(cloudState, localState)
-    : cloudState;
-
-  if (localState.onboardingCompleted) {
-    await syncStateDiffToCloud(user, mergedState, null, knownDocs);
-  }
-
-  return {
-    mergedState,
-    knownDocs,
-    hadCloudAccount: true,
-  };
-}
-
-async function uploadEntireStateToCloud(
-  user: User,
-  state: AppState,
-  knownDocs: CloudKnownDocs,
-): Promise<void> {
-  const uid = user.uid;
-  const ops: Array<{
-    apply: (batch: ReturnType<typeof writeBatch>) => void;
-    onSuccess: () => void;
-    path: string;
-  }> = [];
-
-  ops.push({
-    path: `users/${uid}`,
-    apply: (batch) => {
-      batch.set(doc(db, 'users', uid), buildUserDocPayload(user, state, true));
-    },
-    onSuccess: () => {
-      knownDocs.userExists = true;
-    },
-  });
-
-  for (const [dateId, day] of Object.entries(state.days)) {
-    if (!ISO_DATE_RE.test(dateId)) continue;
-    const meaningful =
-      (Number(day.water) || 0) > 0 ||
-      (day.foods?.length || 0) > 0 ||
-      (day.takenSupplements?.length || 0) > 0 ||
-      (day.workouts?.length || 0) > 0 ||
-      dateId === state.selectedDate;
-    if (!meaningful) continue;
-
-    ops.push({
-      path: `users/${uid}/days/${dateId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'days', dateId), {
-          ...buildDayMutablePayload(uid, dateId, day),
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.days.add(dateId);
-      },
-    });
-  }
-
-  for (const item of buildWeightDocEntries(state.weightLogs)) {
-    ops.push({
-      path: `users/${uid}/weightLogs/${item.docId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'weightLogs', item.docId), {
-          ownerId: uid,
-          date: item.log.date,
-          weight: item.log.weight,
-          note: item.log.note,
-          sortOrder: item.sortOrder,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.weightLogs.add(item.docId);
-      },
-    });
-  }
-
-  for (const food of state.customFoods) {
-    const foodId = sanitizeFirestoreId(food.id, 'food');
-    ops.push({
-      path: `users/${uid}/customFoods/${foodId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'customFoods', foodId), {
-          ...buildCustomFoodPayload(uid, foodId, food),
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.customFoods.add(foodId);
-      },
-    });
-  }
-
-  for (const fav of state.favoriteMeals) {
-    const mealId = sanitizeFirestoreId(fav.id, 'fav');
-    const payload = buildFavoriteMealPayload(uid, mealId, fav);
-    if (!payload) continue;
-    ops.push({
-      path: `users/${uid}/favoriteMeals/${mealId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'favoriteMeals', mealId), {
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.favoriteMeals.add(mealId);
-      },
-    });
-  }
-
-  for (const meas of state.bodyMeasurements) {
-    const entryId = sanitizeFirestoreId(meas.id, 'meas');
-    const payload = buildBodyMeasurementPayload(uid, entryId, meas);
-    if (!payload) continue;
-    ops.push({
-      path: `users/${uid}/bodyMeasurements/${entryId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'bodyMeasurements', entryId), {
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.bodyMeasurements.add(entryId);
-      },
-    });
-  }
-
-  for (const shop of state.shoppingList) {
-    const itemId = sanitizeFirestoreId(shop.id, 'shop');
-    const payload = buildShoppingItemPayload(uid, itemId, shop);
-    if (!payload) continue;
-    ops.push({
-      path: `users/${uid}/shoppingItems/${itemId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'shoppingItems', itemId), {
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.shoppingItems.add(itemId);
-      },
-    });
-  }
-
-  for (const wp of state.weeklyPlan || []) {
-    const itemId = sanitizeFirestoreId(wp.id, 'wp');
-    const payload = buildWeeklyPlanItemPayload(uid, itemId, wp);
-    if (!payload) continue;
-    ops.push({
-      path: `users/${uid}/weeklyPlanItems/${itemId}`,
-      apply: (batch) => {
-        batch.set(doc(db, 'users', uid, 'weeklyPlanItems', itemId), {
-          ...payload,
-          createdAt: serverTimestamp(),
-        });
-      },
-      onSuccess: () => {
-        knownDocs.weeklyPlanItems.add(itemId);
-      },
-    });
-  }
-
-  const CHUNK_SIZE = 350;
-  for (let i = 0; i < ops.length; i += CHUNK_SIZE) {
-    const slice = ops.slice(i, i + CHUNK_SIZE);
-    const batch = writeBatch(db);
-    slice.forEach((op) => op.apply(batch));
+    let userSnap;
     try {
-      await batch.commit();
-      slice.forEach((op) => op.onSuccess());
+      userSnap = await getDoc(userRef);
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, slice[0]?.path || `users/${uid}`);
+      console.warn(`[NutriFlow Sync] Falha ao ler ${userPath}:`, error);
+      throw new Error(formatFriendlyCloudError(error));
     }
-  }
+
+    if (!userSnap.exists()) {
+      const outcome = await syncStateDiffToCloudInternal(user, localState, null, knownDocs);
+      return {
+        mergedState: localState,
+        knownDocs,
+        hadCloudAccount: false,
+        syncOutcome: outcome,
+      };
+    }
+
+    knownDocs.userExists = true;
+    const userData = userSnap.data() as Partial<AppState>;
+
+    const safeGetCollection = async (subcollection: string) => {
+      try {
+        return await getDocs(
+          query(collection(db, 'users', uid, subcollection), where('ownerId', '==', uid)),
+        );
+      } catch (error) {
+        if (isQuotaExceededError(error)) {
+          throw new Error(formatFriendlyCloudError(error));
+        }
+        console.warn(`[NutriFlow Sync] Falha isolada ao ler users/${uid}/${subcollection}:`, error);
+        return null;
+      }
+    };
+
+    const [
+      daysSnap,
+      weightsSnap,
+      measSnap,
+      foodsSnap,
+      favsSnap,
+      shopSnap,
+      weeklySnap,
+    ] = await Promise.all([
+      safeGetCollection('days'),
+      safeGetCollection('weightLogs'),
+      safeGetCollection('bodyMeasurements'),
+      safeGetCollection('customFoods'),
+      safeGetCollection('favoriteMeals'),
+      safeGetCollection('shoppingItems'),
+      safeGetCollection('weeklyPlanItems'),
+    ]);
+
+    const cloudDays: Record<string, DayData> = {};
+    daysSnap?.forEach((docSnap) => {
+      knownDocs.days.add(docSnap.id);
+      const d = docSnap.data() as Partial<DayData>;
+      cloudDays[docSnap.id] = {
+        water: Math.max(0, Number(d.water) || 0),
+        foods: Array.isArray(d.foods) ? d.foods : [],
+        takenSupplements: Array.isArray(d.takenSupplements) ? d.takenSupplements : [],
+        workouts: Array.isArray(d.workouts) ? d.workouts : [],
+      };
+    });
+
+    const weightDocs: Array<{ date: string; weight: number; note: string; sortOrder: number }> = [];
+    weightsSnap?.forEach((docSnap) => {
+      knownDocs.weightLogs.add(docSnap.id);
+      const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number }>;
+      if (typeof w.date === 'string' && typeof w.weight === 'number') {
+        weightDocs.push({
+          date: w.date,
+          weight: w.weight,
+          note: typeof w.note === 'string' ? w.note : '',
+          sortOrder: typeof w.sortOrder === 'number' ? w.sortOrder : 0,
+        });
+      }
+    });
+    weightDocs.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder);
+
+    const cloudMeasurements: BodyMeasurementLog[] = [];
+    measSnap?.forEach((docSnap) => {
+      knownDocs.bodyMeasurements.add(docSnap.id);
+      const m = docSnap.data() as BodyMeasurementLog;
+      if (m && typeof m.date === 'string') {
+        cloudMeasurements.push({ ...m, id: docSnap.id });
+      }
+    });
+
+    const cloudCustomFoods: FoodCatalogItem[] = [];
+    foodsSnap?.forEach((docSnap) => {
+      knownDocs.customFoods.add(docSnap.id);
+      const f = docSnap.data() as FoodCatalogItem;
+      if (f && f.name) {
+        cloudCustomFoods.push(f);
+      }
+    });
+
+    const cloudFavoriteMeals: FavoriteMeal[] = [];
+    favsSnap?.forEach((docSnap) => {
+      knownDocs.favoriteMeals.add(docSnap.id);
+      const m = docSnap.data() as FavoriteMeal;
+      if (m && m.name && Array.isArray(m.items)) {
+        cloudFavoriteMeals.push(m);
+      }
+    });
+
+    const cloudShoppingItems: ShoppingListItem[] = [];
+    shopSnap?.forEach((docSnap) => {
+      knownDocs.shoppingItems.add(docSnap.id);
+      const s = docSnap.data() as ShoppingListItem;
+      if (s && s.name) {
+        cloudShoppingItems.push({ ...s, id: docSnap.id });
+      }
+    });
+
+    const cloudWeeklyPlan: WeeklyPlanItem[] = [];
+    weeklySnap?.forEach((docSnap) => {
+      knownDocs.weeklyPlanItems.add(docSnap.id);
+      const w = docSnap.data() as WeeklyPlanItem;
+      if (w && w.name) {
+        cloudWeeklyPlan.push({ ...w, id: docSnap.id });
+      }
+    });
+
+    const cloudState = normalizeParsedAppState({
+      onboardingCompleted: userData.onboardingCompleted,
+      profile: userData.profile,
+      reminder: userData.reminder,
+      fasting: userData.fasting,
+      selectedDate: userData.selectedDate,
+      waterPresets: userData.waterPresets,
+      supplements: userData.supplements,
+      days: cloudDays,
+      weightLogs: weightDocs.map(({ date, weight, note }) => ({ date, weight, note })),
+      bodyMeasurements: cloudMeasurements,
+      customFoods: cloudCustomFoods,
+      favoriteMeals: cloudFavoriteMeals,
+      weeklyPlan: cloudWeeklyPlan,
+      shoppingList: cloudShoppingItems,
+    });
+
+    const mergedState = localState.onboardingCompleted
+      ? mergeAppStates(cloudState, localState)
+      : cloudState;
+
+    let syncOutcome: CloudSyncOutcome = {
+      syncedCount: 0,
+      failedPaths: [],
+      quotaExceeded: false,
+      errorMessage: null,
+    };
+
+    if (
+      localState.onboardingCompleted &&
+      JSON.stringify(mergedState) !== JSON.stringify(cloudState)
+    ) {
+      syncOutcome = await syncStateDiffToCloudInternal(user, mergedState, cloudState, knownDocs);
+    }
+
+    return {
+      mergedState,
+      knownDocs,
+      hadCloudAccount: true,
+      syncOutcome,
+    };
+  });
 }
 
-export async function syncStateDiffToCloud(
+async function syncStateDiffToCloudInternal(
   user: User,
   nextState: AppState,
   prevState: AppState | null,
   knownDocs: CloudKnownDocs,
-): Promise<void> {
-  if (!user.emailVerified) return;
+): Promise<CloudSyncOutcome> {
+  const outcome: CloudSyncOutcome = {
+    syncedCount: 0,
+    failedPaths: [],
+    quotaExceeded: false,
+    errorMessage: null,
+  };
+
+  if (!user.emailVerified) return outcome;
   const uid = user.uid;
 
-  // 1. User document
+  const recordStep = async (path: string, fn: () => Promise<void>): Promise<boolean> => {
+    if (outcome.quotaExceeded) return false;
+    try {
+      await fn();
+      outcome.syncedCount += 1;
+      return true;
+    } catch (error) {
+      console.warn(`[NutriFlow Sync] Erro isolado em ${path}:`, error);
+      outcome.failedPaths.push(path);
+      if (isQuotaExceededError(error)) {
+        outcome.quotaExceeded = true;
+      }
+      if (!outcome.errorMessage) {
+        outcome.errorMessage = formatFriendlyCloudError(error);
+      }
+      return false;
+    }
+  };
+
+  // 1. User document (perfil, metas, lembretes, presets, suplementos)
   const userNeedsWrite =
     !knownDocs.userExists ||
     !prevState ||
@@ -1170,40 +1170,23 @@ export async function syncStateDiffToCloud(
     JSON.stringify(prevState.supplements) !== JSON.stringify(nextState.supplements);
 
   if (userNeedsWrite) {
-    const userPath = `users/${uid}`;
-    const userRef = doc(db, 'users', uid);
-    try {
-      if (!knownDocs.userExists) {
-        const batch = writeBatch(db);
-        batch.set(userRef, buildUserDocPayload(user, nextState, true));
-        await batch.commit();
-        knownDocs.userExists = true;
-      } else {
-        await updateDoc(userRef, buildUserDocPayload(user, nextState, false));
-      }
-    } catch (error) {
-      handleFirestoreError(
-        error,
-        knownDocs.userExists ? OperationType.UPDATE : OperationType.CREATE,
-        userPath,
-      );
-    }
+    await recordStep(`users/${uid}`, () => upsertUserDocSafe(user, nextState, knownDocs));
   }
 
-  // 2. Days
+  // 2. Days (refeições, água, suplementos tomados, treinos)
   for (const existingDateId of Array.from(knownDocs.days)) {
+    if (outcome.quotaExceeded) break;
     if (!nextState.days[existingDateId]) {
       const delDayPath = `users/${uid}/days/${existingDateId}`;
-      try {
+      await recordStep(delDayPath, async () => {
         await deleteDoc(doc(db, 'users', uid, 'days', existingDateId));
         knownDocs.days.delete(existingDateId);
-      } catch (error) {
-        handleFirestoreError(error, OperationType.DELETE, delDayPath);
-      }
+      });
     }
   }
 
   for (const [dateId, nextDay] of Object.entries(nextState.days)) {
+    if (outcome.quotaExceeded) break;
     if (!ISO_DATE_RE.test(dateId)) continue;
     const prevDay = prevState?.days[dateId];
     const isKnown = knownDocs.days.has(dateId);
@@ -1219,43 +1202,46 @@ export async function syncStateDiffToCloud(
     const dayPath = `users/${uid}/days/${dateId}`;
     const dayRef = doc(db, 'users', uid, 'days', dateId);
     const mutable = buildDayMutablePayload(uid, dateId, nextDay);
-    try {
-      if (!isKnown) {
-        const batch = writeBatch(db);
-        batch.set(dayRef, { ...mutable, createdAt: serverTimestamp() });
-        await batch.commit();
-        knownDocs.days.add(dateId);
-      } else {
-        await updateDoc(dayRef, mutable);
-      }
-    } catch (error) {
-      handleFirestoreError(
-        error,
-        isKnown ? OperationType.UPDATE : OperationType.CREATE,
-        dayPath,
-      );
-    }
+    await recordStep(dayPath, () =>
+      upsertFirestoreDocSafe(dayRef, mutable, knownDocs.days, dateId),
+    );
   }
 
   // 3. Weight logs
-  if (!prevState || JSON.stringify(prevState.weightLogs) !== JSON.stringify(nextState.weightLogs)) {
+  if (
+    !outcome.quotaExceeded &&
+    (!prevState || JSON.stringify(prevState.weightLogs) !== JSON.stringify(nextState.weightLogs))
+  ) {
     const entries = buildWeightDocEntries(nextState.weightLogs);
+    const prevEntriesMap = new Map(
+      (prevState ? buildWeightDocEntries(prevState.weightLogs) : []).map((e) => [e.docId, e]),
+    );
     const desiredIds = new Set(entries.map((e) => e.docId));
 
     for (const existingId of Array.from(knownDocs.weightLogs)) {
+      if (outcome.quotaExceeded) break;
       if (!desiredIds.has(existingId)) {
         const delPath = `users/${uid}/weightLogs/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'weightLogs', existingId));
           knownDocs.weightLogs.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const entry of entries) {
+      if (outcome.quotaExceeded) break;
       const isKnown = knownDocs.weightLogs.has(entry.docId);
+      const prevEntry = prevEntriesMap.get(entry.docId);
+      if (
+        isKnown &&
+        prevEntry &&
+        prevEntry.sortOrder === entry.sortOrder &&
+        JSON.stringify(prevEntry.log) === JSON.stringify(entry.log)
+      ) {
+        continue;
+      }
+
       const docPath = `users/${uid}/weightLogs/${entry.docId}`;
       const ref = doc(db, 'users', uid, 'weightLogs', entry.docId);
       const mutable = {
@@ -1266,27 +1252,17 @@ export async function syncStateDiffToCloud(
         sortOrder: entry.sortOrder,
         updatedAt: serverTimestamp(),
       };
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.weightLogs.add(entry.docId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.weightLogs, entry.docId),
+      );
     }
   }
 
   // 4. Custom foods
-  if (!prevState || JSON.stringify(prevState.customFoods) !== JSON.stringify(nextState.customFoods)) {
+  if (
+    !outcome.quotaExceeded &&
+    (!prevState || JSON.stringify(prevState.customFoods) !== JSON.stringify(nextState.customFoods))
+  ) {
     const foodMap = new Map<string, FoodCatalogItem>();
     nextState.customFoods.forEach((f) => {
       const fid = sanitizeFirestoreId(f.id, 'food');
@@ -1294,18 +1270,18 @@ export async function syncStateDiffToCloud(
     });
 
     for (const existingId of Array.from(knownDocs.customFoods)) {
+      if (outcome.quotaExceeded) break;
       if (!foodMap.has(existingId)) {
         const delPath = `users/${uid}/customFoods/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'customFoods', existingId));
           knownDocs.customFoods.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const [foodId, food] of foodMap.entries()) {
+      if (outcome.quotaExceeded) break;
       const prevFood = prevState?.customFoods.find(
         (p) => sanitizeFirestoreId(p.id, 'food') === foodId,
       );
@@ -1315,29 +1291,16 @@ export async function syncStateDiffToCloud(
       const docPath = `users/${uid}/customFoods/${foodId}`;
       const ref = doc(db, 'users', uid, 'customFoods', foodId);
       const mutable = buildCustomFoodPayload(uid, foodId, food);
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.customFoods.add(foodId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.customFoods, foodId),
+      );
     }
   }
 
   // 5. Favorite meals
   if (
-    !prevState ||
-    JSON.stringify(prevState.favoriteMeals) !== JSON.stringify(nextState.favoriteMeals)
+    !outcome.quotaExceeded &&
+    (!prevState || JSON.stringify(prevState.favoriteMeals) !== JSON.stringify(nextState.favoriteMeals))
   ) {
     const mealMap = new Map<string, FavoriteMeal>();
     nextState.favoriteMeals.forEach((m) => {
@@ -1348,18 +1311,18 @@ export async function syncStateDiffToCloud(
     });
 
     for (const existingId of Array.from(knownDocs.favoriteMeals)) {
+      if (outcome.quotaExceeded) break;
       if (!mealMap.has(existingId)) {
         const delPath = `users/${uid}/favoriteMeals/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'favoriteMeals', existingId));
           knownDocs.favoriteMeals.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const [mealId, fav] of mealMap.entries()) {
+      if (outcome.quotaExceeded) break;
       const prevMeal = prevState?.favoriteMeals.find(
         (p) => sanitizeFirestoreId(p.id, 'fav') === mealId,
       );
@@ -1370,29 +1333,17 @@ export async function syncStateDiffToCloud(
       if (!mutable) continue;
       const docPath = `users/${uid}/favoriteMeals/${mealId}`;
       const ref = doc(db, 'users', uid, 'favoriteMeals', mealId);
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.favoriteMeals.add(mealId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.favoriteMeals, mealId),
+      );
     }
   }
 
   // 6. Body measurements
   if (
-    !prevState ||
-    JSON.stringify(prevState.bodyMeasurements) !== JSON.stringify(nextState.bodyMeasurements)
+    !outcome.quotaExceeded &&
+    (!prevState ||
+      JSON.stringify(prevState.bodyMeasurements) !== JSON.stringify(nextState.bodyMeasurements))
   ) {
     const measMap = new Map<string, BodyMeasurementLog>();
     nextState.bodyMeasurements.forEach((m) => {
@@ -1401,18 +1352,18 @@ export async function syncStateDiffToCloud(
     });
 
     for (const existingId of Array.from(knownDocs.bodyMeasurements)) {
+      if (outcome.quotaExceeded) break;
       if (!measMap.has(existingId)) {
         const delPath = `users/${uid}/bodyMeasurements/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'bodyMeasurements', existingId));
           knownDocs.bodyMeasurements.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const [entryId, meas] of measMap.entries()) {
+      if (outcome.quotaExceeded) break;
       const prevMeas = prevState?.bodyMeasurements.find(
         (p) => sanitizeFirestoreId(p.id, 'meas') === entryId,
       );
@@ -1423,29 +1374,16 @@ export async function syncStateDiffToCloud(
       if (!mutable) continue;
       const docPath = `users/${uid}/bodyMeasurements/${entryId}`;
       const ref = doc(db, 'users', uid, 'bodyMeasurements', entryId);
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.bodyMeasurements.add(entryId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.bodyMeasurements, entryId),
+      );
     }
   }
 
-  // 7. Shopping list items
+  // 7. Legacy shopping list items (apenas sincroniza se houver alteração real)
   if (
-    !prevState ||
-    JSON.stringify(prevState.shoppingList) !== JSON.stringify(nextState.shoppingList)
+    !outcome.quotaExceeded &&
+    (!prevState || JSON.stringify(prevState.shoppingList) !== JSON.stringify(nextState.shoppingList))
   ) {
     const shopMap = new Map<string, ShoppingListItem>();
     nextState.shoppingList.slice(0, 120).forEach((item) => {
@@ -1454,18 +1392,18 @@ export async function syncStateDiffToCloud(
     });
 
     for (const existingId of Array.from(knownDocs.shoppingItems)) {
+      if (outcome.quotaExceeded) break;
       if (!shopMap.has(existingId)) {
         const delPath = `users/${uid}/shoppingItems/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'shoppingItems', existingId));
           knownDocs.shoppingItems.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const [itemId, item] of shopMap.entries()) {
+      if (outcome.quotaExceeded) break;
       const prevItem = prevState?.shoppingList.find(
         (p) => sanitizeFirestoreId(p.id, 'shop') === itemId,
       );
@@ -1476,29 +1414,16 @@ export async function syncStateDiffToCloud(
       if (!mutable) continue;
       const docPath = `users/${uid}/shoppingItems/${itemId}`;
       const ref = doc(db, 'users', uid, 'shoppingItems', itemId);
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.shoppingItems.add(itemId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.shoppingItems, itemId),
+      );
     }
   }
 
-  // 8. Weekly plan items
+  // 8. Legacy weekly plan items (apenas sincroniza se houver alteração real)
   if (
-    !prevState ||
-    JSON.stringify(prevState.weeklyPlan) !== JSON.stringify(nextState.weeklyPlan)
+    !outcome.quotaExceeded &&
+    (!prevState || JSON.stringify(prevState.weeklyPlan) !== JSON.stringify(nextState.weeklyPlan))
   ) {
     const wpMap = new Map<string, WeeklyPlanItem>();
     (nextState.weeklyPlan || []).slice(0, 200).forEach((item) => {
@@ -1507,18 +1432,18 @@ export async function syncStateDiffToCloud(
     });
 
     for (const existingId of Array.from(knownDocs.weeklyPlanItems)) {
+      if (outcome.quotaExceeded) break;
       if (!wpMap.has(existingId)) {
         const delPath = `users/${uid}/weeklyPlanItems/${existingId}`;
-        try {
+        await recordStep(delPath, async () => {
           await deleteDoc(doc(db, 'users', uid, 'weeklyPlanItems', existingId));
           knownDocs.weeklyPlanItems.delete(existingId);
-        } catch (error) {
-          handleFirestoreError(error, OperationType.DELETE, delPath);
-        }
+        });
       }
     }
 
     for (const [itemId, wpItem] of wpMap.entries()) {
+      if (outcome.quotaExceeded) break;
       const prevWp = prevState?.weeklyPlan.find(
         (p) => sanitizeFirestoreId(p.id, 'wp') === itemId,
       );
@@ -1529,24 +1454,24 @@ export async function syncStateDiffToCloud(
       if (!mutable) continue;
       const docPath = `users/${uid}/weeklyPlanItems/${itemId}`;
       const ref = doc(db, 'users', uid, 'weeklyPlanItems', itemId);
-      try {
-        if (!isKnown) {
-          const batch = writeBatch(db);
-          batch.set(ref, { ...mutable, createdAt: serverTimestamp() });
-          await batch.commit();
-          knownDocs.weeklyPlanItems.add(itemId);
-        } else {
-          await updateDoc(ref, mutable);
-        }
-      } catch (error) {
-        handleFirestoreError(
-          error,
-          isKnown ? OperationType.UPDATE : OperationType.CREATE,
-          docPath,
-        );
-      }
+      await recordStep(docPath, () =>
+        upsertFirestoreDocSafe(ref, mutable, knownDocs.weeklyPlanItems, itemId),
+      );
     }
   }
+
+  return outcome;
+}
+
+export async function syncStateDiffToCloud(
+  user: User,
+  nextState: AppState,
+  prevState: AppState | null,
+  knownDocs: CloudKnownDocs,
+): Promise<CloudSyncOutcome> {
+  return enqueueUidWrite(user.uid, () =>
+    syncStateDiffToCloudInternal(user, nextState, prevState, knownDocs),
+  );
 }
 
 export interface RemotePatchCallbacks {
@@ -1562,14 +1487,9 @@ export function subscribeToCloudState(
   const uid = user.uid;
   const unsubscribers: Unsubscribe[] = [];
 
-  const handleSnapshotError = (err: unknown, op: OperationType, path: string) => {
-    if (isQuotaExceededError(err)) {
-      callbacks.onSyncError(
-        'Cota gratuita diária do Firestore excedida. O sincronismo será retomado amanhã.',
-      );
-      return;
-    }
-    handleFirestoreError(err, op, path);
+  const handleSnapshotError = (err: unknown, path: string) => {
+    console.warn(`[NutriFlow Sync] Listener em ${path} falhou:`, err);
+    callbacks.onSyncError(formatFriendlyCloudError(err));
   };
 
   unsubscribers.push(
@@ -1598,7 +1518,7 @@ export function subscribeToCloudState(
           }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.GET, `users/${uid}`),
+      (err) => handleSnapshotError(err, `users/${uid}`),
     ),
   );
 
@@ -1608,7 +1528,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const nextDays: Record<string, DayData> = {};
-        callbacks.knownDocs.days.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.days.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.days.add(docSnap.id);
           const d = docSnap.data() as Partial<DayData>;
@@ -1624,7 +1546,7 @@ export function subscribeToCloudState(
           return normalizeParsedAppState({ ...prev, days: merged });
         });
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/days`),
+      (err) => handleSnapshotError(err, `users/${uid}/days`),
     ),
   );
 
@@ -1634,7 +1556,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const list: Array<WeightLog & { sortOrder: number }> = [];
-        callbacks.knownDocs.weightLogs.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.weightLogs.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.weightLogs.add(docSnap.id);
           const w = docSnap.data() as Partial<WeightLog & { sortOrder?: number }>;
@@ -1655,7 +1579,7 @@ export function subscribeToCloudState(
           }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/weightLogs`),
+      (err) => handleSnapshotError(err, `users/${uid}/weightLogs`),
     ),
   );
 
@@ -1665,7 +1589,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const foods: FoodCatalogItem[] = [];
-        callbacks.knownDocs.customFoods.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.customFoods.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.customFoods.add(docSnap.id);
           const f = docSnap.data() as FoodCatalogItem;
@@ -1675,7 +1601,7 @@ export function subscribeToCloudState(
           normalizeParsedAppState({ ...prev, customFoods: foods }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/customFoods`),
+      (err) => handleSnapshotError(err, `users/${uid}/customFoods`),
     ),
   );
 
@@ -1685,7 +1611,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const meals: FavoriteMeal[] = [];
-        callbacks.knownDocs.favoriteMeals.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.favoriteMeals.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.favoriteMeals.add(docSnap.id);
           const m = docSnap.data() as FavoriteMeal;
@@ -1695,7 +1623,7 @@ export function subscribeToCloudState(
           normalizeParsedAppState({ ...prev, favoriteMeals: meals }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/favoriteMeals`),
+      (err) => handleSnapshotError(err, `users/${uid}/favoriteMeals`),
     ),
   );
 
@@ -1705,7 +1633,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const meas: BodyMeasurementLog[] = [];
-        callbacks.knownDocs.bodyMeasurements.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.bodyMeasurements.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.bodyMeasurements.add(docSnap.id);
           const m = docSnap.data() as BodyMeasurementLog;
@@ -1715,7 +1645,7 @@ export function subscribeToCloudState(
           normalizeParsedAppState({ ...prev, bodyMeasurements: meas }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/bodyMeasurements`),
+      (err) => handleSnapshotError(err, `users/${uid}/bodyMeasurements`),
     ),
   );
 
@@ -1725,7 +1655,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const items: ShoppingListItem[] = [];
-        callbacks.knownDocs.shoppingItems.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.shoppingItems.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.shoppingItems.add(docSnap.id);
           const s = docSnap.data() as ShoppingListItem;
@@ -1735,7 +1667,7 @@ export function subscribeToCloudState(
           normalizeParsedAppState({ ...prev, shoppingList: items }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/shoppingItems`),
+      (err) => handleSnapshotError(err, `users/${uid}/shoppingItems`),
     ),
   );
 
@@ -1745,7 +1677,9 @@ export function subscribeToCloudState(
       (snap) => {
         if (snap.metadata.hasPendingWrites) return;
         const items: WeeklyPlanItem[] = [];
-        callbacks.knownDocs.weeklyPlanItems.clear();
+        if (!snap.metadata.fromCache) {
+          callbacks.knownDocs.weeklyPlanItems.clear();
+        }
         snap.forEach((docSnap) => {
           callbacks.knownDocs.weeklyPlanItems.add(docSnap.id);
           const w = docSnap.data() as WeeklyPlanItem;
@@ -1755,7 +1689,7 @@ export function subscribeToCloudState(
           normalizeParsedAppState({ ...prev, weeklyPlan: items }),
         );
       },
-      (err) => handleSnapshotError(err, OperationType.LIST, `users/${uid}/weeklyPlanItems`),
+      (err) => handleSnapshotError(err, `users/${uid}/weeklyPlanItems`),
     ),
   );
 
@@ -1819,19 +1753,26 @@ export async function uploadProgressPhotoToCloud(
   try {
     const existingSnap = await getDoc(photoRef);
     if (existingSnap.exists()) {
-      await updateDoc(photoRef, {
-        ...basePayload,
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(
+        photoRef,
+        stripUndefinedDeep({
+          ...basePayload,
+          updatedAt: serverTimestamp(),
+        }),
+      );
     } else {
-      await setDoc(photoRef, {
-        ...basePayload,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(
+        photoRef,
+        stripUndefinedDeep({
+          ...basePayload,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }),
+      );
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/progressPhotos/${photoId}`);
+    console.warn(`[NutriFlow Sync] Erro ao enviar foto ${photoId}:`, error);
+    throw new Error(formatFriendlyCloudError(error));
   }
 }
 

@@ -51,12 +51,12 @@ export class ErrorBoundary extends React.Component<
             <AlertTriangle className="w-6 h-6" />
           </div>
           <h1 className="text-lg font-extrabold text-white">
-            {quotaHit ? 'Limite diário do banco atingido' : 'Algo deu errado na sincronização'}
+            {quotaHit ? 'Limite diário do banco atingido' : 'Algo inesperado aconteceu na tela'}
           </h1>
           <p className="text-xs text-slate-300 leading-relaxed">
             {quotaHit
               ? 'A cota gratuita diária do Firestore foi excedida. Ela é redefinida automaticamente no dia seguinte, ou você pode ajustar o plano no Firebase Console.'
-              : 'Seus registros locais continuam salvos neste dispositivo. Recarregue o aplicativo para continuar.'}
+              : 'Seus registros locais continuam salvos com segurança neste dispositivo. Você pode tentar continuar ou recarregar o aplicativo.'}
           </p>
           {readQuotaHit && (
             <a
@@ -69,6 +69,13 @@ export class ErrorBoundary extends React.Component<
             </a>
           )}
           <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={() => this.setState({ hasError: false, errorMessage: '' })}
+              className="flex-1 inline-flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition"
+            >
+              <span>Tentar continuar</span>
+            </button>
             <button
               type="button"
               onClick={() => window.location.reload()}

@@ -204,38 +204,83 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
     'natacao',
     'outro',
   ]);
+  const validMeals = new Set<MealCategory>(['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']);
+  const validUnits = new Set<FoodUnit>(['g', 'un', 'ml']);
+  const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+  const validIdRe = /^[a-zA-Z0-9_\-]+$/;
+  const safeId = (rawId: unknown, fallback: string): string => {
+    if (typeof rawId === 'string') {
+      const cleaned = rawId.trim().replace(/[^a-zA-Z0-9_\-]/g, '_').slice(0, 128);
+      if (cleaned && validIdRe.test(cleaned)) return cleaned;
+    }
+    return fallback;
+  };
+  const clampNumber = (val: unknown, fallback: number, min: number, max: number): number => {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return fallback;
+    return Math.min(max, Math.max(min, n));
+  };
 
   const mergedDays: Record<string, AppState['days'][string]> = {};
   if (parsed.days && typeof parsed.days === 'object') {
     for (const [k, v] of Object.entries(parsed.days)) {
-      if (v && typeof v === 'object') {
-        const workouts: WorkoutLog[] = Array.isArray(v.workouts)
-          ? v.workouts
-              .filter((w): w is WorkoutLog => Boolean(w && typeof w === 'object' && typeof w.name === 'string' && w.name.trim()))
-              .slice(0, 20)
-              .map((w, idx) => ({
-                id: typeof w.id === 'string' && w.id ? w.id : `wkt_${k}_${idx}`,
-                name: w.name.trim().slice(0, 80),
-                category: validWorkoutCats.has(w.category) ? w.category : 'outro',
-                durationMin: Math.max(1, Math.min(600, Math.round(Number(w.durationMin) || 30))),
-                caloriesBurned: Math.max(0, Math.min(5000, Math.round(Number(w.caloriesBurned) || 0))),
-              }))
-          : [];
-        mergedDays[k] = {
-          water: Math.max(0, Number(v.water) || 0),
-          foods: Array.isArray(v.foods)
-            ? v.foods.map((f) => {
-                if (!f || typeof f !== 'object') return f;
-                const rawTime = typeof f.time === 'string' && /^\d{2}:\d{2}$/.test(f.time.trim()) ? f.time.trim() : undefined;
-                return rawTime ? { ...f, time: rawTime } : { ...f, time: undefined };
-              })
-            : [],
-          takenSupplements: Array.isArray(v.takenSupplements)
-            ? v.takenSupplements.filter((id): id is string => typeof id === 'string')
-            : [],
-          workouts,
-        };
-      }
+      if (!isoDateRe.test(k) || !v || typeof v !== 'object') continue;
+      const workouts: WorkoutLog[] = Array.isArray(v.workouts)
+        ? v.workouts
+            .filter((w): w is WorkoutLog => Boolean(w && typeof w === 'object' && typeof w.name === 'string' && w.name.trim()))
+            .slice(0, 20)
+            .map((w, idx) => ({
+              id: safeId(w.id, `wkt_${k}_${idx}`),
+              name: w.name.trim().slice(0, 80),
+              category: validWorkoutCats.has(w.category) ? w.category : 'outro',
+              durationMin: Math.round(clampNumber(w.durationMin, 30, 1, 600)),
+              caloriesBurned: Math.round(clampNumber(w.caloriesBurned, 0, 0, 5000)),
+            }))
+        : [];
+
+      const foods = Array.isArray(v.foods)
+        ? v.foods
+            .filter((f) => Boolean(f && typeof f === 'object' && typeof f.name === 'string' && f.name.trim()))
+            .slice(0, 120)
+            .map((f, idx) => {
+              const rawTime =
+                typeof f.time === 'string' && /^\d{2}:\d{2}$/.test(f.time.trim())
+                  ? f.time.trim()
+                  : undefined;
+              const entry: AppState['days'][string]['foods'][number] = {
+                id: typeof f.id === 'string' && f.id.trim() ? f.id.trim().slice(0, 128) : `food_${k}_${idx}`,
+                meal: validMeals.has(f.meal) ? f.meal : 'Lanches',
+                name: f.name.trim().slice(0, 140),
+                quantity: Math.round(clampNumber(f.quantity, 1, 0.01, 10000) * 100) / 100,
+                unit: validUnits.has(f.unit) ? f.unit : 'g',
+                calories: Math.round(clampNumber(f.calories, 0, 0, 20000)),
+                protein: Math.round(clampNumber(f.protein, 0, 0, 2000) * 10) / 10,
+                carbs: Math.round(clampNumber(f.carbs, 0, 0, 2000) * 10) / 10,
+                fat: Math.round(clampNumber(f.fat, 0, 0, 2000) * 10) / 10,
+              };
+              if (rawTime) {
+                entry.time = rawTime;
+              }
+              return entry;
+            })
+        : [];
+
+      const takenSupplements = Array.isArray(v.takenSupplements)
+        ? Array.from(
+            new Set(
+              v.takenSupplements
+                .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+                .map((id, idx) => safeId(id, `sup_${idx}`)),
+            ),
+          ).slice(0, 30)
+        : [];
+
+      mergedDays[k] = {
+        water: Math.round(clampNumber(v.water, 0, 0, 50000)),
+        foods,
+        takenSupplements,
+        workouts,
+      };
     }
   }
   if (!mergedDays[def.selectedDate]) {
@@ -244,19 +289,26 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
 
   const rawTargetWeight = Number(parsed.profile?.targetWeight);
   const targetWeight =
-    Number.isFinite(rawTargetWeight) && rawTargetWeight >= 25 && rawTargetWeight <= 350
+    Number.isFinite(rawTargetWeight) && rawTargetWeight >= 20 && rawTargetWeight <= 400
       ? Math.round(rawTargetWeight * 10) / 10
       : undefined;
 
   const normalizedSupplements: SupplementItem[] = Array.isArray(parsed.supplements)
     ? parsed.supplements
         .filter((s): s is SupplementItem => Boolean(s && typeof s === 'object' && typeof s.name === 'string' && s.name.trim()))
-        .map((s) => ({
-          id: typeof s.id === 'string' && s.id ? s.id : `sup_${Math.random().toString(36).slice(2, 7)}`,
-          name: s.name.trim().slice(0, 40),
-          dose: typeof s.dose === 'string' ? s.dose.trim().slice(0, 30) : '',
-          timeHint: typeof s.timeHint === 'string' ? s.timeHint.trim().slice(0, 24) : '',
-        }))
+        .slice(0, 30)
+        .map((s, idx) => {
+          const entry: SupplementItem = {
+            id: safeId(s.id, `sup_${Date.now()}_${idx}`),
+            name: s.name.trim().slice(0, 60),
+            dose: typeof s.dose === 'string' ? s.dose.trim().slice(0, 40) : '',
+          };
+          const cleanHint = typeof s.timeHint === 'string' ? s.timeHint.trim().slice(0, 30) : '';
+          if (cleanHint) {
+            entry.timeHint = cleanHint;
+          }
+          return entry;
+        })
     : [];
 
   const parseOptCm = (val: unknown): number | undefined => {
@@ -268,17 +320,26 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
   const normalizedMeasurements: BodyMeasurementLog[] = Array.isArray(parsed.bodyMeasurements)
     ? parsed.bodyMeasurements
         .filter((m): m is BodyMeasurementLog => Boolean(m && typeof m === 'object' && typeof m.date === 'string'))
-        .map((m, idx) => ({
-          id: typeof m.id === 'string' && m.id ? m.id : `meas_${Date.now()}_${idx}`,
-          date: m.date,
-          waistCm: parseOptCm(m.waistCm),
-          abdomenCm: parseOptCm(m.abdomenCm),
-          hipCm: parseOptCm(m.hipCm),
-          chestCm: parseOptCm(m.chestCm),
-          armCm: parseOptCm(m.armCm),
-          thighCm: parseOptCm(m.thighCm),
-          note: typeof m.note === 'string' ? m.note.trim().slice(0, 160) : '',
-        }))
+        .map((m, idx) => {
+          const entry: BodyMeasurementLog = {
+            id: safeId(m.id, `meas_${Date.now()}_${idx}`),
+            date: isoDateRe.test(m.date) ? m.date : def.selectedDate,
+            note: typeof m.note === 'string' ? m.note.trim().slice(0, 160) : '',
+          };
+          const waistCm = parseOptCm(m.waistCm);
+          const abdomenCm = parseOptCm(m.abdomenCm);
+          const hipCm = parseOptCm(m.hipCm);
+          const chestCm = parseOptCm(m.chestCm);
+          const armCm = parseOptCm(m.armCm);
+          const thighCm = parseOptCm(m.thighCm);
+          if (waistCm !== undefined) entry.waistCm = waistCm;
+          if (abdomenCm !== undefined) entry.abdomenCm = abdomenCm;
+          if (hipCm !== undefined) entry.hipCm = hipCm;
+          if (chestCm !== undefined) entry.chestCm = chestCm;
+          if (armCm !== undefined) entry.armCm = armCm;
+          if (thighCm !== undefined) entry.thighCm = thighCm;
+          return entry;
+        })
         .filter(
           (m) =>
             m.waistCm !== undefined ||
@@ -304,7 +365,7 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
         .filter((item): item is ShoppingListItem => Boolean(item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim()))
         .slice(0, 120)
         .map((item, idx) => ({
-          id: typeof item.id === 'string' && item.id ? item.id : `shop_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          id: safeId(item.id, `shop_${idx}_${Math.random().toString(36).slice(2, 5)}`),
           name: item.name.trim().slice(0, 100),
           quantityHint: typeof item.quantityHint === 'string' ? item.quantityHint.trim().slice(0, 40) : '',
           category: validShoppingCats.has(item.category) ? item.category : 'outros',
@@ -312,9 +373,6 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
           source: item.source === 'manual' ? 'manual' : 'auto',
         }))
     : [];
-
-  const validMeals = new Set<MealCategory>(['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']);
-  const validUnits = new Set<FoodUnit>(['g', 'un', 'ml']);
 
   const normalizedWeeklyPlan: WeeklyPlanItem[] = Array.isArray(parsed.weeklyPlan)
     ? parsed.weeklyPlan
@@ -324,28 +382,93 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
           const dayNum = Math.round(Number(item.dayOfWeek));
           const safeDay = (dayNum >= 0 && dayNum <= 6 ? dayNum : 1) as WeekdayIndex;
           return {
-            id: typeof item.id === 'string' && item.id ? item.id : `wp_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            id: safeId(item.id, `wp_${idx}_${Math.random().toString(36).slice(2, 6)}`),
             dayOfWeek: safeDay,
             meal: validMeals.has(item.meal) ? item.meal : 'Almoço',
             name: item.name.trim().slice(0, 140),
-            quantity: Math.max(0.1, Math.min(10000, Number(item.quantity) || 100)),
+            quantity: Math.round(clampNumber(item.quantity, 100, 0.01, 10000) * 100) / 100,
             unit: validUnits.has(item.unit) ? item.unit : 'g',
-            calories: Math.max(0, Math.min(20000, Math.round(Number(item.calories) || 0))),
-            protein: Math.max(0, Math.min(2000, Math.round((Number(item.protein) || 0) * 10) / 10)),
-            carbs: Math.max(0, Math.min(2000, Math.round((Number(item.carbs) || 0) * 10) / 10)),
-            fat: Math.max(0, Math.min(2000, Math.round((Number(item.fat) || 0) * 10) / 10)),
+            calories: Math.round(clampNumber(item.calories, 0, 0, 20000)),
+            protein: Math.round(clampNumber(item.protein, 0, 0, 2000) * 10) / 10,
+            carbs: Math.round(clampNumber(item.carbs, 0, 0, 2000) * 10) / 10,
+            fat: Math.round(clampNumber(item.fat, 0, 0, 2000) * 10) / 10,
           };
         })
+    : [];
+
+  const normalizedWeightLogs: WeightLog[] = Array.isArray(parsed.weightLogs)
+    ? parsed.weightLogs
+        .filter((w): w is WeightLog => Boolean(w && typeof w === 'object' && Number.isFinite(Number(w.weight))))
+        .map((w) => ({
+          date: typeof w.date === 'string' && isoDateRe.test(w.date) ? w.date : def.selectedDate,
+          weight: Math.round(clampNumber(w.weight, 70, 20, 400) * 10) / 10,
+          note: typeof w.note === 'string' ? w.note.trim().slice(0, 160) : '',
+        }))
+        .sort((a, b) => a.date.localeCompare(b.date))
+    : def.weightLogs;
+
+  const normalizedCustomFoods: FoodCatalogItem[] = Array.isArray(parsed.customFoods)
+    ? parsed.customFoods
+        .filter((f): f is FoodCatalogItem => Boolean(f && typeof f === 'object' && typeof f.name === 'string' && f.name.trim()))
+        .map((f, idx) => {
+          const quickList = (Array.isArray(f.quick) ? f.quick : [100])
+            .map((q) => clampNumber(q, 100, 0.1, 10000))
+            .slice(0, 6);
+          const keywords = Array.isArray(f.keywords)
+            ? f.keywords
+                .map((kw) => String(kw || '').trim().slice(0, 40))
+                .filter(Boolean)
+                .slice(0, 12)
+            : [];
+          return {
+            id: safeId(f.id, `custom_${idx}`),
+            name: f.name.trim().slice(0, 120),
+            unit: validUnits.has(f.unit) ? f.unit : 'g',
+            step: clampNumber(f.step, 10, 0.1, 5000),
+            quick: quickList.length > 0 ? quickList : [100],
+            calPer100: Math.round(clampNumber(f.calPer100, 0, 0, 2000)),
+            protPer100: Math.round(clampNumber(f.protPer100, 0, 0, 500) * 10) / 10,
+            carbPer100: Math.round(clampNumber(f.carbPer100, 0, 0, 500) * 10) / 10,
+            fatPer100: Math.round(clampNumber(f.fatPer100, 0, 0, 500) * 10) / 10,
+            keywords,
+          };
+        })
+    : [];
+
+  const normalizedFavoriteMeals: FavoriteMeal[] = Array.isArray(parsed.favoriteMeals)
+    ? parsed.favoriteMeals
+        .filter((m): m is FavoriteMeal => Boolean(m && typeof m === 'object' && typeof m.name === 'string' && m.name.trim() && Array.isArray(m.items)))
+        .map((m, idx) => {
+          const items = m.items
+            .filter((item) => Boolean(item && typeof item === 'object' && typeof item.name === 'string' && item.name.trim()))
+            .slice(0, 40)
+            .map((item) => ({
+              name: item.name.trim().slice(0, 140),
+              quantity: Math.round(clampNumber(item.quantity, 1, 0.01, 10000) * 100) / 100,
+              unit: validUnits.has(item.unit) ? item.unit : 'g',
+              calories: Math.round(clampNumber(item.calories, 0, 0, 20000)),
+              protein: Math.round(clampNumber(item.protein, 0, 0, 2000) * 10) / 10,
+              carbs: Math.round(clampNumber(item.carbs, 0, 0, 2000) * 10) / 10,
+              fat: Math.round(clampNumber(item.fat, 0, 0, 2000) * 10) / 10,
+            }));
+          return {
+            id: safeId(m.id, `fav_${idx}`),
+            name: m.name.trim().slice(0, 100),
+            defaultMeal: validMeals.has(m.defaultMeal) ? m.defaultMeal : 'Almoço',
+            items,
+          };
+        })
+        .filter((m) => m.items.length > 0)
     : [];
 
   const rawFasting: Partial<FastingState> =
     parsed.fasting && typeof parsed.fasting === 'object' ? parsed.fasting : {};
   const fasting: FastingState = {
     isFasting: Boolean(rawFasting.isFasting),
-    protocolHours: Math.max(8, Math.min(36, Math.round(Number(rawFasting.protocolHours) || 16))),
-    startedAt: Math.max(0, Math.round(Number(rawFasting.startedAt) || 0)),
-    lastCompletedMinutes: Math.max(0, Math.min(10000, Math.round(Number(rawFasting.lastCompletedMinutes) || 0))),
-    lastCompletedAt: Math.max(0, Math.round(Number(rawFasting.lastCompletedAt) || 0)),
+    protocolHours: Math.round(clampNumber(rawFasting.protocolHours, 16, 8, 36)),
+    startedAt: Math.round(clampNumber(rawFasting.startedAt, 0, 0, 4102444800000)),
+    lastCompletedMinutes: Math.round(clampNumber(rawFasting.lastCompletedMinutes, 0, 0, 10000)),
+    lastCompletedAt: Math.round(clampNumber(rawFasting.lastCompletedAt, 0, 0, 4102444800000)),
   };
 
   const parseOptTarget = (val: unknown, min: number, max: number): number | undefined => {
@@ -359,29 +482,49 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
   const manualFat = parseOptTarget(parsed.profile?.manualFat, 10, 500);
   const manualTargetsEnabled = Boolean(parsed.profile?.manualTargetsEnabled);
 
+  const rawProfile = parsed.profile;
+  const safeGoal = rawProfile?.goal && GOAL_CONFIG[rawProfile.goal] ? rawProfile.goal : def.profile.goal;
+  const safeProfile: UserProfile = {
+    name: typeof rawProfile?.name === 'string' ? rawProfile.name.trim().slice(0, 80) : def.profile.name,
+    sex: rawProfile?.sex === 'female' ? 'female' : 'male',
+    age: Math.round(clampNumber(rawProfile?.age, def.profile.age, 10, 120)),
+    weight: Math.round(clampNumber(rawProfile?.weight, def.profile.weight, 20, 400) * 10) / 10,
+    height: Math.round(clampNumber(rawProfile?.height, def.profile.height, 80, 260)),
+    activity: clampNumber(rawProfile?.activity, def.profile.activity, 1.0, 2.5),
+    goal: safeGoal,
+    waterTarget: Math.round(clampNumber(rawProfile?.waterTarget, def.profile.waterTarget, 300, 15000)),
+    workoutCalorieCredit: Boolean(rawProfile?.workoutCalorieCredit),
+    manualTargetsEnabled,
+  };
+  if (targetWeight !== undefined) safeProfile.targetWeight = targetWeight;
+  if (manualCalories !== undefined) safeProfile.manualCalories = manualCalories;
+  if (manualProtein !== undefined) safeProfile.manualProtein = manualProtein;
+  if (manualCarbs !== undefined) safeProfile.manualCarbs = manualCarbs;
+  if (manualFat !== undefined) safeProfile.manualFat = manualFat;
+
+  const rawReminder = parsed.reminder;
+  const safeReminder = {
+    enabled: Boolean(rawReminder?.enabled),
+    intervalMinutes: Math.round(clampNumber(rawReminder?.intervalMinutes, def.reminder.intervalMinutes, 1, 1440)),
+    quietHoursEnabled: rawReminder?.quietHoursEnabled !== undefined ? Boolean(rawReminder.quietHoursEnabled) : def.reminder.quietHoursEnabled,
+    startHour: Math.round(clampNumber(rawReminder?.startHour, def.reminder.startHour, 0, 23)),
+    endHour: Math.round(clampNumber(rawReminder?.endHour, def.reminder.endHour, 0, 23)),
+  };
+
   return {
-    ...def,
-    ...parsed,
     onboardingCompleted,
-    selectedDate: typeof parsed.selectedDate === 'string' && parsed.selectedDate ? parsed.selectedDate : def.selectedDate,
-    profile: {
-      ...def.profile,
-      ...(parsed.profile || {}),
-      targetWeight,
-      workoutCalorieCredit: Boolean(parsed.profile?.workoutCalorieCredit),
-      manualTargetsEnabled,
-      ...(manualCalories !== undefined ? { manualCalories } : {}),
-      ...(manualProtein !== undefined ? { manualProtein } : {}),
-      ...(manualCarbs !== undefined ? { manualCarbs } : {}),
-      ...(manualFat !== undefined ? { manualFat } : {}),
-    },
-    reminder: { ...def.reminder, ...(parsed.reminder || {}) },
+    selectedDate:
+      typeof parsed.selectedDate === 'string' && isoDateRe.test(parsed.selectedDate)
+        ? parsed.selectedDate
+        : def.selectedDate,
+    profile: safeProfile,
+    reminder: safeReminder,
     fasting,
     days: mergedDays,
-    weightLogs: Array.isArray(parsed.weightLogs) ? parsed.weightLogs : def.weightLogs,
+    weightLogs: normalizedWeightLogs,
     bodyMeasurements: normalizedMeasurements,
-    customFoods: Array.isArray(parsed.customFoods) ? parsed.customFoods : [],
-    favoriteMeals: Array.isArray(parsed.favoriteMeals) ? parsed.favoriteMeals : [],
+    customFoods: normalizedCustomFoods,
+    favoriteMeals: normalizedFavoriteMeals,
     weeklyPlan: normalizedWeeklyPlan,
     waterPresets: normalizeWaterPresets(parsed.waterPresets),
     supplements: normalizedSupplements,

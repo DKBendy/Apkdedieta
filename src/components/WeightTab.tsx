@@ -538,12 +538,15 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const numericWeight = Number(weight);
-    if (!numericWeight || numericWeight <= 0) return;
+    if (!Number.isFinite(numericWeight) || numericWeight < 20 || numericWeight > 400) {
+      onFeedback('Peso inválido', 'Informe um peso entre 20 e 400 kg.', 'error');
+      return;
+    }
 
     onAddWeightLog({
       date: date || getTodayISO(),
-      weight: numericWeight,
-      note: note.trim(),
+      weight: Math.round(numericWeight * 10) / 10,
+      note: note.trim().slice(0, 160),
     });
     setWeight('');
     setNote('');

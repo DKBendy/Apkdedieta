@@ -46,6 +46,7 @@ interface ProfileTabProps {
   totalFavoriteMeals: number;
   cloudUser: CloudAccountInfo | null;
   cloudSyncStatus: CloudSyncStatus;
+  cloudSyncError?: string | null;
   cloudLastSyncedLabel?: string;
   cloudAuthBusy: boolean;
   onGoogleSignIn: () => void;
@@ -71,6 +72,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   totalFavoriteMeals,
   cloudUser,
   cloudSyncStatus,
+  cloudSyncError,
   cloudLastSyncedLabel,
   cloudAuthBusy,
   onGoogleSignIn,
@@ -172,16 +174,23 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const safeAge = Math.max(14, Math.min(100, Math.round(Number(age) || profile.age || 25)));
+    const safeWeight = Math.max(25, Math.min(350, Math.round((Number(weight) || profile.weight || 70) * 10) / 10));
+    const safeHeight = Math.max(100, Math.min(240, Math.round(Number(height) || profile.height || 170)));
+    const safeActivity = Math.max(1.0, Math.min(2.5, Number(activity) || profile.activity || 1.55));
+    const fallbackWater = Math.round((safeWeight * 35) / 50) * 50;
+    const safeWaterTarget = Math.max(300, Math.min(15000, Math.round(Number(waterTarget) || fallbackWater)));
+
     const nextProfile: UserProfile = {
       ...profile,
-      name: name.trim() || 'Usuário',
+      name: name.trim().slice(0, 80) || 'Usuário',
       sex,
-      age: Number(age) || 18,
-      weight: Number(weight) || 82,
-      height: Number(height) || 175,
-      activity: Number(activity) || 1.55,
+      age: safeAge,
+      weight: safeWeight,
+      height: safeHeight,
+      activity: safeActivity,
       goal,
-      waterTarget: Number(waterTarget) || recommendedWater,
+      waterTarget: safeWaterTarget,
       manualTargetsEnabled,
     };
 
@@ -729,7 +738,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                       {cloudUser.displayName || profile.name || 'Conta conectada'}
                     </p>
                     <p className="text-xs text-slate-400 truncate">{cloudUser.email}</p>
-                    <p className="text-[11px] font-semibold mt-1 text-emerald-400">
+                    <p
+                      className={`text-[11px] font-semibold mt-1 ${
+                        cloudSyncStatus === 'error' ? 'text-amber-300' : 'text-emerald-400'
+                      }`}
+                    >
                       {cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting'
                         ? 'Sincronizando alterações...'
                         : cloudSyncStatus === 'error'
@@ -741,19 +754,29 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   </div>
                 </div>
 
+                {cloudSyncStatus === 'error' && cloudSyncError && (
+                  <div className="bg-amber-950/40 border border-amber-500/30 rounded-xl px-3.5 py-2.5 text-[11px] text-amber-200 leading-relaxed">
+                    {cloudSyncError}
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     disabled={cloudAuthBusy || cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting'}
                     onClick={onForceCloudSync}
-                    className="inline-flex items-center justify-center gap-2 bg-emerald-500/15 hover:bg-emerald-500/25 disabled:opacity-60 text-emerald-300 border border-emerald-500/35 font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-2 disabled:opacity-60 border font-bold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap ${
+                      cloudSyncStatus === 'error'
+                        ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-500/40'
+                        : 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border-emerald-500/35'
+                    }`}
                   >
                     <RefreshCw
                       className={`w-4 h-4 ${
                         cloudSyncStatus === 'syncing' || cloudSyncStatus === 'connecting' ? 'animate-spin' : ''
                       }`}
                     />
-                    <span>Sincronizar Agora</span>
+                    <span>{cloudSyncStatus === 'error' ? 'Tentar novamente' : 'Sincronizar Agora'}</span>
                   </button>
                   <button
                     type="button"

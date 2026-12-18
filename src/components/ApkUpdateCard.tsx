@@ -171,9 +171,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={handleWebDownloadClick}
-            className={`${
-              isCompact ? 'w-full sm:w-auto' : 'w-full sm:w-auto'
-            } inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap`}
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>Instalar / Atualizar aplicativo</span>

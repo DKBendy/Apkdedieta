@@ -65,21 +65,22 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
   if (!item) return null;
 
   const baseQty = Math.max(0.01, Number(item.quantity) || 1);
-  const nextQty = Math.max(0.1, Number(quantity) || 0);
+  const nextQty = Math.min(5000, Math.max(0.1, Number(quantity) || 0));
   const ratio = nextQty / baseQty;
-  const nextCal = Math.round((Number(item.calories) || 0) * ratio);
-  const nextProt = Math.round((Number(item.protein) || 0) * ratio * 10) / 10;
-  const nextCarb = Math.round((Number(item.carbs) || 0) * ratio * 10) / 10;
-  const nextFat = Math.round((Number(item.fat) || 0) * ratio * 10) / 10;
+  const nextCal = Math.min(20000, Math.max(0, Math.round((Number(item.calories) || 0) * ratio)));
+  const nextProt = Math.min(2000, Math.max(0, Math.round((Number(item.protein) || 0) * ratio * 10) / 10));
+  const nextCarb = Math.min(2000, Math.max(0, Math.round((Number(item.carbs) || 0) * ratio * 10) / 10));
+  const nextFat = Math.min(2000, Math.max(0, Math.round((Number(item.fat) || 0) * ratio * 10) / 10));
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!Number(quantity) || Number(quantity) <= 0) return;
+    const rawQty = Number(quantity);
+    if (!Number.isFinite(rawQty) || rawQty <= 0) return;
     const cleanTime = /^\d{2}:\d{2}$/.test(time.trim()) ? time.trim() : undefined;
     const nextItem: LoggedFoodItem = {
       ...item,
       meal,
-      quantity: nextQty,
+      quantity: Math.round(nextQty * 100) / 100,
       calories: nextCal,
       protein: nextProt,
       carbs: nextCarb,
@@ -227,12 +228,12 @@ export const CustomFoodsModal: React.FC<CustomFoodsModalProps> = ({
   const handleSaveEdit = (original: FoodCatalogItem) => {
     onUpdateFood({
       ...original,
-      name: name.trim() || original.name,
+      name: (name.trim() || original.name).slice(0, 120),
       unit,
-      calPer100: Math.max(0, Math.round(Number(calPer100) || 0)),
-      protPer100: Math.max(0, Math.round((Number(protPer100) || 0) * 10) / 10),
-      carbPer100: Math.max(0, Math.round((Number(carbPer100) || 0) * 10) / 10),
-      fatPer100: Math.max(0, Math.round((Number(fatPer100) || 0) * 10) / 10),
+      calPer100: Math.min(2000, Math.max(0, Math.round(Number(calPer100) || 0))),
+      protPer100: Math.min(500, Math.max(0, Math.round((Number(protPer100) || 0) * 10) / 10)),
+      carbPer100: Math.min(500, Math.max(0, Math.round((Number(carbPer100) || 0) * 10) / 10)),
+      fatPer100: Math.min(500, Math.max(0, Math.round((Number(fatPer100) || 0) * 10) / 10)),
     });
     setEditingId(null);
   };
@@ -244,7 +245,7 @@ export const CustomFoodsModal: React.FC<CustomFoodsModalProps> = ({
           <div>
             <h3 className="text-base font-extrabold text-white">Alimentos Salvos da Busca</h3>
             <p className="text-xs text-slate-400">
-              Edite calorias/macros ou remova itens adicionados pelas buscas e códigos de barras.
+              Edite calorias/macros ou remova itens adicionados pelas buscas ou cadastro manual.
             </p>
           </div>
           <button

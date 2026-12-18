@@ -19,6 +19,7 @@ import {
   type CloudKnownDocs,
   createEmptyKnownDocs,
   deleteProgressPhotoFromCloud,
+  formatFriendlyCloudError,
   initializeCloudSessionForUser,
   signInWithGoogleAccount,
   signOutGoogleAccount,
@@ -127,9 +128,9 @@ export default function App() {
   }>({ user: null, verified: false, nonce: 0 });
   const [cloudSessionReady, setCloudSessionReady] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('local');
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = useState<string | undefined>(undefined);
   const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
-  const [, setFatalCloudError] = useState<unknown>(null);
 
   const alertTimerRef = useRef<number | null>(null);
   const lastBackPressRef = useRef<number>(0);
@@ -139,6 +140,7 @@ export default function App() {
   const lastSyncedStateRef = useRef<AppState | null>(null);
   const lastSyncedJsonRef = useRef<string>('');
   const manualSignInRef = useRef(false);
+  const lastSyncErrorToastAtRef = useRef<number>(0);
 
   const formatSyncTime = () =>
     new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -182,6 +184,19 @@ export default function App() {
     setAlert((prev) => ({ ...prev, visible: false }));
   }, []);
 
+  const reportNonBlockingSyncError = useCallback(
+    (message: string, forceBanner = false) => {
+      setCloudSyncStatus('error');
+      setCloudSyncError(message);
+      const now = Date.now();
+      if (forceBanner || now - lastSyncErrorToastAtRef.current > 30000) {
+        lastSyncErrorToastAtRef.current = now;
+        showBanner('Sincronização na Nuvem', message, 'error');
+      }
+    },
+    [showBanner],
+  );
+
   // Escuta alterações do Firebase Auth (Google)
   useEffect(() => {
     const unsubAuth = subscribeToAuthState((user) => {
@@ -189,7 +204,11 @@ export default function App() {
         setAuthSession((prev) => ({ user: null, verified: false, nonce: prev.nonce + 1 }));
         return;
       }
-      setAuthSession((prev) => ({ user, verified: true, nonce: prev.nonce + 1 }));
+      setAuthSession((prev) => ({
+        user,
+        verified: Boolean(user.emailVerified),
+        nonce: prev.nonce + 1,
+      }));
     });
     return () => unsubAuth();
   }, []);
@@ -201,11 +220,25 @@ export default function App() {
     let unsubPhotos: (() => void) | null = null;
     const user = authSession.user;
 
-    if (!user || !authSession.verified) {
+    if (!user) {
       setFirebaseUser(null);
       setCloudSessionReady(false);
       setCloudSyncStatus('local');
+      setCloudSyncError(null);
       setCloudLastSyncedLabel(undefined);
+      knownDocsRef.current = createEmptyKnownDocs();
+      lastSyncedStateRef.current = null;
+      lastSyncedJsonRef.current = '';
+      return () => {};
+    }
+
+    if (!authSession.verified) {
+      setFirebaseUser(user);
+      setCloudSessionReady(false);
+      setCloudSyncStatus('error');
+      setCloudSyncError(
+        'Sua conta Google precisa estar com o e-mail verificado para sincronizar. Seus registros locais continuam funcionando.',
+      );
       knownDocsRef.current = createEmptyKnownDocs();
       lastSyncedStateRef.current = null;
       lastSyncedJsonRef.current = '';
@@ -214,28 +247,44 @@ export default function App() {
 
     setFirebaseUser(user);
     setCloudSessionReady(false);
+    setCloudSyncError(null);
     setCloudSyncStatus('connecting');
 
     initializeCloudSessionForUser(user, appStateRef.current)
       .then((session) => {
         if (!active) return;
         knownDocsRef.current = session.knownDocs;
-        lastSyncedStateRef.current = session.mergedState;
-        lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
         setAppState(session.mergedState);
         setCloudSessionReady(true);
-        setCloudSyncStatus('synced');
-        setCloudLastSyncedLabel(formatSyncTime());
 
-        if (manualSignInRef.current) {
-          manualSignInRef.current = false;
-          showBanner(
-            session.hadCloudAccount ? 'Conta Conectada' : 'Sincronização Ativada',
-            session.hadCloudAccount
-              ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
-              : 'Seus registros locais foram salvos com segurança na sua conta na nuvem.',
-            'sync',
+        const hadPartialFailure =
+          session.syncOutcome.failedPaths.length > 0 || session.syncOutcome.quotaExceeded;
+        if (hadPartialFailure) {
+          lastSyncedStateRef.current = null;
+          lastSyncedJsonRef.current = '';
+          reportNonBlockingSyncError(
+            session.syncOutcome.errorMessage ||
+              'Alguns registros ficaram pendentes na sincronização. Seus dados locais continuam salvos.',
+            manualSignInRef.current,
           );
+          manualSignInRef.current = false;
+        } else {
+          lastSyncedStateRef.current = session.mergedState;
+          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+          setCloudSyncError(null);
+          setCloudSyncStatus('synced');
+          setCloudLastSyncedLabel(formatSyncTime());
+
+          if (manualSignInRef.current) {
+            manualSignInRef.current = false;
+            showBanner(
+              session.hadCloudAccount ? 'Conta Conectada' : 'Sincronização Ativada',
+              session.hadCloudAccount
+                ? 'Seus dados da nuvem e deste aparelho foram combinados e sincronizados.'
+                : 'Seus registros locais foram salvos com segurança na sua conta na nuvem.',
+              'sync',
+            );
+          }
         }
 
         unsubCloud = subscribeToCloudState(user, {
@@ -252,12 +301,12 @@ export default function App() {
               lastSyncedStateRef.current = next;
               return next;
             });
+            setCloudSyncError(null);
             setCloudSyncStatus('synced');
             setCloudLastSyncedLabel(formatSyncTime());
           },
           onSyncError: (msg) => {
-            setCloudSyncStatus('error');
-            showBanner('Sincronização na Nuvem', msg, 'error');
+            reportNonBlockingSyncError(msg, false);
           },
         });
 
@@ -275,19 +324,11 @@ export default function App() {
       })
       .catch((error) => {
         if (!active) return;
-        if (isQuotaExceededError(error)) {
-          setCloudSyncStatus('error');
-          showBanner(
-            'Limite Diário Atingido',
-            'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.',
-            'error',
-          );
-          return;
-        }
-        setCloudSyncStatus('error');
-        setFatalCloudError(() => {
-          throw error;
-        });
+        const msg = isQuotaExceededError(error)
+          ? 'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.'
+          : formatFriendlyCloudError(error);
+        reportNonBlockingSyncError(msg, manualSignInRef.current);
+        manualSignInRef.current = false;
       });
 
     return () => {
@@ -295,11 +336,11 @@ export default function App() {
       unsubCloud?.();
       unsubPhotos?.();
     };
-  }, [authSession, showBanner]);
+  }, [authSession, showBanner, reportNonBlockingSyncError]);
 
   // Envio incremental debounced das alterações locais para o Firestore
   useEffect(() => {
-    if (!firebaseUser || !cloudSessionReady) return;
+    if (!firebaseUser || !cloudSessionReady || !authSession.verified) return;
     const currentJson = JSON.stringify(appState);
     if (currentJson === lastSyncedJsonRef.current) return;
 
@@ -311,31 +352,68 @@ export default function App() {
         lastSyncedStateRef.current,
         knownDocsRef.current,
       )
-        .then(() => {
-          lastSyncedStateRef.current = appState;
-          lastSyncedJsonRef.current = currentJson;
-          setCloudSyncStatus('synced');
-          setCloudLastSyncedLabel(formatSyncTime());
-        })
-        .catch((error) => {
-          if (isQuotaExceededError(error)) {
-            setCloudSyncStatus('error');
-            showBanner(
-              'Limite Diário Atingido',
-              'Cota diária do Firestore excedida. Suas alterações continuam salvas localmente.',
-              'error',
-            );
+        .then((outcome) => {
+          if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
+            lastSyncedStateRef.current = appState;
+            lastSyncedJsonRef.current = currentJson;
+            setCloudSyncError(null);
+            setCloudSyncStatus('synced');
+            setCloudLastSyncedLabel(formatSyncTime());
             return;
           }
-          setCloudSyncStatus('error');
-          setFatalCloudError(() => {
-            throw error;
-          });
+          reportNonBlockingSyncError(
+            outcome.errorMessage ||
+              'Alguns registros ficaram pendentes na nuvem, mas continuam salvos neste dispositivo.',
+            false,
+          );
+        })
+        .catch((error) => {
+          reportNonBlockingSyncError(formatFriendlyCloudError(error), false);
         });
     }, 550);
 
     return () => window.clearTimeout(timer);
-  }, [appState, firebaseUser, cloudSessionReady, showBanner]);
+  }, [appState, firebaseUser, cloudSessionReady, authSession.verified, reportNonBlockingSyncError]);
+
+  // Reconexão automática quando o dispositivo volta a ficar online
+  useEffect(() => {
+    const handleOnline = () => {
+      if (!authSession.user || !authSession.verified) return;
+      if (!cloudSessionReady) {
+        setAuthSession((prev) => ({ ...prev, nonce: prev.nonce + 1 }));
+        return;
+      }
+      const current = appStateRef.current;
+      const currentJson = JSON.stringify(current);
+      if (cloudSyncStatus === 'error' || currentJson !== lastSyncedJsonRef.current) {
+        setCloudSyncStatus('syncing');
+        syncStateDiffToCloud(
+          authSession.user,
+          current,
+          lastSyncedStateRef.current,
+          knownDocsRef.current,
+        )
+          .then((outcome) => {
+            if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
+              lastSyncedStateRef.current = current;
+              lastSyncedJsonRef.current = currentJson;
+              setCloudSyncError(null);
+              setCloudSyncStatus('synced');
+              setCloudLastSyncedLabel(formatSyncTime());
+            } else if (outcome.errorMessage) {
+              setCloudSyncStatus('error');
+              setCloudSyncError(outcome.errorMessage);
+            }
+          })
+          .catch(() => {
+            // Reconexão silenciosa falhou; usuário ainda pode tentar manualmente
+          });
+      }
+    };
+
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [authSession.user, authSession.verified, cloudSessionReady, cloudSyncStatus]);
 
   const handleGoogleSignIn = useCallback(async () => {
     setCloudAuthBusy(true);
@@ -371,20 +449,54 @@ export default function App() {
 
   const handleForceCloudSync = useCallback(async () => {
     if (!firebaseUser) return;
+    if (!firebaseUser.emailVerified) {
+      reportNonBlockingSyncError(
+        'Sua conta Google precisa estar com o e-mail verificado para sincronizar.',
+        true,
+      );
+      return;
+    }
+
     setCloudSyncStatus('syncing');
     try {
       const current = appStateRef.current;
-      await syncStateDiffToCloud(
-        firebaseUser,
-        current,
-        lastSyncedStateRef.current,
-        knownDocsRef.current,
-      );
+      let outcome;
+      if (!cloudSessionReady) {
+        const session = await initializeCloudSessionForUser(firebaseUser, current);
+        knownDocsRef.current = session.knownDocs;
+        setAppState(session.mergedState);
+        setCloudSessionReady(true);
+        outcome = session.syncOutcome;
+        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
+          lastSyncedStateRef.current = session.mergedState;
+          lastSyncedJsonRef.current = JSON.stringify(session.mergedState);
+        }
+      } else {
+        outcome = await syncStateDiffToCloud(
+          firebaseUser,
+          current,
+          lastSyncedStateRef.current,
+          knownDocsRef.current,
+        );
+        if (outcome.failedPaths.length === 0 && !outcome.quotaExceeded) {
+          lastSyncedStateRef.current = current;
+          lastSyncedJsonRef.current = JSON.stringify(current);
+        }
+      }
+
+      if (outcome.failedPaths.length > 0 || outcome.quotaExceeded) {
+        reportNonBlockingSyncError(
+          outcome.errorMessage ||
+            'Não foi possível concluir todos os registros na nuvem agora. Seus dados locais continuam intactos.',
+          true,
+        );
+        return;
+      }
+
       await syncProgressPhotosWithCloud(firebaseUser).catch(() => {});
       setPhotosRefreshNonce((n) => n + 1);
       const syncTime = formatSyncTime();
-      lastSyncedStateRef.current = current;
-      lastSyncedJsonRef.current = JSON.stringify(current);
+      setCloudSyncError(null);
       setCloudSyncStatus('synced');
       setCloudLastSyncedLabel(syncTime);
       showBanner(
@@ -399,21 +511,12 @@ export default function App() {
       );
       playNotificationTone('info');
     } catch (error) {
-      if (isQuotaExceededError(error)) {
-        setCloudSyncStatus('error');
-        showBanner(
-          'Limite Diário Atingido',
-          'Cota diária gratuita do Firestore excedida. Tente novamente amanhã.',
-          'error',
-        );
-        return;
-      }
-      setCloudSyncStatus('error');
-      setFatalCloudError(() => {
-        throw error;
-      });
+      const msg = isQuotaExceededError(error)
+        ? 'Cota diária gratuita do Firestore excedida. Tente novamente amanhã.'
+        : formatFriendlyCloudError(error);
+      reportNonBlockingSyncError(msg, true);
     }
-  }, [firebaseUser, showBanner]);
+  }, [firebaseUser, cloudSessionReady, showBanner, reportNonBlockingSyncError]);
 
   const handleSyncPhotoUpload = useCallback(
     async (entry: ProgressPhotoEntry) => {
@@ -734,14 +837,17 @@ export default function App() {
   };
 
   const handleAddSupplement = (item: Omit<SupplementItem, 'id'>) => {
-    const cleanName = item.name.trim();
+    const cleanName = item.name.trim().slice(0, 60);
     if (!cleanName) return;
+    const cleanHint = typeof item.timeHint === 'string' ? item.timeHint.trim().slice(0, 30) : '';
     const newItem: SupplementItem = {
-      ...item,
       name: cleanName,
-      dose: item.dose.trim() || '1 dose',
+      dose: (item.dose.trim() || '1 dose').slice(0, 40),
       id: `sup_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
     };
+    if (cleanHint) {
+      newItem.timeHint = cleanHint;
+    }
     setAppState((prev) => ({
       ...prev,
       supplements: [...prev.supplements, newItem],
@@ -1142,7 +1248,13 @@ export default function App() {
     });
   };
 
-  const handleAddWeightLog = (log: WeightLog) => {
+  const handleAddWeightLog = (rawLog: WeightLog) => {
+    const clampedWeight = Math.round(Math.min(400, Math.max(20, Number(rawLog.weight) || 70)) * 10) / 10;
+    const log: WeightLog = {
+      date: rawLog.date || getTodayISO(),
+      weight: clampedWeight,
+      note: String(rawLog.note || '').trim().slice(0, 160),
+    };
     const oldWeight = Number(appState.profile.weight) || log.weight;
     const oldTargets = calculateNutritionTargets(appState.profile);
     const simulatedNextProfile: UserProfile = {
@@ -1190,7 +1302,14 @@ export default function App() {
     }
   };
 
-  const handleEditWeightLog = (index: number, updated: WeightLog) => {
+  const handleEditWeightLog = (index: number, rawUpdated: WeightLog) => {
+    const clampedWeight =
+      Math.round(Math.min(400, Math.max(20, Number(rawUpdated.weight) || 70)) * 10) / 10;
+    const updated: WeightLog = {
+      date: rawUpdated.date || getTodayISO(),
+      weight: clampedWeight,
+      note: String(rawUpdated.note || '').trim().slice(0, 160),
+    };
     setAppState((prev) => {
       const nextLogs = prev.weightLogs
         .map((w, i) => (i === index ? updated : w))
@@ -1332,13 +1451,18 @@ export default function App() {
   };
 
   const handleUpdateTargetWeight = (nextTarget?: number) => {
-    setAppState((prev) => ({
-      ...prev,
-      profile: {
-        ...prev.profile,
-        targetWeight: nextTarget,
-      },
-    }));
+    setAppState((prev) => {
+      const nextProfile: UserProfile = { ...prev.profile };
+      if (typeof nextTarget === 'number' && Number.isFinite(nextTarget) && nextTarget >= 20 && nextTarget <= 400) {
+        nextProfile.targetWeight = Math.round(nextTarget * 10) / 10;
+      } else {
+        delete nextProfile.targetWeight;
+      }
+      return {
+        ...prev,
+        profile: nextProfile,
+      };
+    });
     showBanner(
       nextTarget ? 'Meta de Peso Salva' : 'Meta de Peso Removida',
       nextTarget
@@ -1598,6 +1722,7 @@ export default function App() {
             totalFavoriteMeals={appState.favoriteMeals.length}
             cloudUser={cloudAccountInfo}
             cloudSyncStatus={cloudSyncStatus}
+            cloudSyncError={cloudSyncError}
             cloudLastSyncedLabel={cloudLastSyncedLabel}
             cloudAuthBusy={cloudAuthBusy}
             onGoogleSignIn={handleGoogleSignIn}
