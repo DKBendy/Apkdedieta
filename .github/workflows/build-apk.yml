@@ -17,6 +17,28 @@ jobs:
       - name: Baixar código do repositório
         uses: actions/checkout@v4
 
+      - name: Definir e incrementar versão do aplicativo
+        id: version
+        run: |
+          RUN_NUM="${GITHUB_RUN_NUMBER:-1}"
+          VERSION_CODE=$((100 + RUN_NUM))
+          VERSION_NAME="1.0.${RUN_NUM}"
+          echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.version = '${VERSION_NAME}';
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
+
+            let gradle = fs.readFileSync('android/app/build.gradle', 'utf8');
+            gradle = gradle.replace(/versionCode\s+\d+/, 'versionCode ${VERSION_CODE}');
+            gradle = gradle.replace(/versionName\s+\"[^\"]*\"/, 'versionName \"${VERSION_NAME}\"');
+            fs.writeFileSync('android/app/build.gradle', gradle);
+          "
+          echo "Versão definida para ${VERSION_NAME} (versionCode ${VERSION_CODE})"
+
       - name: Configurar Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -24,6 +46,9 @@ jobs:
           cache: 'npm'
 
       - name: Instalar dependências e gerar build web
+        env:
+          VITE_APP_VERSION: ${{ steps.version.outputs.version_name }}
+          VITE_APP_BUILD: ${{ steps.version.outputs.version_code }}
         run: |
           npm ci || npm install
           npm run build
@@ -90,13 +115,15 @@ jobs:
           mkdir -p dist-apk
           if [ "${{ steps.check_signing.outputs.has_release_signing }}" = "true" ]; then
             SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
-            DEST_APK="dist-apk/NutriFlow-Android.apk"
             ARTIFACT_NAME="NutriFlow-APK-Release"
+            BUILD_FLAVOR="Release"
           else
             SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
-            DEST_APK="dist-apk/NutriFlow-Debug-Android.apk"
             ARTIFACT_NAME="NutriFlow-APK-Debug"
+            BUILD_FLAVOR="Debug Assinado"
           fi
+
+          DEST_APK="dist-apk/NutriFlow-Android.apk"
 
           if [ ! -s "$SRC_APK" ]; then
             echo "Erro: APK não encontrado ou vazio em $SRC_APK"
@@ -113,8 +140,9 @@ jobs:
           cp "$SRC_APK" "$DEST_APK"
           sha256sum "$DEST_APK"
           echo "apk_path=$DEST_APK" >> "$GITHUB_OUTPUT"
-          echo "apk_name=$(basename "$DEST_APK")" >> "$GITHUB_OUTPUT"
+          echo "apk_name=NutriFlow-Android.apk" >> "$GITHUB_OUTPUT"
           echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_flavor=$BUILD_FLAVOR" >> "$GITHUB_OUTPUT"
 
       - name: Publicar Artifact sem recomprimir (compatível com ZArchiver)
         uses: actions/upload-artifact@v4
@@ -124,21 +152,21 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-      - name: Publicar APK direto em GitHub Releases (sem .zip)
-        continue-on-error: true
+      - name: Publicar APK na GitHub Release mais recente (NutriFlow-Android.apk)
         env:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ steps.verify_apk.outputs.apk_path }}
-          APK_NAME: ${{ steps.verify_apk.outputs.apk_name }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          BUILD_FLAVOR: ${{ steps.verify_apk.outputs.build_flavor }}
         run: |
-          TAG="latest-apk"
+          TAG="v${VERSION_NAME}"
+          TITLE="NutriFlow v${VERSION_NAME} (Android APK)"
+          NOTES="Versão: ${VERSION_NAME} (versionCode: ${VERSION_CODE}) · Tipo: ${BUILD_FLAVOR} · Commit: ${GITHUB_SHA::7} — Download direto do arquivo NutriFlow-Android.apk pronto para instalar ou atualizar no Android."
+
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
-            gh release edit "$TAG" \
-              --title "NutriFlow Android APK (Mais Recente)" \
-              --notes "Download direto do arquivo .apk pronto para instalar no Android (sem precisar extrair .zip). Arquivo: ${APK_NAME} · Commit: ${GITHUB_SHA::7}"
+            gh release edit "$TAG" --latest --title "$TITLE" --notes "$NOTES"
           else
-            gh release create "$TAG" "$APK_PATH" \
-              --title "NutriFlow Android APK (Mais Recente)" \
-              --notes "Download direto do arquivo .apk pronto para instalar no Android (sem precisar extrair .zip). Arquivo: ${APK_NAME} · Commit: ${GITHUB_SHA::7}"
+            gh release create "$TAG" "$APK_PATH" --latest --title "$TITLE" --notes "$NOTES"
           fi

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     @SuppressWarnings("deprecation")
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(AppUpdatePlugin.class);
         super.onCreate(savedInstanceState);
         int bgColor = Color.parseColor("#020617");
         WindowCompat.setDecorFitsSystemWindows(getWindow(), true);

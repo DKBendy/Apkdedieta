@@ -20,12 +20,13 @@ import {
   X,
 } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
-import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
+import type { BiologicalSex, FeedbackCallback, GoalKey, UserProfile } from '../types/nutriflow';
 import {
   calculateNutritionTargets,
   getBmiClassification,
   type ConsistencyAchievement,
 } from '../utils/calculations';
+import { ApkUpdateCard } from './ApkUpdateCard';
 import { ThemedSelect } from './ThemedPickers';
 
 export interface CloudAccountInfo {
@@ -59,6 +60,7 @@ interface ProfileTabProps {
   onDownloadAutoBackup: () => void;
   onRestoreAutoBackup: () => void;
   onRequestResetAll: () => void;
+  onFeedback?: FeedbackCallback;
 }
 
 export const ProfileTab: React.FC<ProfileTabProps> = ({
@@ -83,6 +85,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onDownloadAutoBackup,
   onRestoreAutoBackup,
   onRequestResetAll,
+  onFeedback,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -680,8 +683,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           )}
         </div>
 
-        {/* Coluna Direita: Conta Google + Backup Local */}
+        {/* Coluna Direita: APK/Atualizações + Conta Google + Backup Local */}
         <div className="lg:col-span-5 space-y-5">
+          <ApkUpdateCard variant="full" onFeedback={onFeedback} />
+
           {/* Conta Google e Sincronização na Nuvem */}
           <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
             <div className="flex items-start gap-3">

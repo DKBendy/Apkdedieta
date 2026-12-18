@@ -1557,6 +1557,7 @@ export default function App() {
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
+            onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'info')}
           />
         )}
 
@@ -1611,6 +1612,7 @@ export default function App() {
             onDownloadAutoBackup={handleDownloadAutoBackup}
             onRestoreAutoBackup={handleRestoreAutoBackup}
             onRequestResetAll={handleRequestResetAll}
+            onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'info')}
           />
         )}
       </main>

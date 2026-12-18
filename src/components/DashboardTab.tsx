@@ -31,6 +31,7 @@ import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
   DayData,
   FavoriteMeal,
+  FeedbackCallback,
   FoodCatalogItem,
   FoodCategoryFilter,
   FoodUnit,
@@ -59,6 +60,8 @@ import {
   saveLearnedMealCorrection,
   type AnalyzedMealItem,
 } from '../utils/mealAnalyzer';
+import { isRunningInCapacitorNative } from '../utils/notifications';
+import { ApkUpdateCard } from './ApkUpdateCard';
 import { SmartMacroSuggestionsModal } from './ExtraModals';
 import {
   CompareFoodsModal,
@@ -121,6 +124,7 @@ interface DashboardTabProps {
   onAddWorkout: (entry: Omit<WorkoutLog, 'id'>) => void;
   onUpdateWorkout: (updated: WorkoutLog) => void;
   onRemoveWorkout: (id: string) => void;
+  onFeedback?: FeedbackCallback;
 }
 
 const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
@@ -179,7 +183,31 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
+  onFeedback,
 }) => {
+  const [showMobileApkBanner, setShowMobileApkBanner] = useState<boolean>(() => {
+    if (isRunningInCapacitorNative()) return true;
+    if (typeof window === 'undefined') return false;
+    const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+      navigator.userAgent || '',
+    );
+    return isMobileUa || window.innerWidth < 768;
+  });
+
+  useEffect(() => {
+    if (isRunningInCapacitorNative()) {
+      setShowMobileApkBanner(true);
+      return;
+    }
+    const updateVisibility = () => {
+      const isMobileUa = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent || '',
+      );
+      setShowMobileApkBanner(isMobileUa || window.innerWidth < 768);
+    };
+    window.addEventListener('resize', updateVisibility);
+    return () => window.removeEventListener('resize', updateVisibility);
+  }, []);
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
   const [foodTime, setFoodTime] = useState<string>(() => getCurrentTimeHHMM());
@@ -760,6 +788,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           />
         </div>
       </div>
+
+      {showMobileApkBanner && (
+        <ApkUpdateCard variant="compact" onFeedback={onFeedback} />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between">
