@@ -20,6 +20,7 @@ import { isQuotaExceededError } from './firebase';
 import {
   type CloudKnownDocs,
   createEmptyKnownDocs,
+  deleteProgressPhotoFromCloud,
   initializeCloudSessionForUser,
   refreshAndCheckEmailVerified,
   resendAccountVerificationEmail,
@@ -29,18 +30,23 @@ import {
   signOutGoogleAccount,
   signUpWithEmailPassword,
   subscribeToAuthState,
+  subscribeToCloudProgressPhotos,
   subscribeToCloudState,
+  syncProgressPhotosWithCloud,
   syncStateDiffToCloud,
+  uploadProgressPhotoToCloud,
 } from './services/cloudSync';
 import type {
   AlertBannerState,
   AppState,
+  BannerMode,
   BodyMeasurementLog,
   ExportActionMode,
   FavoriteMeal,
   FoodCatalogItem,
   LoggedFoodItem,
   MealCategory,
+  ProgressPhotoEntry,
   ShoppingCategory,
   ShoppingListItem,
   SupplementItem,
@@ -61,12 +67,20 @@ import {
   getPreviousDateISO,
   getTodayISO,
   loadAppState,
+  normalizeParsedAppState,
   normalizeSearchText,
   parseBackupAppState,
   saveAppState,
   STORAGE_KEY,
 } from './utils/calculations';
 import { FOOD_CATALOG } from './data/foods';
+import {
+  downloadLatestAutoBackup,
+  loadAutoBackupConfig,
+  loadStoredAutoBackup,
+  maybeRunWeeklyAutoBackup,
+  saveAutoBackupConfig,
+} from './utils/autoBackup';
 import { exportBackupJson } from './utils/exportFiles';
 import {
   cancelFastingNotification,
@@ -102,7 +116,7 @@ export default function App() {
     visible: false,
     title: '',
     message: '',
-    mode: 'water',
+    mode: 'info',
   });
 
   const [pendingFoodSelection, setPendingFoodSelection] = useState<{
@@ -116,6 +130,8 @@ export default function App() {
   } | null>(null);
   const [hasDashboardModalOpen, setHasDashboardModalOpen] = useState(false);
   const [closeModalsSignal, setCloseModalsSignal] = useState(0);
+  const [photosRefreshNonce, setPhotosRefreshNonce] = useState(0);
+  const [autoBackupConfig, setAutoBackupConfig] = useState(() => loadAutoBackupConfig());
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authSession, setAuthSession] = useState<{
@@ -153,10 +169,16 @@ export default function App() {
 
   useEffect(() => {
     saveAppState(appState);
+    if (appState.onboardingCompleted) {
+      const autoRes = maybeRunWeeklyAutoBackup(appState);
+      if (autoRes.ran) {
+        setAutoBackupConfig((prev) => ({ ...prev, lastSavedAt: autoRes.savedAt }));
+      }
+    }
   }, [appState]);
 
   const showBanner = useCallback(
-    (title: string, message: string, mode: 'water' | 'info' | 'sync' = 'water') => {
+    (title: string, message: string, mode: BannerMode = 'info') => {
       setAlert({ visible: true, title, message, mode });
       if (alertTimerRef.current) {
         window.clearTimeout(alertTimerRef.current);
@@ -198,6 +220,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     let unsubCloud: (() => void) | null = null;
+    let unsubPhotos: (() => void) | null = null;
     const user = authSession.user;
 
     if (!user || !authSession.verified) {
@@ -256,8 +279,20 @@ export default function App() {
           },
           onSyncError: (msg) => {
             setCloudSyncStatus('error');
-            showBanner('Sincronização na Nuvem', msg, 'info');
+            showBanner('Sincronização na Nuvem', msg, 'error');
           },
+        });
+
+        void syncProgressPhotosWithCloud(user)
+          .then(() => {
+            if (active) setPhotosRefreshNonce((n) => n + 1);
+          })
+          .catch(() => {
+            // Erros de foto na inicialização não bloqueiam o restante da sessão
+          });
+
+        unsubPhotos = subscribeToCloudProgressPhotos(user, () => {
+          if (active) setPhotosRefreshNonce((n) => n + 1);
         });
       })
       .catch((error) => {
@@ -267,7 +302,7 @@ export default function App() {
           showBanner(
             'Limite Diário Atingido',
             'A cota gratuita do Firestore foi excedida hoje. Seus dados continuam salvos localmente.',
-            'info',
+            'error',
           );
           return;
         }
@@ -280,6 +315,7 @@ export default function App() {
     return () => {
       active = false;
       unsubCloud?.();
+      unsubPhotos?.();
     };
   }, [authSession, showBanner]);
 
@@ -309,7 +345,7 @@ export default function App() {
             showBanner(
               'Limite Diário Atingido',
               'Cota diária do Firestore excedida. Suas alterações continuam salvas localmente.',
-              'info',
+              'error',
             );
             return;
           }
@@ -332,7 +368,7 @@ export default function App() {
         manualSignInRef.current = false;
       }
       if (result.errorMessage) {
-        showBanner('Login Google', result.errorMessage, 'info');
+        showBanner('Login Google', result.errorMessage, 'error');
       }
     } finally {
       setCloudAuthBusy(false);
@@ -347,7 +383,7 @@ export default function App() {
         const result = await signInWithEmailPassword(email, password);
         if (result.errorMessage) {
           manualSignInRef.current = false;
-          showBanner('Entrar com E-mail', result.errorMessage, 'info');
+          showBanner('Entrar com E-mail', result.errorMessage, 'error');
           return;
         }
         if (result.needsEmailVerification) {
@@ -375,7 +411,7 @@ export default function App() {
         const result = await signUpWithEmailPassword(email, password, preferredName);
         if (result.errorMessage) {
           manualSignInRef.current = false;
-          showBanner('Criar Conta', result.errorMessage, 'info');
+          showBanner('Criar Conta', result.errorMessage, 'error');
           return;
         }
         if (result.needsEmailVerification) {
@@ -384,7 +420,7 @@ export default function App() {
           showBanner(
             'Conta Criada!',
             'Enviamos um link de confirmação para o seu e-mail. Confirme e toque em "Já confirmei meu e-mail".',
-            'water',
+            'success',
           );
         }
       } finally {
@@ -420,10 +456,10 @@ export default function App() {
         showBanner(
           'E-mail Reenviado',
           'Confira sua caixa de entrada e também a pasta de Spam/Lixo Eletrônico.',
-          'water',
+          'success',
         );
       } else if (res.errorMessage) {
-        showBanner('Reenvio de E-mail', res.errorMessage, 'info');
+        showBanner('Reenvio de E-mail', res.errorMessage, 'error');
       }
     } finally {
       setCloudAuthBusy(false);
@@ -439,10 +475,10 @@ export default function App() {
           showBanner(
             'Link Enviado',
             'Enviamos um e-mail para redefinir sua senha. Confira sua caixa de entrada e Spam.',
-            'water',
+            'success',
           );
         } else if (res.errorMessage) {
-          showBanner('Esqueci minha senha', res.errorMessage, 'info');
+          showBanner('Esqueci minha senha', res.errorMessage, 'error');
         }
       } finally {
         setCloudAuthBusy(false);
@@ -462,7 +498,7 @@ export default function App() {
         'info',
       );
     } catch {
-      showBanner('Erro ao Sair', 'Não foi possível desconectar da conta agora.', 'info');
+      showBanner('Erro ao Sair', 'Não foi possível desconectar da conta agora.', 'error');
     } finally {
       setCloudAuthBusy(false);
     }
@@ -479,6 +515,8 @@ export default function App() {
         lastSyncedStateRef.current,
         knownDocsRef.current,
       );
+      await syncProgressPhotosWithCloud(firebaseUser).catch(() => {});
+      setPhotosRefreshNonce((n) => n + 1);
       const syncTime = formatSyncTime();
       lastSyncedStateRef.current = current;
       lastSyncedJsonRef.current = JSON.stringify(current);
@@ -486,7 +524,7 @@ export default function App() {
       setCloudLastSyncedLabel(syncTime);
       showBanner(
         'Sincronização Manual Concluída',
-        `Seus dados foram salvos e atualizados na nuvem às ${syncTime}.`,
+        `Seus dados e fotos foram salvos e atualizados na nuvem às ${syncTime}.`,
         'sync',
       );
       void sendSystemNotification(
@@ -501,7 +539,7 @@ export default function App() {
         showBanner(
           'Limite Diário Atingido',
           'Cota diária gratuita do Firestore excedida. Tente novamente amanhã.',
-          'info',
+          'error',
         );
         return;
       }
@@ -511,6 +549,42 @@ export default function App() {
       });
     }
   }, [firebaseUser, showBanner]);
+
+  const handleSyncPhotoUpload = useCallback(
+    async (entry: ProgressPhotoEntry) => {
+      if (!firebaseUser || !firebaseUser.emailVerified) return;
+      try {
+        await uploadProgressPhotoToCloud(firebaseUser, entry);
+      } catch (err) {
+        if (isQuotaExceededError(err)) {
+          showBanner(
+            'Limite Diário Atingido',
+            'A foto foi salva no aparelho, mas a cota do Firestore foi atingida hoje.',
+            'error',
+          );
+        } else {
+          showBanner(
+            'Foto Salva Localmente',
+            'Não foi possível enviar a foto para sua conta agora; ela será sincronizada quando a conexão voltar.',
+            'info',
+          );
+        }
+      }
+    },
+    [firebaseUser, showBanner],
+  );
+
+  const handleSyncPhotoDelete = useCallback(
+    async (photoId: string) => {
+      if (!firebaseUser || !firebaseUser.emailVerified) return;
+      try {
+        await deleteProgressPhotoFromCloud(firebaseUser, photoId);
+      } catch {
+        // Já removida localmente; limpeza futura ocorrerá na próxima sessão
+      }
+    },
+    [firebaseUser],
+  );
 
   const cloudAccountInfo: CloudAccountInfo | null = useMemo(() => {
     if (!firebaseUser || !firebaseUser.emailVerified) return null;
@@ -804,7 +878,7 @@ export default function App() {
       ...prev,
       waterPresets: nextPresets,
     }));
-    showBanner('Botões de Água Atualizados', 'Seus atalhos rápidos de hidratação foram salvos.', 'water');
+    showBanner('Botões de Água Atualizados', 'Seus atalhos rápidos de hidratação foram salvos.', 'success');
   };
 
   const handleAddSupplement = (item: Omit<SupplementItem, 'id'>) => {
@@ -820,7 +894,7 @@ export default function App() {
       ...prev,
       supplements: [...prev.supplements, newItem],
     }));
-    showBanner('Suplemento Adicionado', `"${newItem.name}" adicionado ao seu checklist diário.`, 'info');
+    showBanner('Suplemento Adicionado', `"${newItem.name}" adicionado ao seu checklist diário.`, 'success');
   };
 
   const handleRemoveSupplement = (id: string) => {
@@ -894,7 +968,7 @@ export default function App() {
   const handleRequestPushPermission = async () => {
     const capGranted = await ensureCapacitorNotificationPermission();
     if (capGranted) {
-      showBanner('Notificações Nativas Ativas', 'Permissão de notificação do Android concedida para o APK NutriFlow.', 'water');
+      showBanner('Notificações Nativas Ativas', 'Permissão de notificação do Android concedida para o APK NutriFlow.', 'success');
       return;
     }
     if (!('Notification' in window)) {
@@ -907,13 +981,13 @@ export default function App() {
     }
     if (Notification.permission === 'granted') {
       await sendSystemNotification('NutriFlow Ativo', 'As notificações do sistema já estão liberadas para seus lembretes.');
-      showBanner('Push Ativo', 'As notificações do sistema já estão liberadas.', 'water');
+      showBanner('Push Ativo', 'As notificações do sistema já estão liberadas.', 'success');
       return;
     }
     const perm = await Notification.requestPermission();
     if (perm === 'granted') {
       await sendSystemNotification('Notificações Ativadas!', 'Você receberá avisos para beber água e acompanhar suas metas.');
-      showBanner('Notificações Ativadas', 'Avisos de hidratação liberados neste dispositivo.', 'water');
+      showBanner('Notificações Ativadas', 'Avisos de hidratação liberados neste dispositivo.', 'success');
     } else {
       showBanner(
         'Permissão Pendente',
@@ -973,7 +1047,7 @@ export default function App() {
       ...prev,
       customFoods: prev.customFoods.map((f) => (f.id === updated.id ? updated : f)),
     }));
-    showBanner('Alimento Atualizado', `"${updated.name}" foi atualizado na sua lista.`, 'info');
+    showBanner('Alimento Atualizado', `"${updated.name}" foi atualizado na sua lista.`, 'success');
   };
 
   const handleDeleteCustomFood = (foodId: string) => {
@@ -1017,7 +1091,7 @@ export default function App() {
     showBanner(
       'Itens Adicionados',
       `${items.length} ${items.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${formatDateBR(appState.selectedDate)}.`,
-      'water',
+      'success',
     );
   };
 
@@ -1035,7 +1109,7 @@ export default function App() {
         },
       };
     });
-    showBanner('Item Atualizado', `"${updated.name}" foi atualizado.`, 'info');
+    showBanner('Item Atualizado', `"${updated.name}" foi atualizado.`, 'success');
   };
 
   const handleRemoveFood = (foodId: string) => {
@@ -1051,6 +1125,18 @@ export default function App() {
           },
         },
       };
+    });
+  };
+
+  const handleRequestRemoveFood = (item: LoggedFoodItem) => {
+    setConfirmState({
+      open: true,
+      title: 'Excluir alimento?',
+      message: `Deseja remover "${item.name}" (${item.calories} kcal · ${item.meal}) do registro de ${formatDateBR(appState.selectedDate)}?`,
+      onConfirm: () => {
+        handleRemoveFood(item.id);
+        showBanner('Alimento Removido', `"${item.name}" foi excluído da refeição.`, 'success');
+      },
     });
   };
 
@@ -1085,7 +1171,7 @@ export default function App() {
     showBanner(
       'Refeições Copiadas',
       `${copiedItems.length} ${copiedItems.length === 1 ? 'item copiado' : 'itens copiados'} de ${formatDateBR(yesterdayDate)}.`,
-      'water',
+      'success',
     );
   };
 
@@ -1129,7 +1215,7 @@ export default function App() {
     showBanner(
       'Refeição Copiada',
       `${sourceMeal} (${copiedItems.length} ${copiedItems.length === 1 ? 'item' : 'itens'}) de ${formatDateBR(sourceDate)} copiada para ${targetMeal}.`,
-      'water',
+      'success',
     );
   };
 
@@ -1157,7 +1243,7 @@ export default function App() {
       ...prev,
       favoriteMeals: [newFav, ...prev.favoriteMeals],
     }));
-    showBanner('Favorito Salvo', `"${name}" salvo em Refeições Favoritas.`, 'water');
+    showBanner('Favorito Salvo', `"${name}" salvo em Refeições Favoritas.`, 'success');
   };
 
   const handleApplyFavoriteMeal = (fav: FavoriteMeal, targetMeal: MealCategory) => {
@@ -1179,7 +1265,7 @@ export default function App() {
         },
       };
     });
-    showBanner('Favorito Lançado', `"${fav.name}" adicionado em ${targetMeal}.`, 'water');
+    showBanner('Favorito Lançado', `"${fav.name}" adicionado em ${targetMeal}.`, 'success');
   };
 
   const handleDeleteFavoriteMeal = (favId: string) => {
@@ -1246,20 +1332,38 @@ export default function App() {
       showBanner(
         'Metabolismo Recalculado',
         `Novo peso: ${log.weight.toFixed(1)} kg${wLabel} · Meta ajustada: ${fmtSigned(kcalDelta, ' kcal')}, ${fmtSigned(protDelta, 'g')} prot. e ${fmtSigned(waterDelta, ' ml')} água.`,
-        'water',
+        'success',
       );
     } else {
       showBanner(
         'Peso Registrado',
         `Peso atualizado para ${log.weight.toFixed(1)} kg · Meta mantida em ${nextTargets.targetCalories} kcal e ${nextTargets.recommendedWater} ml de água.`,
-        'water',
+        'success',
       );
     }
   };
 
+  const handleEditWeightLog = (index: number, updated: WeightLog) => {
+    setAppState((prev) => {
+      const nextLogs = prev.weightLogs
+        .map((w, i) => (i === index ? updated : w))
+        .sort((a, b) => a.date.localeCompare(b.date));
+      const latest = nextLogs[nextLogs.length - 1];
+      return {
+        ...prev,
+        profile: latest ? { ...prev.profile, weight: latest.weight } : prev.profile,
+        weightLogs: nextLogs,
+      };
+    });
+    showBanner(
+      'Pesagem Atualizada',
+      `Registro de ${formatDateBR(updated.date)} atualizado para ${updated.weight.toFixed(1)} kg.`,
+      'success',
+    );
+  };
+
   const handleDeleteWeightLog = (index: number) => {
     setAppState((prev) => {
-      if (prev.weightLogs.length <= 1) return prev;
       const nextLogs = prev.weightLogs.filter((_, i) => i !== index);
       const latest = nextLogs[nextLogs.length - 1];
       return {
@@ -1268,6 +1372,7 @@ export default function App() {
         weightLogs: nextLogs,
       };
     });
+    showBanner('Pesagem Excluída', 'O registro de peso foi removido do histórico.', 'success');
   };
 
   const handleAddBodyMeasurement = (entry: BodyMeasurementLog) => {
@@ -1277,7 +1382,7 @@ export default function App() {
         a.date.localeCompare(b.date),
       ),
     }));
-    showBanner('Medidas Salvas', `Registro de ${formatDateBR(entry.date)} salvo com sucesso.`, 'water');
+    showBanner('Medidas Salvas', `Registro de ${formatDateBR(entry.date)} salvo com sucesso.`, 'success');
   };
 
   const handleDeleteBodyMeasurement = (id: string) => {
@@ -1298,7 +1403,7 @@ export default function App() {
         false,
       ),
     }));
-    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas, cardápio e favoritos.', 'water');
+    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas, cardápio e favoritos.', 'success');
   };
 
   const handleToggleShoppingItem = (id: string) => {
@@ -1387,7 +1492,28 @@ export default function App() {
     showBanner(
       'Treino Registrado',
       `${entry.name} (${entry.durationMin} min · -${entry.caloriesBurned} kcal) salvo.`,
-      'water',
+      'success',
+    );
+  };
+
+  const handleUpdateWorkout = (updated: WorkoutLog) => {
+    setAppState((prev) => {
+      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [prev.selectedDate]: {
+            ...current,
+            workouts: (current.workouts || []).map((w) => (w.id === updated.id ? updated : w)),
+          },
+        },
+      };
+    });
+    showBanner(
+      'Treino Atualizado',
+      `${updated.name} (${updated.durationMin} min · -${updated.caloriesBurned} kcal) atualizado.`,
+      'success',
     );
   };
 
@@ -1405,6 +1531,7 @@ export default function App() {
         },
       };
     });
+    showBanner('Treino Excluído', 'O treino foi removido do registro do dia.', 'success');
   };
 
   const handleStartFast = (protocolHours: number) => {
@@ -1423,7 +1550,7 @@ export default function App() {
     showBanner(
       `Jejum ${safeHours}:${24 - safeHours} Iniciado`,
       'Cronômetro iniciado! Você receberá um aviso ao concluir a meta.',
-      'water',
+      'success',
     );
   };
 
@@ -1515,7 +1642,7 @@ export default function App() {
     showBanner(
       'Cardápio Atualizado',
       `${copies.length} ${copies.length === 1 ? 'item copiado' : 'itens copiados'} para o cardápio semanal.`,
-      'water',
+      'success',
     );
   };
 
@@ -1549,7 +1676,7 @@ export default function App() {
     showBanner(
       'Cardápio Lançado',
       `${logged.length} ${logged.length === 1 ? 'alimento lançado' : 'alimentos lançados'} em ${formatDateBR(appState.selectedDate)}.`,
-      'water',
+      'success',
     );
   };
 
@@ -1567,7 +1694,7 @@ export default function App() {
     showBanner(
       'Lista de Compras Pronta',
       'Lista de supermercado gerada diretamente a partir do seu Cardápio da Semana.',
-      'water',
+      'success',
     );
   };
 
@@ -1576,7 +1703,7 @@ export default function App() {
       ...prev,
       profile: nextProfile,
     }));
-    showBanner('Perfil Salvo', 'Suas metas de calorias, macronutrientes e água foram atualizadas.', 'water');
+    showBanner('Perfil Salvo', 'Suas metas de calorias, macronutrientes e água foram atualizadas.', 'success');
   };
 
   const handleUpdateTargetWeight = (nextTarget?: number) => {
@@ -1592,7 +1719,7 @@ export default function App() {
       nextTarget
         ? `Peso desejado definido em ${nextTarget.toFixed(1)} kg.`
         : 'A linha de meta foi removida do gráfico de peso.',
-      'water',
+      'success',
     );
   };
 
@@ -1608,7 +1735,7 @@ export default function App() {
     showBanner(
       `Bem-vindo, ${initialProfile.name}!`,
       'Suas metas diárias de calorias, macros e água foram configuradas.',
-      'water',
+      'success',
     );
   };
 
@@ -1616,11 +1743,11 @@ export default function App() {
     try {
       await exportBackupJson(
         appState,
-        (title, message) => showBanner(title, message, 'water'),
+        (title, message, bannerMode) => showBanner(title, message, bannerMode ?? 'download'),
         mode,
       );
     } catch {
-      showBanner('Erro no Backup', 'Não foi possível gerar o arquivo de backup JSON.', 'info');
+      showBanner('Erro no Backup', 'Não foi possível gerar o arquivo de backup JSON.', 'error');
     }
   };
 
@@ -1634,16 +1761,74 @@ export default function App() {
         onConfirm: () => {
           setAppState(restored);
           setActiveTab('dashboard');
-          showBanner('Backup Restaurado', 'Seu perfil, histórico de refeições, água e pesos foram restaurados.', 'water');
+          showBanner('Backup Restaurado', 'Seu perfil, histórico de refeições, água e pesos foram restaurados.', 'success');
         },
       });
     } catch {
       showBanner(
         'Arquivo Inválido',
         'O arquivo selecionado não é um backup válido do NutriFlow (.json).',
+        'error',
+      );
+    }
+  };
+
+  const handleToggleAutoBackup = (enabled: boolean) => {
+    const nextCfg = { ...autoBackupConfig, enabled };
+    saveAutoBackupConfig(nextCfg);
+    setAutoBackupConfig(nextCfg);
+    if (enabled) {
+      const res = maybeRunWeeklyAutoBackup(appStateRef.current);
+      if (res.ran) {
+        setAutoBackupConfig({ enabled: true, lastSavedAt: res.savedAt });
+      }
+      showBanner(
+        'Backup Semanal Ativado',
+        'Uma cópia automática dos seus dados será salva a cada 7 dias neste dispositivo.',
+        'success',
+      );
+    } else {
+      showBanner(
+        'Backup Semanal Desativado',
+        'O backup automático foi pausado; o backup manual continua disponível.',
         'info',
       );
     }
+  };
+
+  const handleDownloadAutoBackup = async () => {
+    try {
+      await downloadLatestAutoBackup(
+        appStateRef.current,
+        (title, message, bannerMode) => showBanner(title, message, bannerMode ?? 'download'),
+        'save_and_share',
+      );
+    } catch {
+      showBanner('Erro no Backup Automático', 'Não foi possível baixar o backup semanal em JSON.', 'error');
+    }
+  };
+
+  const handleRestoreAutoBackup = () => {
+    const stored = loadStoredAutoBackup();
+    if (!stored) {
+      showBanner(
+        'Nenhum Backup Semanal',
+        'Ainda não existe uma cópia semanal automática salva neste aparelho.',
+        'info',
+      );
+      return;
+    }
+    const normalized = normalizeParsedAppState(stored.data);
+    setConfirmState({
+      open: true,
+      title: 'Restaurar Backup Semanal',
+      message: `Deseja restaurar a cópia automática salva em ${formatDateBR(stored.dateISO)} para "${normalized.profile.name || 'Usuário'}"? Os dados atuais neste aparelho serão substituídos.`,
+      onConfirm: () => {
+        setAppState(normalized);
+        setActiveTab('dashboard');
+        showBanner('Backup Restaurado', 'Seus dados foram restaurados a partir do backup semanal.', 'success');
+      },
+    });
   };
 
   const handleRequestResetAll = () => {
@@ -1746,7 +1931,7 @@ export default function App() {
             onAddFood={handleAddFood}
             onAddMultipleFoods={handleAddMultipleFoods}
             onUpdateLoggedFood={handleUpdateLoggedFood}
-            onRemoveFood={handleRemoveFood}
+            onRequestRemoveFood={handleRequestRemoveFood}
             onRequestClearTodayFoods={handleRequestClearTodayFoods}
             onCopyFromYesterday={handleCopyFromYesterday}
             onCopyMealFromDate={handleCopyMealFromDate}
@@ -1761,6 +1946,7 @@ export default function App() {
             onClearCheckedShoppingItems={handleClearCheckedShoppingItems}
             onToggleWorkoutCalorieCredit={handleToggleWorkoutCalorieCredit}
             onAddWorkout={handleAddWorkout}
+            onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
             onStartFast={handleStartFast}
             onStopFast={handleStopFast}
@@ -1784,8 +1970,13 @@ export default function App() {
             supplements={appState.supplements}
             heightCm={appState.profile.height}
             targetWeight={appState.profile.targetWeight}
+            cloudConnected={Boolean(cloudAccountInfo)}
+            photosRefreshNonce={photosRefreshNonce}
+            onSyncPhotoUpload={handleSyncPhotoUpload}
+            onSyncPhotoDelete={handleSyncPhotoDelete}
             onUpdateTargetWeight={handleUpdateTargetWeight}
             onAddWeightLog={handleAddWeightLog}
+            onEditWeightLog={handleEditWeightLog}
             onDeleteWeightLog={handleDeleteWeightLog}
             onAddBodyMeasurement={handleAddBodyMeasurement}
             onDeleteBodyMeasurement={handleDeleteBodyMeasurement}
@@ -1793,7 +1984,7 @@ export default function App() {
               handleChangeDate(isoDate);
               setActiveTab('dashboard');
             }}
-            onFeedback={(title, message) => showBanner(title, message, 'water')}
+            onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'success')}
           />
         )}
 
@@ -1808,7 +1999,7 @@ export default function App() {
         {activeTab === 'bmi' && (
           <BmiReportTab
             profile={appState.profile}
-            onFeedback={(title, message) => showBanner(title, message, 'info')}
+            onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'info')}
           />
         )}
 
@@ -1835,6 +2026,11 @@ export default function App() {
             onSaveProfile={handleSaveProfile}
             onExportBackup={handleExportBackup}
             onImportBackupJson={handleImportBackupJson}
+            autoBackupEnabled={autoBackupConfig.enabled}
+            lastAutoBackupAt={autoBackupConfig.lastSavedAt}
+            onToggleAutoBackup={handleToggleAutoBackup}
+            onDownloadAutoBackup={handleDownloadAutoBackup}
+            onRestoreAutoBackup={handleRestoreAutoBackup}
             onRequestResetAll={handleRequestResetAll}
           />
         )}

@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { AppState, ExportActionMode, NutritionTargets } from '../types/nutriflow';
+import type { AppState, ExportActionMode, FeedbackCallback, NutritionTargets } from '../types/nutriflow';
 import { formatDateBR, getTodayISO, type MonthlyProgressSummary } from './calculations';
 import { isRunningInCapacitorNative } from './notifications';
 
@@ -50,7 +50,7 @@ function blobToBase64Data(blob: Blob): Promise<string> {
 async function saveViaCapacitorNative(
   blob: Blob,
   filename: string,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<boolean> {
   const plugins = getCapacitorPlugins();
@@ -77,6 +77,7 @@ async function saveViaCapacitorNative(
     onFeedback(
       'Arquivo Salvo no Celular',
       `Salvo em Documentos/NutriFlow/${filename}.`,
+      'download',
     );
 
     if (mode === 'save_and_share' && plugins?.Share && saved?.uri) {
@@ -108,7 +109,7 @@ async function saveViaCapacitorNative(
         url: cached.uri,
         dialogTitle: 'Salvar ou compartilhar arquivo',
       });
-      onFeedback('Arquivo Pronto', `Escolha onde salvar ${filename} no dispositivo.`);
+      onFeedback('Arquivo Pronto', `Escolha onde salvar ${filename} no dispositivo.`, 'download');
       return true;
     }
   } catch {
@@ -122,7 +123,7 @@ export async function triggerMobileFileDownload(
   blob: Blob,
   filename: string,
   mimeType: string,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   if (isRunningInCapacitorNative()) {
@@ -138,7 +139,11 @@ export async function triggerMobileFileDownload(
           files: [file],
           title: filename,
         });
-        onFeedback('Arquivo Pronto', `Escolha "Salvar no dispositivo" ou onde deseja guardar ${filename}.`);
+        onFeedback(
+          'Arquivo Pronto',
+          `Escolha "Salvar no dispositivo" ou onde deseja guardar ${filename}.`,
+          'download',
+        );
         return;
       }
     } catch (err) {
@@ -158,7 +163,11 @@ export async function triggerMobileFileDownload(
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
     }, 2000);
-    onFeedback('Download Iniciado', `Verifique a pasta Downloads do dispositivo (${filename}).`);
+    onFeedback(
+      'Download Iniciado',
+      `Verifique a pasta Downloads do dispositivo (${filename}).`,
+      'download',
+    );
     return;
   } catch {
     // Fallback below
@@ -693,7 +702,7 @@ function renderNutritionReportCanvas(summary: ReportExportSummary): HTMLCanvasEl
 
 export async function exportNutritionPng(
   summary: ReportExportSummary,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const canvas = renderNutritionReportCanvas(summary);
@@ -714,7 +723,7 @@ export async function exportNutritionPng(
 
 export async function exportNutritionPdf(
   summary: ReportExportSummary,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const canvas = renderNutritionReportCanvas(summary);
@@ -745,7 +754,7 @@ export async function exportNutritionPdf(
 
 export async function exportNutritionTxt(
   summary: ReportExportSummary,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const lines = [
@@ -778,7 +787,7 @@ export async function exportNutritionTxt(
 
 export async function exportBackupJson(
   state: AppState,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const payload = {
@@ -1080,7 +1089,7 @@ export async function exportMonthlyReportPng(
   userName: string,
   targets: NutritionTargets,
   hasSupplements: boolean,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const canvas = renderMonthlyReportCanvas(summary, userName, targets, hasSupplements);
@@ -1102,7 +1111,7 @@ export async function exportMonthlyReportPdf(
   userName: string,
   targets: NutritionTargets,
   hasSupplements: boolean,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const canvas = renderMonthlyReportCanvas(summary, userName, targets, hasSupplements);
@@ -1134,7 +1143,7 @@ export async function exportMonthlyReportTxt(
   userName: string,
   targets: NutritionTargets,
   hasSupplements: boolean,
-  onFeedback: (title: string, message: string) => void,
+  onFeedback: FeedbackCallback,
   mode: ExportActionMode = 'save_and_share',
 ): Promise<void> {
   const lines = [

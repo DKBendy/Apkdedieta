@@ -5,6 +5,7 @@ import {
   Clock,
   Dumbbell,
   Flame,
+  Pencil,
   Play,
   Plus,
   Square,
@@ -28,6 +29,7 @@ interface WorkoutModalProps {
   workoutCalorieCredit: boolean;
   onToggleCalorieCredit: (enabled: boolean) => void;
   onAddWorkout: (entry: Omit<WorkoutLog, 'id'>) => void;
+  onUpdateWorkout: (updated: WorkoutLog) => void;
   onRemoveWorkout: (id: string) => void;
   onClose: () => void;
 }
@@ -40,13 +42,23 @@ export const WorkoutModal: React.FC<WorkoutModalProps> = ({
   workoutCalorieCredit,
   onToggleCalorieCredit,
   onAddWorkout,
+  onUpdateWorkout,
   onRemoveWorkout,
   onClose,
 }) => {
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [category, setCategory] = useState<WorkoutCategory>('musculacao');
   const [customName, setCustomName] = useState('');
   const [durationMin, setDurationMin] = useState('50');
   const [manualKcal, setManualKcal] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setEditingId(null);
+      setCustomName('');
+      setManualKcal('');
+    }
+  }, [open]);
 
   useBodyScrollLock(open);
 
@@ -71,10 +83,28 @@ export const WorkoutModal: React.FC<WorkoutModalProps> = ({
 
   const handleSelectCategory = (cat: WorkoutCategory) => {
     setCategory(cat);
-    const preset = WORKOUT_PRESETS.find((w) => w.category === cat);
-    if (preset) {
-      setDurationMin(String(preset.defaultDurationMin));
+    if (!editingId) {
+      const preset = WORKOUT_PRESETS.find((w) => w.category === cat);
+      if (preset) {
+        setDurationMin(String(preset.defaultDurationMin));
+      }
+      setManualKcal('');
     }
+  };
+
+  const startEditWorkout = (w: WorkoutLog) => {
+    setEditingId(w.id);
+    setCategory(w.category);
+    setCustomName(w.name);
+    setDurationMin(String(w.durationMin));
+    setManualKcal(String(w.caloriesBurned));
+  };
+
+  const cancelEditWorkout = () => {
+    setEditingId(null);
+    setCategory('musculacao');
+    setCustomName('');
+    setDurationMin('50');
     setManualKcal('');
   };
 
@@ -86,14 +116,25 @@ export const WorkoutModal: React.FC<WorkoutModalProps> = ({
         ? Math.max(0, Math.min(5000, Math.round(Number(manualKcal) || 0)))
         : estimatedKcal;
     const name = customName.trim() || selectedPreset.label;
-    onAddWorkout({
-      name: name.slice(0, 80),
-      category,
-      durationMin: mins,
-      caloriesBurned: kcal,
-    });
-    setCustomName('');
-    setManualKcal('');
+    if (editingId) {
+      onUpdateWorkout({
+        id: editingId,
+        name: name.slice(0, 80),
+        category,
+        durationMin: mins,
+        caloriesBurned: kcal,
+      });
+      cancelEditWorkout();
+    } else {
+      onAddWorkout({
+        name: name.slice(0, 80),
+        category,
+        durationMin: mins,
+        caloriesBurned: kcal,
+      });
+      setCustomName('');
+      setManualKcal('');
+    }
   };
 
   return (
@@ -211,13 +252,33 @@ export const WorkoutModal: React.FC<WorkoutModalProps> = ({
               />
             </div>
 
-            <button
-              type="submit"
-              className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm py-3 min-h-[46px] rounded-xl transition flex items-center justify-center gap-2"
-            >
-              <Plus className="w-4 h-4" /> Registrar Treino (+
-              {manualKcal.trim() !== '' ? Math.round(Number(manualKcal) || 0) : estimatedKcal} kcal)
-            </button>
+            <div className="flex gap-2">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={cancelEditWorkout}
+                  className="px-4 py-3 min-h-[46px] rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 transition whitespace-nowrap"
+                >
+                  Cancelar
+                </button>
+              )}
+              <button
+                type="submit"
+                className="flex-1 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm py-3 min-h-[46px] rounded-xl transition flex items-center justify-center gap-2"
+              >
+                {editingId ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" /> Salvar Alterações (
+                    {manualKcal.trim() !== '' ? Math.round(Number(manualKcal) || 0) : estimatedKcal} kcal)
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-4 h-4" /> Registrar Treino (+
+                    {manualKcal.trim() !== '' ? Math.round(Number(manualKcal) || 0) : estimatedKcal} kcal)
+                  </>
+                )}
+              </button>
+            </div>
           </form>
 
           <div className="space-y-2">
@@ -238,33 +299,51 @@ export const WorkoutModal: React.FC<WorkoutModalProps> = ({
               </div>
             ) : (
               <div className="space-y-2">
-                {workouts.map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex items-center justify-between gap-3 bg-slate-950/75 border border-slate-800 rounded-2xl px-3.5 py-2.5"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="bg-emerald-500/15 text-emerald-400 p-2 rounded-xl shrink-0">
-                        <Activity className="w-4 h-4" />
+                {workouts.map((w) => {
+                  const isEditingThis = editingId === w.id;
+                  return (
+                    <div
+                      key={w.id}
+                      className={`flex items-center justify-between gap-2 bg-slate-950/75 border rounded-2xl px-3.5 py-2.5 transition ${
+                        isEditingThis ? 'border-emerald-500/60' : 'border-slate-800'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="bg-emerald-500/15 text-emerald-400 p-2 rounded-xl shrink-0">
+                          <Activity className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-white truncate">{w.name}</p>
+                          <p className="text-[11px] text-slate-400 tabular-nums">
+                            {w.durationMin} min ·{' '}
+                            <strong className="text-sky-300">{w.caloriesBurned} kcal queimadas</strong>
+                          </p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">{w.name}</p>
-                        <p className="text-[11px] text-slate-400 tabular-nums">
-                          {w.durationMin} min ·{' '}
-                          <strong className="text-sky-300">{w.caloriesBurned} kcal queimadas</strong>
-                        </p>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => startEditWorkout(w)}
+                          aria-label={`Editar ${w.name}`}
+                          className="text-slate-400 hover:text-sky-400 transition min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (editingId === w.id) cancelEditWorkout();
+                            onRemoveWorkout(w.id);
+                          }}
+                          aria-label={`Remover ${w.name}`}
+                          className="text-slate-400 hover:text-rose-400 transition min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => onRemoveWorkout(w.id)}
-                      aria-label={`Remover ${w.name}`}
-                      className="text-slate-400 hover:text-rose-400 transition min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl shrink-0"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

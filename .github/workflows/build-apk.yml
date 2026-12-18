@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     name: Compilar NutriFlow APK
@@ -53,7 +56,7 @@ jobs:
             echo "has_release_signing=true" >> "$GITHUB_OUTPUT"
           else
             echo "has_release_signing=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Secrets de assinatura Release ausentes. Gerando APK Debug temporariamente."
+            echo "::notice::Secrets de assinatura Release ausentes. Gerando APK Debug assinado automaticamente."
           fi
 
       - name: Preparar Keystore e compilar APK Release assinado
@@ -74,26 +77,68 @@ jobs:
         if: always() && steps.check_signing.outputs.has_release_signing == 'true'
         run: rm -f "${{ runner.temp }}/nutriflow-release.keystore"
 
-      - name: Compilar APK de Debug (fallback sem Secrets)
+      - name: Compilar APK de Debug (fallback assinado)
         if: steps.check_signing.outputs.has_release_signing != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
-      - name: Publicar APK Release para download
-        if: steps.check_signing.outputs.has_release_signing == 'true'
+      - name: Validar integridade e assinatura do APK
+        id: verify_apk
+        run: |
+          mkdir -p dist-apk
+          if [ "${{ steps.check_signing.outputs.has_release_signing }}" = "true" ]; then
+            SRC_APK="android/app/build/outputs/apk/release/app-release.apk"
+            DEST_APK="dist-apk/NutriFlow-Android.apk"
+            ARTIFACT_NAME="NutriFlow-APK-Release"
+          else
+            SRC_APK="android/app/build/outputs/apk/debug/app-debug.apk"
+            DEST_APK="dist-apk/NutriFlow-Debug-Android.apk"
+            ARTIFACT_NAME="NutriFlow-APK-Debug"
+          fi
+
+          if [ ! -s "$SRC_APK" ]; then
+            echo "Erro: APK não encontrado ou vazio em $SRC_APK"
+            exit 1
+          fi
+
+          unzip -tqq "$SRC_APK"
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose "$SRC_APK"
+          fi
+
+          cp "$SRC_APK" "$DEST_APK"
+          sha256sum "$DEST_APK"
+          echo "apk_path=$DEST_APK" >> "$GITHUB_OUTPUT"
+          echo "apk_name=$(basename "$DEST_APK")" >> "$GITHUB_OUTPUT"
+          echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Publicar Artifact sem recomprimir (compatível com ZArchiver)
         uses: actions/upload-artifact@v4
         with:
-          name: NutriFlow-APK-Release
-          path: android/app/build/outputs/apk/release/app-release.apk
+          name: ${{ steps.verify_apk.outputs.artifact_name }}
+          path: ${{ steps.verify_apk.outputs.apk_path }}
+          compression-level: 0
           if-no-files-found: error
 
-      - name: Publicar APK Debug para download
-        if: steps.check_signing.outputs.has_release_signing != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: NutriFlow-APK-Debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-
+      - name: Publicar APK direto em GitHub Releases (sem .zip)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_PATH: ${{ steps.verify_apk.outputs.apk_path }}
+          APK_NAME: ${{ steps.verify_apk.outputs.apk_name }}
+        run: |
+          TAG="latest-apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$APK_PATH" --clobber
+            gh release edit "$TAG" \
+              --title "NutriFlow Android APK (Mais Recente)" \
+              --notes "Download direto do arquivo .apk pronto para instalar no Android (sem precisar extrair .zip). Arquivo: ${APK_NAME} · Commit: ${GITHUB_SHA::7}"
+          else
+            gh release create "$TAG" "$APK_PATH" \
+              --title "NutriFlow Android APK (Mais Recente)" \
+              --notes "Download direto do arquivo .apk pronto para instalar no Android (sem precisar extrair .zip). Arquivo: ${APK_NAME} · Commit: ${GITHUB_SHA::7}"
+          fi

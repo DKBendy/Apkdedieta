@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Camera,
+  Cloud,
   Lock,
   Plus,
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { ProgressPhotoEntry, ProgressPhotoPose } from '../types/nutriflow';
+import type { FeedbackCallback, ProgressPhotoEntry, ProgressPhotoPose } from '../types/nutriflow';
 import { formatDateBR, getTodayISO } from '../utils/calculations';
 import {
   PHOTO_POSE_LABELS,
@@ -20,11 +21,19 @@ import { ThemedDatePicker } from './ThemedPickers';
 
 interface ProgressPhotosPanelProps {
   currentWeightKg?: number;
-  onFeedback: (title: string, message: string) => void;
+  cloudConnected?: boolean;
+  photosRefreshNonce?: number;
+  onSyncPhotoUpload?: (entry: ProgressPhotoEntry) => Promise<void>;
+  onSyncPhotoDelete?: (id: string) => Promise<void>;
+  onFeedback: FeedbackCallback;
 }
 
 export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
   currentWeightKg,
+  cloudConnected = false,
+  photosRefreshNonce = 0,
+  onSyncPhotoUpload,
+  onSyncPhotoDelete,
   onFeedback,
 }) => {
   const [photos, setPhotos] = useState<ProgressPhotoEntry[]>([]);
@@ -51,11 +60,14 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
         if (!active) return;
         setPhotos(list);
         if (list.length >= 2) {
-          setBeforeId(list[0].id);
-          setAfterId(list[list.length - 1].id);
+          setBeforeId((prev) => prev || list[0].id);
+          setAfterId((prev) => prev || list[list.length - 1].id);
         } else if (list.length === 1) {
           setBeforeId(list[0].id);
           setAfterId(list[0].id);
+        } else {
+          setBeforeId('');
+          setAfterId('');
         }
       })
       .finally(() => {
@@ -64,7 +76,7 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
     return () => {
       active = false;
     };
-  }, []);
+  }, [photosRefreshNonce]);
 
   const beforePhoto = useMemo(
     () => photos.find((p) => p.id === beforeId) || photos[0] || null,
@@ -101,6 +113,13 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
       };
 
       await saveProgressPhoto(entry);
+      if (cloudConnected && onSyncPhotoUpload) {
+        try {
+          await onSyncPhotoUpload(entry);
+        } catch {
+          // Local copy preserved even if offline
+        }
+      }
       const updated = await listProgressPhotos();
       setPhotos(updated);
       if (updated.length === 1) {
@@ -111,9 +130,15 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
         setAfterId(entry.id);
       }
       setNoteInput('');
-      onFeedback('Foto Salva', 'Sua foto de progresso foi salva com privacidade neste aparelho.');
+      onFeedback(
+        'Foto Salva',
+        cloudConnected
+          ? 'Sua foto de progresso foi salva no aparelho e sincronizada na sua conta.'
+          : 'Sua foto de progresso foi salva com privacidade neste aparelho.',
+        'success',
+      );
     } catch {
-      onFeedback('Erro na Foto', 'Não foi possível processar a imagem selecionada.');
+      onFeedback('Erro na Foto', 'Não foi possível processar a imagem selecionada.', 'error');
     } finally {
       setSaving(false);
     }
@@ -122,12 +147,20 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
   const handleDelete = async (id: string) => {
     try {
       await deleteProgressPhoto(id);
+      if (cloudConnected && onSyncPhotoDelete) {
+        try {
+          await onSyncPhotoDelete(id);
+        } catch {
+          // Ignore network error during delete
+        }
+      }
       const updated = await listProgressPhotos();
       setPhotos(updated);
       if (beforeId === id) setBeforeId(updated[0]?.id || '');
       if (afterId === id) setAfterId(updated[updated.length - 1]?.id || '');
+      onFeedback('Foto Removida', 'A foto selecionada foi excluída.', 'success');
     } catch {
-      onFeedback('Erro ao Excluir', 'Não foi possível remover a foto selecionada.');
+      onFeedback('Erro ao Excluir', 'Não foi possível remover a foto selecionada.', 'error');
     }
   };
 
@@ -150,8 +183,17 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
             </p>
           </div>
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold bg-slate-950 border border-slate-800 text-slate-300 px-3 py-1.5 rounded-xl">
-            <Lock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>Salvas apenas neste aparelho</span>
+            {cloudConnected ? (
+              <>
+                <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Salvas no aparelho e na conta</span>
+              </>
+            ) : (
+              <>
+                <Lock className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+                <span>Salvas apenas neste aparelho</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -259,7 +301,9 @@ export const ProgressPhotosPanel: React.FC<ProgressPhotosPanelProps> = ({
             <Plus className="w-6 h-6 text-slate-600 mx-auto" />
             <p className="text-sm font-bold text-slate-300">Nenhuma foto de evolução salva ainda</p>
             <p className="text-xs text-slate-500 max-w-md mx-auto">
-              Tire ou envie sua primeira foto acima. As fotos ficam armazenadas localmente com segurança e não ocupam sua cota na nuvem.
+              {cloudConnected
+                ? 'Tire ou envie sua primeira foto acima. Elas ficam armazenadas com segurança neste aparelho e na sua conta Google.'
+                : 'Tire ou envie sua primeira foto acima. Entre com sua conta Google para sincronizar também na nuvem.'}
             </p>
           </div>
         ) : (

@@ -561,6 +561,79 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "ProgressPhotoRecord": {
+      "title": "ProgressPhotoRecord",
+      "description": "Progress photo entry synchronized privately to the owner's Google/Firebase account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "id": {
+          "type": "string",
+          "description": "Photo identifier matching document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "date": {
+          "type": "string",
+          "description": "ISO date of the progress photo (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "pose": {
+          "type": "string",
+          "description": "Photo angle/pose.",
+          "enum": ["frente", "lado", "costas"]
+        },
+        "weightKg": {
+          "type": "number",
+          "description": "Optional recorded body weight at the time of the photo."
+        },
+        "note": {
+          "type": "string",
+          "description": "Optional note about the photo.",
+          "maxLength": 160
+        },
+        "photoCreatedAt": {
+          "type": "number",
+          "description": "Unix epoch timestamp in milliseconds when the photo was captured."
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed base64 JPEG/WebP/PNG image data URI.",
+          "minLength": 30,
+          "maxLength": 460000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "date",
+        "pose",
+        "note",
+        "photoCreatedAt",
+        "dataUrl",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -595,6 +668,10 @@
     "/users/{userId}/weeklyPlanItems/{itemId}": {
       "schema": { "$ref": "#/entities/WeeklyPlanItemRecord" },
       "description": "Weekly meal planner items keyed by itemId."
+    },
+    "/users/{userId}/progressPhotos/{photoId}": {
+      "schema": { "$ref": "#/entities/ProgressPhotoRecord" },
+      "description": "Owner-only compressed progress photos synchronized with the Google account."
     }
   }
 }

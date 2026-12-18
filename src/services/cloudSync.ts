@@ -22,6 +22,7 @@ import {
   onSnapshot,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -47,6 +48,8 @@ import type {
   GoalKey,
   LoggedFoodItem,
   MealCategory,
+  ProgressPhotoEntry,
+  ProgressPhotoPose,
   ShoppingCategory,
   ShoppingListItem,
   SupplementItem,
@@ -65,6 +68,7 @@ import {
   normalizeSearchText,
 } from '../utils/calculations';
 import { isRunningInCapacitorNative } from '../utils/notifications';
+import { listProgressPhotos, upsertProgressPhotoList } from '../utils/progressPhotosDb';
 
 const VALID_ID_RE = /^[a-zA-Z0-9_\-]+$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -136,10 +140,27 @@ function sanitizeProfileForCloud(profile: UserProfile): Record<string, unknown> 
     goal,
     waterTarget: Math.round(clampNum(profile.waterTarget, 2450, 300, 15000)),
     workoutCalorieCredit: Boolean(profile.workoutCalorieCredit),
+    manualTargetsEnabled: Boolean(profile.manualTargetsEnabled),
   };
   const targetWeight = Number(profile.targetWeight);
   if (Number.isFinite(targetWeight) && targetWeight >= 20 && targetWeight <= 400) {
     result.targetWeight = Math.round(targetWeight * 10) / 10;
+  }
+  const manualCalories = Number(profile.manualCalories);
+  if (Number.isFinite(manualCalories) && manualCalories >= 600 && manualCalories <= 12000) {
+    result.manualCalories = Math.round(manualCalories);
+  }
+  const manualProtein = Number(profile.manualProtein);
+  if (Number.isFinite(manualProtein) && manualProtein >= 20 && manualProtein <= 600) {
+    result.manualProtein = Math.round(manualProtein);
+  }
+  const manualCarbs = Number(profile.manualCarbs);
+  if (Number.isFinite(manualCarbs) && manualCarbs >= 0 && manualCarbs <= 1200) {
+    result.manualCarbs = Math.round(manualCarbs);
+  }
+  const manualFat = Number(profile.manualFat);
+  if (Number.isFinite(manualFat) && manualFat >= 10 && manualFat <= 500) {
+    result.manualFat = Math.round(manualFat);
   }
   return result;
 }
@@ -196,7 +217,7 @@ function sanitizeSupplementsForCloud(supplements: SupplementItem[]): SupplementI
 function sanitizeLoggedFood(item: LoggedFoodItem, idx: number): LoggedFoodItem | null {
   const name = String(item?.name || '').trim().slice(0, 140);
   if (!name) return null;
-  return {
+  const cleaned: LoggedFoodItem = {
     id: String(item.id || `food_${idx}`).slice(0, 128) || `food_${idx}`,
     meal: VALID_MEALS.has(item.meal) ? item.meal : 'Lanches',
     name,
@@ -207,6 +228,10 @@ function sanitizeLoggedFood(item: LoggedFoodItem, idx: number): LoggedFoodItem |
     carbs: clampNum(item.carbs, 0, 0, 2000),
     fat: clampNum(item.fat, 0, 0, 2000),
   };
+  if (typeof item.time === 'string' && /^\d{2}:\d{2}$/.test(item.time.trim())) {
+    cleaned.time = item.time.trim();
+  }
+  return cleaned;
 }
 
 function sanitizeWorkout(w: WorkoutLog, idx: number): WorkoutLog | null {
@@ -1901,4 +1926,163 @@ export function subscribeToCloudState(
   return () => {
     unsubscribers.forEach((unsub) => unsub());
   };
+}
+
+const VALID_PHOTO_POSES = new Set<ProgressPhotoPose>(['frente', 'lado', 'costas']);
+
+function normalizeCloudPhotoDoc(
+  docId: string,
+  raw: Record<string, unknown>,
+): ProgressPhotoEntry | null {
+  const dataUrl = typeof raw.dataUrl === 'string' ? raw.dataUrl : '';
+  if (!dataUrl || dataUrl.length < 30) return null;
+  const pose = VALID_PHOTO_POSES.has(raw.pose as ProgressPhotoPose)
+    ? (raw.pose as ProgressPhotoPose)
+    : 'frente';
+  const entry: ProgressPhotoEntry = {
+    id: docId,
+    date: sanitizeIsoDate(raw.date),
+    pose,
+    note: typeof raw.note === 'string' ? raw.note : '',
+    dataUrl,
+    createdAt: Number(raw.photoCreatedAt) || Date.now(),
+  };
+  const weightKg = Number(raw.weightKg);
+  if (Number.isFinite(weightKg) && weightKg >= 20 && weightKg <= 400) {
+    entry.weightKg = Math.round(weightKg * 10) / 10;
+  }
+  return entry;
+}
+
+export async function uploadProgressPhotoToCloud(
+  user: User,
+  entry: ProgressPhotoEntry,
+): Promise<void> {
+  if (!user.emailVerified) return;
+  if (!entry.dataUrl || entry.dataUrl.length > 455000) {
+    throw new Error('Imagem excede o limite de tamanho para sincronização.');
+  }
+  const uid = user.uid;
+  const photoId = sanitizeFirestoreId(entry.id, 'photo');
+  const photoRef = doc(db, 'users', uid, 'progressPhotos', photoId);
+  const basePayload = {
+    ownerId: uid,
+    id: photoId,
+    date: sanitizeIsoDate(entry.date),
+    pose: VALID_PHOTO_POSES.has(entry.pose) ? entry.pose : 'frente',
+    note: String(entry.note || '').trim().slice(0, 160),
+    photoCreatedAt: Math.round(clampNum(entry.createdAt, Date.now(), 0, 4102444800000)),
+    dataUrl: entry.dataUrl,
+    ...(Number.isFinite(Number(entry.weightKg)) &&
+    Number(entry.weightKg) >= 20 &&
+    Number(entry.weightKg) <= 400
+      ? { weightKg: Math.round(Number(entry.weightKg) * 10) / 10 }
+      : {}),
+  };
+
+  try {
+    const existingSnap = await getDoc(photoRef);
+    if (existingSnap.exists()) {
+      await updateDoc(photoRef, {
+        ...basePayload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(photoRef, {
+        ...basePayload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `users/${uid}/progressPhotos/${photoId}`);
+  }
+}
+
+export async function deleteProgressPhotoFromCloud(user: User, photoId: string): Promise<void> {
+  if (!user.emailVerified) return;
+  const uid = user.uid;
+  const cleanId = sanitizeFirestoreId(photoId, 'photo');
+  const photoRef = doc(db, 'users', uid, 'progressPhotos', cleanId);
+  try {
+    await deleteDoc(photoRef);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}/progressPhotos/${cleanId}`);
+  }
+}
+
+export async function syncProgressPhotosWithCloud(user: User): Promise<ProgressPhotoEntry[]> {
+  if (!user.emailVerified) return listProgressPhotos();
+  const uid = user.uid;
+  const photosPath = `users/${uid}/progressPhotos`;
+
+  let cloudSnap;
+  try {
+    cloudSnap = await getDocs(
+      query(collection(db, 'users', uid, 'progressPhotos'), where('ownerId', '==', uid)),
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, photosPath);
+  }
+
+  const cloudById = new Map<string, ProgressPhotoEntry>();
+  cloudSnap.forEach((docSnap) => {
+    const normalized = normalizeCloudPhotoDoc(docSnap.id, docSnap.data() as Record<string, unknown>);
+    if (normalized) cloudById.set(normalized.id, normalized);
+  });
+
+  const localPhotos = await listProgressPhotos();
+  const missingOnCloud: ProgressPhotoEntry[] = [];
+  for (const localPhoto of localPhotos) {
+    const cleanId = sanitizeFirestoreId(localPhoto.id, 'photo');
+    if (!cloudById.has(cleanId) && !cloudById.has(localPhoto.id)) {
+      missingOnCloud.push({ ...localPhoto, id: cleanId });
+    }
+  }
+
+  if (missingOnCloud.length > 0) {
+    for (const item of missingOnCloud) {
+      if (item.dataUrl.length <= 455000) {
+        try {
+          await uploadProgressPhotoToCloud(user, item);
+          cloudById.set(item.id, item);
+        } catch (err) {
+          if (isQuotaExceededError(err)) break;
+        }
+      }
+    }
+  }
+
+  const cloudEntries = Array.from(cloudById.values());
+  await upsertProgressPhotoList(cloudEntries);
+  return listProgressPhotos();
+}
+
+export function subscribeToCloudProgressPhotos(
+  user: User,
+  onPhotosUpdated: (photos: ProgressPhotoEntry[]) => void,
+): Unsubscribe {
+  if (!user.emailVerified) return () => {};
+  const uid = user.uid;
+  return onSnapshot(
+    query(collection(db, 'users', uid, 'progressPhotos'), where('ownerId', '==', uid)),
+    async (snap) => {
+      if (snap.metadata.hasPendingWrites) return;
+      const entries: ProgressPhotoEntry[] = [];
+      snap.forEach((docSnap) => {
+        const normalized = normalizeCloudPhotoDoc(docSnap.id, docSnap.data() as Record<string, unknown>);
+        if (normalized) entries.push(normalized);
+      });
+      await upsertProgressPhotoList(entries);
+      const merged = await listProgressPhotos();
+      onPhotosUpdated(merged);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, `users/${uid}/progressPhotos`);
+      } catch {
+        // Ignore non-fatal snapshot listener warnings
+      }
+    },
+  );
 }

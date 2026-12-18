@@ -12,6 +12,9 @@ import {
   LogOut,
   Pencil,
   RefreshCw,
+  RotateCcw,
+  ShieldCheck,
+  Sliders,
   Trophy,
   Upload,
   UserCog,
@@ -54,6 +57,11 @@ interface ProfileTabProps {
   onSaveProfile: (nextProfile: UserProfile) => void;
   onExportBackup: (mode: 'save_and_share' | 'save_only') => void;
   onImportBackupJson: (rawJson: string) => void;
+  autoBackupEnabled: boolean;
+  lastAutoBackupAt: number;
+  onToggleAutoBackup: (enabled: boolean) => void;
+  onDownloadAutoBackup: () => void;
+  onRestoreAutoBackup: () => void;
   onRequestResetAll: () => void;
 }
 
@@ -79,6 +87,11 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onSaveProfile,
   onExportBackup,
   onImportBackupJson,
+  autoBackupEnabled,
+  lastAutoBackupAt,
+  onToggleAutoBackup,
+  onDownloadAutoBackup,
+  onRestoreAutoBackup,
   onRequestResetAll,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
@@ -92,9 +105,14 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [activity, setActivity] = useState(String(profile.activity));
   const [goal, setGoal] = useState<GoalKey>(profile.goal);
   const [waterTarget, setWaterTarget] = useState(String(profile.waterTarget));
+  const [manualTargetsEnabled, setManualTargetsEnabled] = useState(Boolean(profile.manualTargetsEnabled));
+  const [manualCalories, setManualCalories] = useState(String(profile.manualCalories || ''));
+  const [manualProtein, setManualProtein] = useState(String(profile.manualProtein || ''));
+  const [manualCarbs, setManualCarbs] = useState(String(profile.manualCarbs || ''));
+  const [manualFat, setManualFat] = useState(String(profile.manualFat || ''));
 
   const syncFormWithProfile = (src: UserProfile) => {
-    const calc = calculateNutritionTargets(src);
+    const autoCalc = calculateNutritionTargets({ ...src, manualTargetsEnabled: false });
     setName(src.name);
     setSex(src.sex);
     setAge(String(src.age));
@@ -102,7 +120,12 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     setHeight(String(src.height));
     setActivity(String(src.activity));
     setGoal(src.goal);
-    setWaterTarget(String(src.waterTarget || calc.recommendedWater));
+    setWaterTarget(String(src.waterTarget || autoCalc.recommendedWater));
+    setManualTargetsEnabled(Boolean(src.manualTargetsEnabled));
+    setManualCalories(String(src.manualCalories || autoCalc.targetCalories));
+    setManualProtein(String(src.manualProtein || autoCalc.proteinGrams));
+    setManualCarbs(String(src.manualCarbs || autoCalc.carbGrams));
+    setManualFat(String(src.manualFat || autoCalc.fatGrams));
   };
 
   useEffect(() => {
@@ -111,7 +134,19 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
   const numericWeight = Number(weight) || profile.weight || 70;
   const recommendedWater = Math.round((numericWeight * 35) / 50) * 50;
+  const autoPreviewTargets = calculateNutritionTargets({
+    ...profile,
+    sex,
+    age: Number(age) || profile.age || 25,
+    weight: numericWeight,
+    height: Number(height) || profile.height || 170,
+    activity: Number(activity) || profile.activity || 1.55,
+    goal,
+    manualTargetsEnabled: false,
+  });
   const currentTargets = calculateNutritionTargets(profile);
+  const manualKcalFromMacros =
+    Math.round((Number(manualProtein) || 0) * 4 + (Number(manualCarbs) || 0) * 4 + (Number(manualFat) || 0) * 9);
   const activityLabel =
     ACTIVITY_OPTIONS.find((opt) => Number(opt.value) === Number(profile.activity))?.label ||
     'Moderadamente Ativo';
@@ -124,9 +159,21 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     setIsEditing(false);
   };
 
+  const handleRevertManualToAuto = () => {
+    const cleanProfile: UserProfile = {
+      ...profile,
+      manualTargetsEnabled: false,
+    };
+    delete cleanProfile.manualCalories;
+    delete cleanProfile.manualProtein;
+    delete cleanProfile.manualCarbs;
+    delete cleanProfile.manualFat;
+    onSaveProfile(cleanProfile);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSaveProfile({
+    const nextProfile: UserProfile = {
       ...profile,
       name: name.trim() || 'Usuário',
       sex,
@@ -136,9 +183,46 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       activity: Number(activity) || 1.55,
       goal,
       waterTarget: Number(waterTarget) || recommendedWater,
-    });
+      manualTargetsEnabled,
+    };
+
+    if (manualTargetsEnabled) {
+      nextProfile.manualCalories = Math.max(
+        600,
+        Math.min(12000, Math.round(Number(manualCalories) || autoPreviewTargets.targetCalories)),
+      );
+      nextProfile.manualProtein = Math.max(
+        20,
+        Math.min(600, Math.round(Number(manualProtein) || autoPreviewTargets.proteinGrams)),
+      );
+      nextProfile.manualCarbs = Math.max(
+        0,
+        Math.min(1200, Math.round(Number(manualCarbs) || autoPreviewTargets.carbGrams)),
+      );
+      nextProfile.manualFat = Math.max(
+        10,
+        Math.min(500, Math.round(Number(manualFat) || autoPreviewTargets.fatGrams)),
+      );
+    } else {
+      delete nextProfile.manualCalories;
+      delete nextProfile.manualProtein;
+      delete nextProfile.manualCarbs;
+      delete nextProfile.manualFat;
+    }
+
+    onSaveProfile(nextProfile);
     setIsEditing(false);
   };
+
+  const lastAutoBackupText = lastAutoBackupAt
+    ? new Date(lastAutoBackupAt).toLocaleString('pt-BR', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Aguardando primeiro ciclo';
 
   return (
     <section className="space-y-6">
@@ -211,9 +295,20 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
 
               <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                  <h3 className="text-xs font-bold text-emerald-400">
-                    Metas Diárias Calculadas
-                  </h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold text-emerald-400">
+                      {currentTargets.isManualMacros ? 'Metas Diárias Manuais' : 'Metas Diárias Calculadas'}
+                    </h3>
+                    {currentTargets.isManualMacros && (
+                      <button
+                        type="button"
+                        onClick={handleRevertManualToAuto}
+                        className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-300 hover:text-sky-200 bg-sky-500/15 border border-sky-500/30 px-2 py-0.5 rounded-lg transition"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Voltar ao automático
+                      </button>
+                    )}
+                  </div>
                   <span className="text-xs text-slate-400 tabular-nums">
                     TMB: {currentTargets.tmb} kcal · GET: {currentTargets.tdee} kcal
                   </span>
@@ -350,6 +445,138 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     }))}
                   />
                 </div>
+              </div>
+
+              <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-4 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+                      <Sliders className="w-3.5 h-3.5" />
+                      <span>Metas de Calorias e Macronutrientes</span>
+                    </h4>
+                    <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                      Automático para seu perfil: {autoPreviewTargets.targetCalories} kcal · P:{' '}
+                      {autoPreviewTargets.proteinGrams}g · C: {autoPreviewTargets.carbGrams}g · G:{' '}
+                      {autoPreviewTargets.fatGrams}g
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1 p-1 bg-slate-900 border border-slate-800 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setManualTargetsEnabled(false)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                        !manualTargetsEnabled
+                          ? 'bg-emerald-500 text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Automático
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setManualTargetsEnabled(true);
+                        if (!manualCalories) setManualCalories(String(autoPreviewTargets.targetCalories));
+                        if (!manualProtein) setManualProtein(String(autoPreviewTargets.proteinGrams));
+                        if (!manualCarbs) setManualCarbs(String(autoPreviewTargets.carbGrams));
+                        if (!manualFat) setManualFat(String(autoPreviewTargets.fatGrams));
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                        manualTargetsEnabled
+                          ? 'bg-emerald-500 text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Manual
+                    </button>
+                  </div>
+                </div>
+
+                {manualTargetsEnabled ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-300 mb-1">
+                          Calorias (kcal)
+                        </label>
+                        <input
+                          type="number"
+                          min={600}
+                          max={12000}
+                          required
+                          value={manualCalories}
+                          onChange={(e) => setManualCalories(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-rose-300 mb-1">
+                          Proteína (g)
+                        </label>
+                        <input
+                          type="number"
+                          min={20}
+                          max={600}
+                          required
+                          value={manualProtein}
+                          onChange={(e) => setManualProtein(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-rose-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-amber-300 mb-1">
+                          Carboidratos (g)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={1200}
+                          required
+                          value={manualCarbs}
+                          onChange={(e) => setManualCarbs(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-amber-500 outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-bold text-teal-300 mb-1">
+                          Gorduras (g)
+                        </label>
+                        <input
+                          type="number"
+                          min={10}
+                          max={500}
+                          required
+                          value={manualFat}
+                          onChange={(e) => setManualFat(e.target.value)}
+                          className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[42px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-teal-500 outline-none"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                      <span className="text-slate-400 tabular-nums">
+                        Soma dos macros: <strong className="text-slate-200">{manualKcalFromMacros} kcal</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManualTargetsEnabled(false);
+                          setManualCalories(String(autoPreviewTargets.targetCalories));
+                          setManualProtein(String(autoPreviewTargets.proteinGrams));
+                          setManualCarbs(String(autoPreviewTargets.carbGrams));
+                          setManualFat(String(autoPreviewTargets.fatGrams));
+                        }}
+                        className="inline-flex items-center gap-1 text-sky-300 hover:text-sky-200 font-bold transition"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" /> Voltar ao cálculo automático
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    O aplicativo ajusta automaticamente suas calorias e macros conforme peso, idade, objetivo e nível de atividade.
+                  </p>
+                )}
               </div>
 
               <div className="bg-sky-950/35 border border-sky-500/25 rounded-2xl p-4 space-y-3">
@@ -629,6 +856,50 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   e.target.value = '';
                 }}
               />
+            </div>
+
+            <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-white">Backup Automático Semanal</p>
+                    <p className="text-[11px] text-slate-400 tabular-nums truncate">
+                      Último salvo: {lastAutoBackupText}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={autoBackupEnabled}
+                  onClick={() => onToggleAutoBackup(!autoBackupEnabled)}
+                  className={`shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-extrabold border transition ${
+                    autoBackupEnabled
+                      ? 'bg-emerald-500 text-white border-emerald-400'
+                      : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-white'
+                  }`}
+                >
+                  {autoBackupEnabled ? 'Ativo' : 'Desligado'}
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={onDownloadAutoBackup}
+                  className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-sky-300 border border-slate-700 font-bold text-[11px] px-3 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" /> Baixar Auto-Backup
+                </button>
+                <button
+                  type="button"
+                  onClick={onRestoreAutoBackup}
+                  disabled={!lastAutoBackupAt}
+                  className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-slate-200 border border-slate-700 font-bold text-[11px] px-3 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-emerald-400" /> Restaurar Auto-Backup
+                </button>
+              </div>
             </div>
           </div>
         </div>

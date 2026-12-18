@@ -1,14 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Activity, Calculator, Download, Droplets, FileCode, FileText, Flame, Image as ImageIcon, Share2, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
-import type { BiologicalSex, ExportActionMode, GoalKey, UserProfile } from '../types/nutriflow';
+import type { BiologicalSex, ExportActionMode, FeedbackCallback, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets, formatDateBR, getBmiClassification, getTodayISO } from '../utils/calculations';
 import { exportNutritionPdf, exportNutritionPng, exportNutritionTxt, type ReportExportSummary } from '../utils/exportFiles';
 import { ThemedSelect } from './ThemedPickers';
 
 interface BmiReportTabProps {
   profile: UserProfile;
-  onFeedback: (title: string, message: string) => void;
+  onFeedback: FeedbackCallback;
 }
 
 export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback }) => {
@@ -127,7 +127,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
       }
       await exportNutritionPng(exportSummary, onFeedback, exportMode);
     } catch {
-      onFeedback('Erro ao gerar PNG', 'Não foi possível gerar a imagem da ficha.');
+      onFeedback('Erro ao gerar PNG', 'Não foi possível gerar a imagem da ficha.', 'error');
     } finally {
       setExportingType(null);
     }
@@ -141,7 +141,7 @@ export const BmiReportTab: React.FC<BmiReportTabProps> = ({ profile, onFeedback 
       }
       await exportNutritionPdf(exportSummary, onFeedback, exportMode);
     } catch {
-      onFeedback('Erro ao gerar PDF', 'Não foi possível gerar o PDF visual da ficha.');
+      onFeedback('Erro ao gerar PDF', 'Não foi possível gerar o PDF visual da ficha.', 'error');
     } finally {
       setExportingType(null);
     }

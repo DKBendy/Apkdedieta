@@ -223,7 +223,13 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
           : [];
         mergedDays[k] = {
           water: Math.max(0, Number(v.water) || 0),
-          foods: Array.isArray(v.foods) ? v.foods : [],
+          foods: Array.isArray(v.foods)
+            ? v.foods.map((f) => {
+                if (!f || typeof f !== 'object') return f;
+                const rawTime = typeof f.time === 'string' && /^\d{2}:\d{2}$/.test(f.time.trim()) ? f.time.trim() : undefined;
+                return rawTime ? { ...f, time: rawTime } : { ...f, time: undefined };
+              })
+            : [],
           takenSupplements: Array.isArray(v.takenSupplements)
             ? v.takenSupplements.filter((id): id is string => typeof id === 'string')
             : [],
@@ -342,6 +348,17 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
     lastCompletedAt: Math.max(0, Math.round(Number(rawFasting.lastCompletedAt) || 0)),
   };
 
+  const parseOptTarget = (val: unknown, min: number, max: number): number | undefined => {
+    const n = Number(val);
+    if (!Number.isFinite(n) || n < min || n > max) return undefined;
+    return Math.round(n);
+  };
+  const manualCalories = parseOptTarget(parsed.profile?.manualCalories, 600, 12000);
+  const manualProtein = parseOptTarget(parsed.profile?.manualProtein, 20, 600);
+  const manualCarbs = parseOptTarget(parsed.profile?.manualCarbs, 0, 1200);
+  const manualFat = parseOptTarget(parsed.profile?.manualFat, 10, 500);
+  const manualTargetsEnabled = Boolean(parsed.profile?.manualTargetsEnabled);
+
   return {
     ...def,
     ...parsed,
@@ -352,6 +369,11 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
       ...(parsed.profile || {}),
       targetWeight,
       workoutCalorieCredit: Boolean(parsed.profile?.workoutCalorieCredit),
+      manualTargetsEnabled,
+      ...(manualCalories !== undefined ? { manualCalories } : {}),
+      ...(manualProtein !== undefined ? { manualProtein } : {}),
+      ...(manualCarbs !== undefined ? { manualCarbs } : {}),
+      ...(manualFat !== undefined ? { manualFat } : {}),
     },
     reminder: { ...def.reminder, ...(parsed.reminder || {}) },
     fasting,
@@ -422,7 +444,7 @@ export function calculateNutritionTargets(profile: UserProfile): NutritionTarget
 
   const tmb = Math.round(Math.max(1100, baseTmb));
   const tdee = Math.round(tmb * activity);
-  const targetCalories = Math.max(1200, Math.round(tdee + goalCfg.calDelta));
+  let targetCalories = Math.max(1200, Math.round(tdee + goalCfg.calDelta));
 
   let proteinGrams = Math.round(weight * goalCfg.proteinPerKg);
   let fatGrams = Math.round(weight * goalCfg.fatPerKg);
@@ -434,7 +456,23 @@ export function calculateNutritionTargets(profile: UserProfile): NutritionTarget
   }
 
   const carbKcal = Math.max(200, targetCalories - proteinGrams * 4 - fatGrams * 9);
-  const carbGrams = Math.round(carbKcal / 4);
+  let carbGrams = Math.round(carbKcal / 4);
+
+  const isManualMacros = Boolean(profile.manualTargetsEnabled);
+  if (isManualMacros) {
+    if (Number.isFinite(Number(profile.manualCalories)) && Number(profile.manualCalories) >= 600) {
+      targetCalories = Math.round(Number(profile.manualCalories));
+    }
+    if (Number.isFinite(Number(profile.manualProtein)) && Number(profile.manualProtein) >= 20) {
+      proteinGrams = Math.round(Number(profile.manualProtein));
+    }
+    if (Number.isFinite(Number(profile.manualCarbs)) && Number(profile.manualCarbs) >= 0) {
+      carbGrams = Math.round(Number(profile.manualCarbs));
+    }
+    if (Number.isFinite(Number(profile.manualFat)) && Number(profile.manualFat) >= 10) {
+      fatGrams = Math.round(Number(profile.manualFat));
+    }
+  }
 
   const recommendedWater = Math.round((weight * 35) / 50) * 50;
   const waterTarget = Number(profile.waterTarget) || recommendedWater;
@@ -449,6 +487,7 @@ export function calculateNutritionTargets(profile: UserProfile): NutritionTarget
     recommendedWater,
     waterTarget,
     goalCfg,
+    isManualMacros,
   };
 }
 
@@ -1512,6 +1551,130 @@ export function generateAutoShoppingList(
     });
 
   return [...manualItems, ...autoEntries];
+}
+
+export function getCurrentTimeHHMM(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  return `${hh}:${mm}`;
+}
+
+export function compute7DayMovingAverage(logs: WeightLog[]): (number | null)[] {
+  if (logs.length === 0) return [];
+  return logs.map((entry, idx) => {
+    const endDate = new Date(`${entry.date}T12:00:00`).getTime();
+    if (!Number.isFinite(endDate)) return Math.round(entry.weight * 10) / 10;
+    const startDate = endDate - 6 * 24 * 60 * 60 * 1000;
+    const windowWeights: number[] = [];
+    for (let j = 0; j <= idx; j++) {
+      const t = new Date(`${logs[j].date}T12:00:00`).getTime();
+      if (Number.isFinite(t) && t >= startDate && t <= endDate) {
+        windowWeights.push(Number(logs[j].weight) || 0);
+      }
+    }
+    if (windowWeights.length === 0) return Math.round(entry.weight * 10) / 10;
+    const avg = windowWeights.reduce((acc, w) => acc + w, 0) / windowWeights.length;
+    return Math.round(avg * 10) / 10;
+  });
+}
+
+export interface WeeklySummaryMetrics {
+  startDateISO: string;
+  endDateISO: string;
+  avgWeight: number | null;
+  weightLogsCount: number;
+  avgProtein: number | null;
+  avgCalories: number | null;
+  foodDaysCount: number;
+  workoutsCount: number;
+  totalWorkoutMin: number;
+  totalWorkoutKcal: number;
+  avgWater: number | null;
+  waterDaysCount: number;
+  activeDaysCount: number;
+}
+
+export function computeWeeklySummary(
+  days: Record<string, DayData>,
+  weightLogs: WeightLog[],
+  endDateISO: string = getTodayISO(),
+): WeeklySummaryMetrics {
+  const startDateISO = getOffsetDateISO(endDateISO, -6);
+
+  const periodWeights = weightLogs.filter(
+    (log) => log.date >= startDateISO && log.date <= endDateISO,
+  );
+  const avgWeight =
+    periodWeights.length > 0
+      ? Math.round(
+          (periodWeights.reduce((sum, l) => sum + (Number(l.weight) || 0), 0) /
+            periodWeights.length) *
+            10,
+        ) / 10
+      : null;
+
+  let totalProtein = 0;
+  let totalCalories = 0;
+  let foodDaysCount = 0;
+  let totalWater = 0;
+  let waterDaysCount = 0;
+  let workoutsCount = 0;
+  let totalWorkoutMin = 0;
+  let totalWorkoutKcal = 0;
+  let activeDaysCount = 0;
+
+  for (let i = 0; i < 7; i++) {
+    const dateISO = getOffsetDateISO(startDateISO, i);
+    const day = days[dateISO];
+    if (!day) continue;
+
+    const foods = Array.isArray(day.foods) ? day.foods : [];
+    const workouts = Array.isArray(day.workouts) ? day.workouts : [];
+    const water = Math.max(0, Number(day.water) || 0);
+
+    const hasFood = foods.length > 0;
+    const hasWater = water > 0;
+    const hasWorkout = workouts.length > 0;
+
+    if (hasFood || hasWater || hasWorkout) {
+      activeDaysCount += 1;
+    }
+    if (hasFood) {
+      foodDaysCount += 1;
+      for (const f of foods) {
+        totalProtein += Number(f.protein) || 0;
+        totalCalories += Number(f.calories) || 0;
+      }
+    }
+    if (hasWater) {
+      waterDaysCount += 1;
+      totalWater += water;
+    }
+    if (hasWorkout) {
+      workoutsCount += workouts.length;
+      for (const w of workouts) {
+        totalWorkoutMin += Number(w.durationMin) || 0;
+        totalWorkoutKcal += Number(w.caloriesBurned) || 0;
+      }
+    }
+  }
+
+  return {
+    startDateISO,
+    endDateISO,
+    avgWeight,
+    weightLogsCount: periodWeights.length,
+    avgProtein: foodDaysCount > 0 ? Math.round((totalProtein / foodDaysCount) * 10) / 10 : null,
+    avgCalories: foodDaysCount > 0 ? Math.round(totalCalories / foodDaysCount) : null,
+    foodDaysCount,
+    workoutsCount,
+    totalWorkoutMin,
+    totalWorkoutKcal,
+    avgWater: waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : null,
+    waterDaysCount,
+    activeDaysCount,
+  };
 }
 
 

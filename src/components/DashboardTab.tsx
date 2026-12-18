@@ -13,6 +13,7 @@ import {
   Check,
   CheckCircle2,
   ChefHat,
+  Clock,
   Copy,
   Droplets,
   Flame,
@@ -53,6 +54,7 @@ import type {
 import {
   computeActiveStreaks,
   formatDateBR,
+  getCurrentTimeHHMM,
   getFoodCatalogCategory,
   getHouseholdMeasures,
   normalizeSearchText,
@@ -129,7 +131,7 @@ interface DashboardTabProps {
   onAddFood: (item: LoggedFoodItem) => void;
   onAddMultipleFoods: (items: LoggedFoodItem[]) => void;
   onUpdateLoggedFood: (item: LoggedFoodItem) => void;
-  onRemoveFood: (foodId: string) => void;
+  onRequestRemoveFood: (item: LoggedFoodItem) => void;
   onRequestClearTodayFoods: () => void;
   onCopyFromYesterday: () => void;
   onCopyMealFromDate: (sourceDate: string, sourceMeal: MealCategory, targetMeal: MealCategory) => void;
@@ -144,6 +146,7 @@ interface DashboardTabProps {
   onClearCheckedShoppingItems: () => void;
   onToggleWorkoutCalorieCredit: (enabled: boolean) => void;
   onAddWorkout: (entry: Omit<WorkoutLog, 'id'>) => void;
+  onUpdateWorkout: (updated: WorkoutLog) => void;
   onRemoveWorkout: (id: string) => void;
   onStartFast: (protocolHours: number) => void;
   onStopFast: () => void;
@@ -203,7 +206,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onAddFood,
   onAddMultipleFoods,
   onUpdateLoggedFood,
-  onRemoveFood,
+  onRequestRemoveFood,
   onRequestClearTodayFoods,
   onCopyFromYesterday,
   onCopyMealFromDate,
@@ -218,6 +221,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onClearCheckedShoppingItems,
   onToggleWorkoutCalorieCredit,
   onAddWorkout,
+  onUpdateWorkout,
   onRemoveWorkout,
   onStartFast,
   onStopFast,
@@ -231,6 +235,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 }) => {
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
+  const [foodTime, setFoodTime] = useState<string>(() => getCurrentTimeHHMM());
   const [loggerMode, setLoggerMode] = useState<'catalog' | 'smart' | 'online' | 'manual'>('catalog');
   const [loggerHighlighted, setLoggerHighlighted] = useState(false);
   const foodLoggerRef = useRef<HTMLDivElement | null>(null);
@@ -599,6 +604,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const handleAddSmartItems = () => {
     const chosen = smartDetectedItems.filter((item) => item.selected && item.quantity > 0);
     if (chosen.length === 0) return;
+    const validTime = /^\d{2}:\d{2}$/.test(foodTime.trim()) ? foodTime.trim() : getCurrentTimeHHMM();
 
     const toAdd: LoggedFoodItem[] = chosen.map((item, idx) => ({
       id: `food_smart_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
@@ -610,12 +616,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       protein: Math.round(item.protein * 10) / 10,
       carbs: Math.round(item.carbs * 10) / 10,
       fat: Math.round(item.fat * 10) / 10,
+      time: validTime,
     }));
 
     onAddMultipleFoods(toAdd);
     setSmartDetectedItems([]);
     setSmartMealText('');
     setSmartImage(null);
+    setFoodTime(getCurrentTimeHHMM());
     setSmartStatus({
       message: `${toAdd.length} ${toAdd.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${mealCategory}!`,
       type: 'success',
@@ -742,6 +750,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const handleAddFoodSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!numericQty || numericQty <= 0) return;
+    const validTime = /^\d{2}:\d{2}$/.test(foodTime.trim()) ? foodTime.trim() : getCurrentTimeHHMM();
 
     onAddFood({
       id: `food_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -753,7 +762,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       protein: previewProt,
       carbs: previewCarb,
       fat: previewFat,
+      time: validTime,
     });
+
+    setFoodTime(getCurrentTimeHHMM());
 
     if (activeAiFood) {
       setActiveAiFood(null);
@@ -875,7 +887,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <span>Balanço Calórico Diário</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {targets.goalCfg.label} · Cálculo automático com base na TMB
+                  {targets.goalCfg.label} · {targets.isManualMacros ? 'Metas manuais ativas' : 'Cálculo automático com base na TMB'}
                 </p>
               </div>
               {burnedKcal > 0 && (
@@ -1344,18 +1356,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           </div>
 
           <form onSubmit={handleAddFoodSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">1. Qual refeição?</label>
-              <ThemedSelect
-                title="Qual refeição?"
-                ariaLabel="Qual refeição?"
-                value={mealCategory}
-                onChange={(val) => setMealCategory(val as MealCategory)}
-                options={MEAL_CATEGORIES.map((m) => ({
-                  value: m.value,
-                  label: m.label,
-                }))}
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+              <div className="sm:col-span-8">
+                <label className="block text-xs font-semibold text-slate-300 mb-1">1. Qual refeição?</label>
+                <ThemedSelect
+                  title="Qual refeição?"
+                  ariaLabel="Qual refeição?"
+                  value={mealCategory}
+                  onChange={(val) => setMealCategory(val as MealCategory)}
+                  options={MEAL_CATEGORIES.map((m) => ({
+                    value: m.value,
+                    label: m.label,
+                  }))}
+                />
+              </div>
+              <div className="sm:col-span-4">
+                <label className="block text-xs font-semibold text-slate-300 mb-1 flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5 text-sky-400" />
+                  <span>Horário</span>
+                </label>
+                <input
+                  type="time"
+                  aria-label="Horário da refeição"
+                  value={foodTime}
+                  onChange={(e) => setFoodTime(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
+                />
+              </div>
             </div>
 
             <div className="space-y-2.5">
@@ -1891,6 +1918,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                             <div className="min-w-0">
                               <p className="text-xs font-bold text-white truncate">{item.name}</p>
                               <p className="text-[11px] text-slate-400 tabular-nums">
+                                {item.time ? `${item.time} · ` : ''}
                                 {qtyLabel} · P: {item.protein}g · C: {item.carbs}g · G: {item.fat}g
                               </p>
                             </div>
@@ -1909,7 +1937,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                               </button>
                               <button
                                 type="button"
-                                onClick={() => onRemoveFood(item.id)}
+                                onClick={() => onRequestRemoveFood(item)}
                                 title="Remover item"
                                 aria-label={`Remover ${item.name}`}
                                 className="text-slate-500 hover:text-rose-400 transition min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
@@ -2034,7 +2062,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         remFat={targets.fatGrams - totals.fat}
         catalog={fullCatalog}
         onClose={() => setSmartSuggestionsOpen(false)}
-        onAddItems={(items) => onAddMultipleFoods(items)}
+        onAddItems={(items) =>
+          onAddMultipleFoods(
+            items.map((it) => ({
+              ...it,
+              time: it.time || foodTime || getCurrentTimeHHMM(),
+            })),
+          )
+        }
       />
 
       <RecipeBuilderModal
@@ -2043,7 +2078,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         defaultMeal={mealCategory}
         onClose={() => setRecipeModalOpen(false)}
         onSaveRecipeFood={onSaveSearchedFood}
-        onLogPortionNow={onAddFood}
+        onLogPortionNow={(item) =>
+          onAddFood({
+            ...item,
+            time: item.time || foodTime || getCurrentTimeHHMM(),
+          })
+        }
       />
 
       <ShoppingListModal
@@ -2065,6 +2105,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         workoutCalorieCredit={workoutCalorieCredit}
         onToggleCalorieCredit={onToggleWorkoutCalorieCredit}
         onAddWorkout={onAddWorkout}
+        onUpdateWorkout={onUpdateWorkout}
         onRemoveWorkout={onRemoveWorkout}
         onClose={() => setWorkoutModalOpen(false)}
       />

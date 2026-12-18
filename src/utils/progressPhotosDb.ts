@@ -61,6 +61,26 @@ export async function deleteProgressPhoto(id: string): Promise<void> {
   });
 }
 
+export async function upsertProgressPhotoList(entries: ProgressPhotoEntry[]): Promise<void> {
+  if (entries.length === 0) return;
+  try {
+    const db = await openPhotosDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      const store = tx.objectStore(STORE_NAME);
+      for (const entry of entries) {
+        if (entry && entry.id && entry.dataUrl) {
+          store.put(entry);
+        }
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('Erro ao sincronizar fotos locais.'));
+    });
+  } catch {
+    // Ignora se IndexedDB não estiver disponível
+  }
+}
+
 export async function clearAllProgressPhotos(): Promise<void> {
   try {
     const db = await openPhotosDb();
@@ -85,7 +105,7 @@ export async function compressProgressPhotoFile(file: File): Promise<string> {
       el.src = imgUrl;
     });
 
-    const maxDim = 1080;
+    const maxDim = 760;
     const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
     const targetW = Math.max(1, Math.round(img.width * scale));
     const targetH = Math.max(1, Math.round(img.height * scale));
@@ -97,7 +117,21 @@ export async function compressProgressPhotoFile(file: File): Promise<string> {
     if (!ctx) throw new Error('Falha ao processar imagem.');
 
     ctx.drawImage(img, 0, 0, targetW, targetH);
-    return canvas.toDataURL('image/jpeg', 0.82);
+    let dataUrl = canvas.toDataURL('image/jpeg', 0.74);
+    if (dataUrl.length > 360000) {
+      dataUrl = canvas.toDataURL('image/jpeg', 0.56);
+    }
+    if (dataUrl.length > 420000) {
+      const smallCanvas = document.createElement('canvas');
+      smallCanvas.width = Math.max(1, Math.round(targetW * 0.75));
+      smallCanvas.height = Math.max(1, Math.round(targetH * 0.75));
+      const smallCtx = smallCanvas.getContext('2d');
+      if (smallCtx) {
+        smallCtx.drawImage(img, 0, 0, smallCanvas.width, smallCanvas.height);
+        dataUrl = smallCanvas.toDataURL('image/jpeg', 0.52);
+      }
+    }
+    return dataUrl;
   } finally {
     URL.revokeObjectURL(imgUrl);
   }

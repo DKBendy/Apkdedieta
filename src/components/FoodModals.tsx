@@ -53,11 +53,13 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
 }) => {
   const [quantity, setQuantity] = useState('');
   const [meal, setMeal] = useState<MealCategory>('Café da Manhã');
+  const [time, setTime] = useState('');
 
   useEffect(() => {
     if (item) {
       setQuantity(String(item.quantity));
       setMeal(item.meal);
+      setTime(item.time || '');
     }
   }, [item]);
 
@@ -76,7 +78,8 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!Number(quantity) || Number(quantity) <= 0) return;
-    onSave({
+    const cleanTime = /^\d{2}:\d{2}$/.test(time.trim()) ? time.trim() : undefined;
+    const nextItem: LoggedFoodItem = {
       ...item,
       meal,
       quantity: nextQty,
@@ -84,7 +87,13 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
       protein: nextProt,
       carbs: nextCarb,
       fat: nextFat,
-    });
+    };
+    if (cleanTime) {
+      nextItem.time = cleanTime;
+    } else {
+      delete nextItem.time;
+    }
+    onSave(nextItem);
     onClose();
   };
 
@@ -123,20 +132,33 @@ export const EditLoggedFoodModal: React.FC<EditLoggedFoodModalProps> = ({
           />
         </div>
 
-        <div>
-          <label className="block text-xs font-bold text-slate-300 mb-1">
-            Quantidade ({item.unit})
-          </label>
-          <input
-            type="number"
-            min={0.1}
-            max={5000}
-            step="any"
-            required
-            value={quantity}
-            onChange={(e) => setQuantity(e.target.value)}
-            className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums outline-none focus:ring-2 focus:ring-emerald-500"
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Quantidade ({item.unit})
+            </label>
+            <input
+              type="number"
+              min={0.1}
+              max={5000}
+              step="any"
+              required
+              value={quantity}
+              onChange={(e) => setQuantity(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-300 mb-1">
+              Horário (opcional)
+            </label>
+            <input
+              type="time"
+              value={time}
+              onChange={(e) => setTime(e.target.value)}
+              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+          </div>
         </div>
 
         <div className="bg-slate-950 border border-slate-800 rounded-2xl p-3 flex items-center justify-between text-xs tabular-nums">

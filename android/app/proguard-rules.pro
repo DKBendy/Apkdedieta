@@ -22,3 +22,11 @@
 -keep public class com.getcapacitor.** { *; }
 -keep public class com.capacitorjs.plugins.** { *; }
 -keep public class com.nutriflow.app.** { *; }
+
+# Preserve SocialLogin, Google Credential Manager, Firebase, and MLKit Barcode Scanner
+-keep public class ee.forgr.** { *; }
+-keep public class io.capawesome.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.errorprone.annotations.**

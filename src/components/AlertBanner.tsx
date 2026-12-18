@@ -1,5 +1,5 @@
 import React from 'react';
-import { Cloud, Droplets, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cloud, Download, Droplets, Info } from 'lucide-react';
 import type { AlertBannerState } from '../types/nutriflow';
 
 interface AlertBannerProps {
@@ -13,8 +13,46 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
   onQuickAddWater,
   onDismiss,
 }) => {
-  const isSync = alert.mode === 'sync';
-  const isWater = alert.mode === 'water';
+  const mode = alert.mode;
+  const isWater = mode === 'water';
+
+  const modeStyles: Record<
+    AlertBannerState['mode'],
+    { border: string; iconWrap: string; icon: React.ReactNode }
+  > = {
+    water: {
+      border: 'border-sky-500/45',
+      iconWrap: 'bg-sky-500/15 text-sky-400',
+      icon: <Droplets className="w-5 h-5" />,
+    },
+    sync: {
+      border: 'border-emerald-500/45',
+      iconWrap: 'bg-emerald-500/15 text-emerald-400',
+      icon: <Cloud className="w-5 h-5" />,
+    },
+    success: {
+      border: 'border-emerald-500/45',
+      iconWrap: 'bg-emerald-500/15 text-emerald-400',
+      icon: <CheckCircle2 className="w-5 h-5" />,
+    },
+    download: {
+      border: 'border-sky-500/45',
+      iconWrap: 'bg-sky-500/15 text-sky-400',
+      icon: <Download className="w-5 h-5" />,
+    },
+    error: {
+      border: 'border-rose-500/45',
+      iconWrap: 'bg-rose-500/15 text-rose-400',
+      icon: <AlertTriangle className="w-5 h-5" />,
+    },
+    info: {
+      border: 'border-indigo-500/40',
+      iconWrap: 'bg-indigo-500/15 text-indigo-400',
+      icon: <Info className="w-5 h-5" />,
+    },
+  };
+
+  const activeStyle = modeStyles[mode] || modeStyles.info;
 
   return (
     <div
@@ -27,22 +65,10 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
       }`}
     >
       <div
-        className={`bg-slate-900 shadow-2xl rounded-2xl p-4 flex items-start gap-3 border ${
-          isSync ? 'border-emerald-500/45' : 'border-sky-500/40'
-        }`}
+        className={`bg-slate-900 shadow-2xl rounded-2xl p-4 flex items-start gap-3 border ${activeStyle.border}`}
       >
-        <div
-          className={`p-2.5 rounded-xl shrink-0 ${
-            isSync ? 'bg-emerald-500/15 text-emerald-400' : 'bg-sky-500/15 text-sky-400'
-          }`}
-        >
-          {isWater ? (
-            <Droplets className="w-5 h-5" />
-          ) : isSync ? (
-            <Cloud className="w-5 h-5" />
-          ) : (
-            <Info className="w-5 h-5" />
-          )}
+        <div className={`p-2.5 rounded-xl shrink-0 ${activeStyle.iconWrap}`}>
+          {activeStyle.icon}
         </div>
         <div className="flex-1 min-w-0">
           <h4 className="font-bold text-slate-100 text-sm">{alert.title}</h4>

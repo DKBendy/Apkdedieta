@@ -1,36 +1,46 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Chart from 'chart.js/auto';
 import {
+  Activity,
   ArrowDownRight,
   ArrowUpRight,
   CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
   Download,
+  Droplets,
+  Dumbbell,
   FileCode,
   FileText,
   Flame,
   Image as ImageIcon,
   Minus,
+  Pencil,
   Plus,
   Ruler,
   Scale,
   Share2,
   Target,
   Trash2,
+  X,
 } from 'lucide-react';
 import type {
   BodyMeasurementLog,
   DayData,
   ExportActionMode,
+  FeedbackCallback,
   NutritionTargets,
+  ProgressPhotoEntry,
   SupplementItem,
   UserProfile,
   WeightLog,
 } from '../types/nutriflow';
 import {
   calculateNutritionTargets,
+  compute7DayMovingAverage,
   computeMonthlySummary,
+  computeWeeklySummary,
   formatDateBR,
   getBmiClassification,
   getOffsetDateISO,
@@ -54,13 +64,18 @@ interface WeightTabProps {
   supplements: SupplementItem[];
   heightCm: number;
   targetWeight?: number;
+  cloudConnected?: boolean;
+  photosRefreshNonce?: number;
+  onSyncPhotoUpload?: (entry: ProgressPhotoEntry) => Promise<void>;
+  onSyncPhotoDelete?: (id: string) => Promise<void>;
   onUpdateTargetWeight: (nextTarget?: number) => void;
   onAddWeightLog: (log: WeightLog) => void;
+  onEditWeightLog: (index: number, updated: WeightLog) => void;
   onDeleteWeightLog: (index: number) => void;
   onAddBodyMeasurement: (entry: BodyMeasurementLog) => void;
   onDeleteBodyMeasurement: (id: string) => void;
   onOpenDay: (isoDate: string) => void;
-  onFeedback: (title: string, message: string) => void;
+  onFeedback: FeedbackCallback;
 }
 
 type NutrientMetric = 'kcal' | 'prot' | 'carb' | 'fat' | 'water';
@@ -134,8 +149,13 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   supplements,
   heightCm,
   targetWeight,
+  cloudConnected = false,
+  photosRefreshNonce = 0,
+  onSyncPhotoUpload,
+  onSyncPhotoDelete,
   onUpdateTargetWeight,
   onAddWeightLog,
+  onEditWeightLog,
   onDeleteWeightLog,
   onAddBodyMeasurement,
   onDeleteBodyMeasurement,
@@ -150,6 +170,10 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const [date, setDate] = useState(getTodayISO());
   const [weight, setWeight] = useState('');
   const [note, setNote] = useState('');
+  const [editingWeightIdx, setEditingWeightIdx] = useState<number | null>(null);
+  const [editWeightDate, setEditWeightDate] = useState('');
+  const [editWeightVal, setEditWeightVal] = useState('');
+  const [editWeightNote, setEditWeightNote] = useState('');
   const [selectedMetric, setSelectedMetric] = useState<NutrientMetric>('kcal');
   const [periodDays, setPeriodDays] = useState<7 | 14 | 30>(14);
   const [editingTarget, setEditingTarget] = useState(false);
@@ -256,6 +280,11 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     return { current, previous };
   }, [days]);
 
+  const weeklySummary = useMemo(
+    () => computeWeeklySummary(days, weightLogs),
+    [days, weightLogs],
+  );
+
   useEffect(() => {
     if (subView !== 'charts') return;
     const canvas = canvasRef.current;
@@ -265,15 +294,28 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       chartRef.current.destroy();
     }
 
+    const movingAvg7d = compute7DayMovingAverage(weightLogs);
+
     const datasets = [
       {
-        label: 'Peso (kg)',
+        label: 'Peso diário (kg)',
         data: weightLogs.map((l) => l.weight),
         borderColor: '#6350f2',
         backgroundColor: 'rgba(99, 80, 242, 0.18)',
         tension: 0.3,
         fill: true,
         pointRadius: 4,
+      },
+      {
+        label: 'Média 7 dias (kg)',
+        data: movingAvg7d,
+        borderColor: '#f59e0b',
+        backgroundColor: 'transparent',
+        borderWidth: 2.5,
+        borderDash: [4, 4],
+        tension: 0.35,
+        fill: false,
+        pointRadius: 2.5,
       },
       ...(targetWeight
         ? [
@@ -302,8 +344,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         maintainAspectRatio: false,
         plugins: {
           legend: {
-            display: Boolean(targetWeight),
-            labels: { color: '#94a3b8', boxWidth: 18, font: { size: 11 } },
+            display: weightLogs.length > 0,
+            labels: { color: '#cbd5e1', boxWidth: 18, font: { size: 11 } },
           },
         },
         scales: {
@@ -385,6 +427,17 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     [bodyMeasurements],
   );
 
+  const waistSeries = useMemo(
+    () => sortedMeasurements.filter((m) => typeof m.waistCm === 'number'),
+    [sortedMeasurements],
+  );
+  const firstWaist = waistSeries[0]?.waistCm ?? null;
+  const latestWaist = waistSeries[waistSeries.length - 1]?.waistCm ?? null;
+  const waistDelta =
+    firstWaist !== null && latestWaist !== null && waistSeries.length >= 2
+      ? Math.round((latestWaist - firstWaist) * 10) / 10
+      : null;
+
   useEffect(() => {
     if (subView !== 'measurements') return;
     const canvas = measCanvasRef.current;
@@ -405,16 +458,20 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             label: 'Cintura (cm)',
             data: sortedMeasurements.map((m) => m.waistCm ?? null),
             borderColor: '#6350f2',
-            backgroundColor: 'rgba(99, 80, 242, 0.18)',
+            backgroundColor: 'rgba(99, 80, 242, 0.2)',
+            borderWidth: 3.5,
             tension: 0.3,
             spanGaps: true,
-            pointRadius: 4,
+            fill: true,
+            pointRadius: 5,
+            pointHoverRadius: 7,
           },
           {
             label: 'Abdômen (cm)',
             data: sortedMeasurements.map((m) => m.abdomenCm ?? null),
             borderColor: '#f59e0b',
-            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            borderWidth: 2,
             tension: 0.3,
             spanGaps: true,
             pointRadius: 4,
@@ -423,7 +480,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             label: 'Quadril (cm)',
             data: sortedMeasurements.map((m) => m.hipCm ?? null),
             borderColor: '#38bdf8',
-            backgroundColor: 'rgba(56, 189, 248, 0.15)',
+            backgroundColor: 'rgba(56, 189, 248, 0.12)',
+            borderWidth: 2,
             tension: 0.3,
             spanGaps: true,
             pointRadius: 4,
@@ -568,7 +626,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         );
       }
     } catch {
-      onFeedback('Erro ao exportar', 'Não foi possível gerar o relatório mensal.');
+      onFeedback('Erro ao exportar', 'Não foi possível gerar o relatório mensal.', 'error');
     } finally {
       setExportingMonthly(null);
     }
@@ -599,7 +657,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       armVal === undefined &&
       thighVal === undefined
     ) {
-      onFeedback('Medida necessária', 'Informe pelo menos uma circunferência válida (15 a 280 cm).');
+      onFeedback('Medida necessária', 'Informe pelo menos uma circunferência válida (15 a 280 cm).', 'error');
       return;
     }
 
@@ -717,6 +775,10 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       {subView === 'photos' ? (
         <ProgressPhotosPanel
           currentWeightKg={latest?.weight ?? profile.weight}
+          cloudConnected={cloudConnected}
+          photosRefreshNonce={photosRefreshNonce}
+          onSyncPhotoUpload={onSyncPhotoUpload}
+          onSyncPhotoDelete={onSyncPhotoDelete}
           onFeedback={onFeedback}
         />
       ) : subView === 'measurements' ? (
@@ -862,23 +924,64 @@ export const WeightTab: React.FC<WeightTabProps> = ({
               </div>
             )}
 
-            <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800">
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-bold text-white">Evolução das Circunferências</h3>
+                  <h3 className="text-base font-bold text-white">Evolução das Medidas Corporais</h3>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Cintura, abdômen e quadril em centímetros ao longo do tempo.
+                    Destaque na cintura (linha principal), abdômen e quadril em centímetros.
                   </p>
                 </div>
+                {latestWaist !== null && (
+                  <span className="text-xs font-extrabold text-emerald-300 tabular-nums">
+                    Cintura atual: {latestWaist.toFixed(1)} cm
+                  </span>
+                )}
               </div>
+
+              {waistSeries.length > 0 && (
+                <div className="grid grid-cols-3 gap-2.5 text-center">
+                  <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-2.5">
+                    <span className="text-[10px] font-semibold text-slate-400 block">Cintura Inicial</span>
+                    <span className="text-sm font-extrabold text-white tabular-nums">
+                      {firstWaist !== null ? `${firstWaist.toFixed(1)} cm` : '--'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-950/75 border border-emerald-500/30 rounded-2xl p-2.5">
+                    <span className="text-[10px] font-semibold text-emerald-300 block">Cintura Atual</span>
+                    <span className="text-sm font-extrabold text-emerald-400 tabular-nums">
+                      {latestWaist !== null ? `${latestWaist.toFixed(1)} cm` : '--'}
+                    </span>
+                  </div>
+                  <div className="bg-slate-950/75 border border-slate-800 rounded-2xl p-2.5">
+                    <span className="text-[10px] font-semibold text-slate-400 block">Diferença</span>
+                    <span
+                      className={`text-sm font-extrabold tabular-nums ${
+                        waistDelta === null
+                          ? 'text-slate-400'
+                          : waistDelta < 0
+                            ? 'text-emerald-400'
+                            : waistDelta > 0
+                              ? 'text-amber-300'
+                              : 'text-slate-200'
+                      }`}
+                    >
+                      {waistDelta === null
+                        ? '--'
+                        : `${waistDelta > 0 ? '+' : ''}${waistDelta.toFixed(1)} cm`}
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {sortedMeasurements.length === 0 ? (
                 <div className="h-52 flex items-center justify-center text-center bg-slate-950/50 border border-slate-800 rounded-2xl p-4">
                   <p className="text-xs text-slate-400 max-w-sm">
-                    Registre sua primeira medição ao lado para visualizar o gráfico comparativo de cintura, abdômen e quadril.
+                    Registre sua primeira medição ao lado para visualizar o gráfico de evolução da cintura, abdômen e quadril.
                   </p>
                 </div>
               ) : (
-                <div className="h-60 w-full">
+                <div className="h-64 w-full">
                   <canvas ref={measCanvasRef} />
                 </div>
               )}
@@ -1108,6 +1211,82 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         </div>
       ) : (
         <>
+          {/* Resumo Automático da Semana (7 dias) */}
+          <div className="bg-slate-900 rounded-3xl p-6 border border-emerald-500/25 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+                  <Activity className="w-5 h-5 text-emerald-400" />
+                  <span>Resumo Automático da Semana</span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
+                  De {formatDateBR(weeklySummary.startDateISO)} a {formatDateBR(weeklySummary.endDateISO)} · {weeklySummary.activeDaysCount}/7 dias com registro
+                </p>
+              </div>
+              <span className="text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-xl">
+                Atualização automática
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span className="font-semibold">Peso médio (7d)</span>
+                  <Scale className="w-4 h-4 text-emerald-400 shrink-0" />
+                </div>
+                <p className="text-xl font-black text-white tabular-nums">
+                  {weeklySummary.avgWeight !== null ? `${weeklySummary.avgWeight.toFixed(1)} kg` : '--'}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  {weeklySummary.weightLogsCount === 0
+                    ? 'Sem pesagem na semana'
+                    : `${weeklySummary.weightLogsCount} ${weeklySummary.weightLogsCount === 1 ? 'pesagem' : 'pesagens'}`}
+                </p>
+              </div>
+
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span className="font-semibold">Proteína média/dia</span>
+                  <Flame className="w-4 h-4 text-rose-400 shrink-0" />
+                </div>
+                <p className="text-xl font-black text-rose-400 tabular-nums">
+                  {weeklySummary.avgProtein !== null ? `${weeklySummary.avgProtein} g` : '--'}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  Meta: {targets.proteinGrams}g · {weeklySummary.foodDaysCount}/7 dias
+                </p>
+              </div>
+
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span className="font-semibold">Treinos feitos</span>
+                  <Dumbbell className="w-4 h-4 text-amber-400 shrink-0" />
+                </div>
+                <p className="text-xl font-black text-amber-300 tabular-nums">
+                  {weeklySummary.workoutsCount}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  {weeklySummary.workoutsCount > 0
+                    ? `${weeklySummary.totalWorkoutMin} min · -${weeklySummary.totalWorkoutKcal} kcal`
+                    : 'Nenhum treino na semana'}
+                </p>
+              </div>
+
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
+                <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
+                  <span className="font-semibold">Água média/dia</span>
+                  <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
+                </div>
+                <p className="text-xl font-black text-sky-400 tabular-nums">
+                  {weeklySummary.avgWater !== null ? `${weeklySummary.avgWater} ml` : '--'}
+                </p>
+                <p className="text-[11px] text-slate-400 mt-1 tabular-nums">
+                  Meta: {targets.waterTarget} ml · {weeklySummary.waterDaysCount}/7 dias
+                </p>
+              </div>
+            </div>
+          </div>
+
           {/* Comparativo Semanal: Esta semana vs Semana passada */}
           <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1521,7 +1700,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
-                <h3 className="text-base font-bold text-white">Gráfico de Peso (kg)</h3>
+                <h3 className="text-base font-bold text-white">Gráfico de Peso & Média 7 Dias (kg)</h3>
                 <p className="text-xs text-slate-400 mt-0.5 tabular-nums">{deltaSummary}</p>
               </div>
               <span className="text-xs font-bold text-emerald-300 tabular-nums">
@@ -1535,48 +1714,151 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
           <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800">
             <h3 className="text-base font-bold text-white mb-4">Histórico de Pesagens</h3>
-            <div className="divide-y divide-slate-800">
-              {weightLogs
-                .slice()
-                .reverse()
-                .map((item, revIdx) => {
-                  const realIdx = weightLogs.length - 1 - revIdx;
-                  const entryWeight = Number(item.weight) || 0;
-                  const bmiVal = entryWeight > 0 ? entryWeight / (heightMeters * heightMeters) : 0;
-                  const bmiInfo = getBmiClassification(bmiVal);
-                  return (
-                    <div key={`${item.date}-${realIdx}`} className="py-3 flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-bold text-white tabular-nums">
-                            {entryWeight.toFixed(1)} kg
-                          </p>
-                          <span className="text-xs text-slate-400 tabular-nums">
-                            {formatDateBR(item.date)}
-                          </span>
-                          {bmiVal > 0 && (
-                            <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-md tabular-nums ${bmiInfo.cls}`}
-                            >
-                              IMC {bmiVal.toFixed(1)} · {bmiInfo.label}
-                            </span>
-                          )}
-                        </div>
-                        {item.note && <p className="text-xs text-slate-400 mt-0.5">{item.note}</p>}
-                      </div>
-                      {weightLogs.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => onDeleteWeightLog(realIdx)}
-                          className="text-xs text-slate-400 hover:text-rose-400 transition min-h-[36px] px-2 shrink-0"
+            {weightLogs.length === 0 ? (
+              <p className="text-xs text-slate-400">Nenhuma pesagem registrada ainda.</p>
+            ) : (
+              <div className="divide-y divide-slate-800">
+                {weightLogs
+                  .slice()
+                  .reverse()
+                  .map((item, revIdx) => {
+                    const realIdx = weightLogs.length - 1 - revIdx;
+                    const entryWeight = Number(item.weight) || 0;
+                    const bmiVal = entryWeight > 0 ? entryWeight / (heightMeters * heightMeters) : 0;
+                    const bmiInfo = getBmiClassification(bmiVal);
+                    const isEditingRow = editingWeightIdx === realIdx;
+
+                    if (isEditingRow) {
+                      return (
+                        <form
+                          key={`edit-${realIdx}`}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const numW = Number(editWeightVal);
+                            if (!Number.isFinite(numW) || numW < 20 || numW > 400) {
+                              onFeedback('Peso inválido', 'Informe um peso entre 20 e 400 kg.', 'error');
+                              return;
+                            }
+                            onEditWeightLog(realIdx, {
+                              date: editWeightDate || item.date,
+                              weight: Math.round(numW * 10) / 10,
+                              note: editWeightNote.trim().slice(0, 160),
+                            });
+                            setEditingWeightIdx(null);
+                          }}
+                          className="py-3 space-y-2.5 bg-slate-950/60 px-3 rounded-2xl my-1 border border-emerald-500/40"
                         >
-                          Excluir
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-            </div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 mb-1">
+                                Data
+                              </label>
+                              <ThemedDatePicker
+                                title="Editar Data da Pesagem"
+                                ariaLabel="Editar Data da Pesagem"
+                                value={editWeightDate}
+                                onChange={setEditWeightDate}
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 mb-1">
+                                Peso (kg)
+                              </label>
+                              <input
+                                type="number"
+                                step="0.1"
+                                min={20}
+                                max={400}
+                                required
+                                value={editWeightVal}
+                                onChange={(e) => setEditWeightVal(e.target.value)}
+                                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[42px] text-sm font-bold text-white tabular-nums outline-none focus:ring-2 focus:ring-emerald-500"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-[10px] font-bold text-slate-400 mb-1">
+                                Observação
+                              </label>
+                              <input
+                                type="text"
+                                maxLength={160}
+                                value={editWeightNote}
+                                onChange={(e) => setEditWeightNote(e.target.value)}
+                                placeholder="Opcional"
+                                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[42px] text-sm text-white outline-none focus:ring-2 focus:ring-emerald-500"
+                              />
+                            </div>
+                          </div>
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingWeightIdx(null)}
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
+                            >
+                              <X className="w-3.5 h-3.5" /> Cancelar
+                            </button>
+                            <button
+                              type="submit"
+                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 text-white transition"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Salvar
+                            </button>
+                          </div>
+                        </form>
+                      );
+                    }
+
+                    return (
+                      <div key={`${item.date}-${realIdx}`} className="py-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-white tabular-nums">
+                              {entryWeight.toFixed(1)} kg
+                            </p>
+                            <span className="text-xs text-slate-400 tabular-nums">
+                              {formatDateBR(item.date)}
+                            </span>
+                            {bmiVal > 0 && (
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-md tabular-nums ${bmiInfo.cls}`}
+                              >
+                                IMC {bmiVal.toFixed(1)} · {bmiInfo.label}
+                              </span>
+                            )}
+                          </div>
+                          {item.note && <p className="text-xs text-slate-400 mt-0.5">{item.note}</p>}
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingWeightIdx(realIdx);
+                              setEditWeightDate(item.date);
+                              setEditWeightVal(String(item.weight));
+                              setEditWeightNote(item.note || '');
+                            }}
+                            aria-label={`Editar pesagem de ${formatDateBR(item.date)}`}
+                            className="text-slate-400 hover:text-sky-400 transition min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (editingWeightIdx === realIdx) setEditingWeightIdx(null);
+                              onDeleteWeightLog(realIdx);
+                            }}
+                            aria-label={`Excluir pesagem de ${formatDateBR(item.date)}`}
+                            className="text-slate-400 hover:text-rose-400 transition min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            )}
           </div>
         </div>
       </div>

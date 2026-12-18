@@ -72,6 +72,11 @@ export interface UserProfile {
   waterTarget: number;
   targetWeight?: number;
   workoutCalorieCredit?: boolean;
+  manualTargetsEnabled?: boolean;
+  manualCalories?: number;
+  manualProtein?: number;
+  manualCarbs?: number;
+  manualFat?: number;
 }
 
 export interface WaterPreset {
@@ -127,6 +132,7 @@ export interface LoggedFoodItem {
   protein: number;
   carbs: number;
   fat: number;
+  time?: string;
 }
 
 export interface FavoriteMealItem {
@@ -225,11 +231,16 @@ export interface NutritionTargets {
   recommendedWater: number;
   waterTarget: number;
   goalCfg: GoalConfigItem;
+  isManualMacros?: boolean;
 }
+
+export type BannerMode = 'water' | 'info' | 'sync' | 'success' | 'download' | 'error';
+
+export type FeedbackCallback = (title: string, message: string, mode?: BannerMode) => void;
 
 export interface AlertBannerState {
   visible: boolean;
   title: string;
   message: string;
-  mode: 'water' | 'info' | 'sync';
+  mode: BannerMode;
 }
