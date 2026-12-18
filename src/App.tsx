@@ -2,10 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import type { User } from 'firebase/auth';
 import { AlertBanner } from './components/AlertBanner';
-import { BmiReportTab } from './components/BmiReportTab';
 import { ConfirmModal } from './components/ConfirmModal';
 import { DashboardTab } from './components/DashboardTab';
-import { GuidesTab } from './components/GuidesTab';
 import { Header } from './components/Header';
 import { MobileNav } from './components/MobileNav';
 import { OnboardingScreen } from './components/OnboardingScreen';
@@ -22,13 +20,8 @@ import {
   createEmptyKnownDocs,
   deleteProgressPhotoFromCloud,
   initializeCloudSessionForUser,
-  refreshAndCheckEmailVerified,
-  resendAccountVerificationEmail,
-  sendAccountPasswordReset,
-  signInWithEmailPassword,
   signInWithGoogleAccount,
   signOutGoogleAccount,
-  signUpWithEmailPassword,
   subscribeToAuthState,
   subscribeToCloudProgressPhotos,
   subscribeToCloudState,
@@ -47,14 +40,10 @@ import type {
   LoggedFoodItem,
   MealCategory,
   ProgressPhotoEntry,
-  ShoppingCategory,
-  ShoppingListItem,
   SupplementItem,
   TabKey,
   UserProfile,
   WaterPreset,
-  WeekdayIndex,
-  WeeklyPlanItem,
   WeightLog,
   WorkoutLog,
 } from './types/nutriflow';
@@ -62,7 +51,6 @@ import {
   calculateNutritionTargets,
   computeConsistencyAchievements,
   formatDateBR,
-  generateAutoShoppingList,
   getDefaultState,
   getPreviousDateISO,
   getTodayISO,
@@ -83,14 +71,12 @@ import {
 } from './utils/autoBackup';
 import { exportBackupJson } from './utils/exportFiles';
 import {
-  cancelFastingNotification,
   ensureCapacitorNotificationPermission,
   isRunningInCapacitorNative,
   isWithinReminderWindow,
   playNotificationTone,
   registerWaterNotificationActionListener,
   scheduleCapacitorWaterReminders,
-  scheduleFastingEndNotification,
   sendSystemNotification,
 } from './utils/notifications';
 import { clearAllProgressPhotos } from './utils/progressPhotosDb';
@@ -125,7 +111,7 @@ export default function App() {
     nonce: number;
   } | null>(null);
   const [pendingShortcutAction, setPendingShortcutAction] = useState<{
-    type: 'barcode' | 'workout' | 'fasting';
+    type: 'workout';
     nonce: number;
   } | null>(null);
   const [hasDashboardModalOpen, setHasDashboardModalOpen] = useState(false);
@@ -139,7 +125,6 @@ export default function App() {
     verified: boolean;
     nonce: number;
   }>({ user: null, verified: false, nonce: 0 });
-  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [cloudSessionReady, setCloudSessionReady] = useState(false);
   const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>('local');
   const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = useState<string | undefined>(undefined);
@@ -197,20 +182,13 @@ export default function App() {
     setAlert((prev) => ({ ...prev, visible: false }));
   }, []);
 
-  // Escuta alterações do Firebase Auth (Google ou E-mail/Senha)
+  // Escuta alterações do Firebase Auth (Google)
   useEffect(() => {
     const unsubAuth = subscribeToAuthState((user) => {
       if (!user) {
-        setPendingVerificationEmail(null);
         setAuthSession((prev) => ({ user: null, verified: false, nonce: prev.nonce + 1 }));
         return;
       }
-      if (!user.emailVerified) {
-        setPendingVerificationEmail(user.email || '');
-        setAuthSession((prev) => ({ user: null, verified: false, nonce: prev.nonce + 1 }));
-        return;
-      }
-      setPendingVerificationEmail(null);
       setAuthSession((prev) => ({ user, verified: true, nonce: prev.nonce + 1 }));
     });
     return () => unsubAuth();
@@ -321,7 +299,7 @@ export default function App() {
 
   // Envio incremental debounced das alterações locais para o Firestore
   useEffect(() => {
-    if (!firebaseUser || !firebaseUser.emailVerified || !cloudSessionReady) return;
+    if (!firebaseUser || !cloudSessionReady) return;
     const currentJson = JSON.stringify(appState);
     if (currentJson === lastSyncedJsonRef.current) return;
 
@@ -375,123 +353,10 @@ export default function App() {
     }
   }, [showBanner]);
 
-  const handleEmailSignIn = useCallback(
-    async (email: string, password: string) => {
-      setCloudAuthBusy(true);
-      manualSignInRef.current = true;
-      try {
-        const result = await signInWithEmailPassword(email, password);
-        if (result.errorMessage) {
-          manualSignInRef.current = false;
-          showBanner('Entrar com E-mail', result.errorMessage, 'error');
-          return;
-        }
-        if (result.needsEmailVerification) {
-          manualSignInRef.current = false;
-          setPendingVerificationEmail(result.email || email.trim());
-          showBanner(
-            'Confirme seu E-mail',
-            'Abra o link de verificação enviado para o seu e-mail e toque em "Já confirmei meu e-mail".',
-            'info',
-          );
-        }
-      } finally {
-        setCloudAuthBusy(false);
-      }
-    },
-    [showBanner],
-  );
-
-  const handleEmailSignUp = useCallback(
-    async (email: string, password: string, displayName?: string) => {
-      setCloudAuthBusy(true);
-      manualSignInRef.current = true;
-      try {
-        const preferredName = (displayName || appStateRef.current.profile.name || '').trim();
-        const result = await signUpWithEmailPassword(email, password, preferredName);
-        if (result.errorMessage) {
-          manualSignInRef.current = false;
-          showBanner('Criar Conta', result.errorMessage, 'error');
-          return;
-        }
-        if (result.needsEmailVerification) {
-          manualSignInRef.current = false;
-          setPendingVerificationEmail(result.email || email.trim());
-          showBanner(
-            'Conta Criada!',
-            'Enviamos um link de confirmação para o seu e-mail. Confirme e toque em "Já confirmei meu e-mail".',
-            'success',
-          );
-        }
-      } finally {
-        setCloudAuthBusy(false);
-      }
-    },
-    [showBanner],
-  );
-
-  const handleCheckEmailVerified = useCallback(async () => {
-    setCloudAuthBusy(true);
-    try {
-      const res = await refreshAndCheckEmailVerified();
-      if (res.verified && res.user) {
-        manualSignInRef.current = true;
-        setPendingVerificationEmail(null);
-        setAuthSession((prev) => ({ user: res.user!, verified: true, nonce: prev.nonce + 1 }));
-        return;
-      }
-      if (res.errorMessage) {
-        showBanner('Verificação Pendente', res.errorMessage, 'info');
-      }
-    } finally {
-      setCloudAuthBusy(false);
-    }
-  }, [showBanner]);
-
-  const handleResendVerification = useCallback(async () => {
-    setCloudAuthBusy(true);
-    try {
-      const res = await resendAccountVerificationEmail();
-      if (res.sent) {
-        showBanner(
-          'E-mail Reenviado',
-          'Confira sua caixa de entrada e também a pasta de Spam/Lixo Eletrônico.',
-          'success',
-        );
-      } else if (res.errorMessage) {
-        showBanner('Reenvio de E-mail', res.errorMessage, 'error');
-      }
-    } finally {
-      setCloudAuthBusy(false);
-    }
-  }, [showBanner]);
-
-  const handleSendPasswordReset = useCallback(
-    async (email: string) => {
-      setCloudAuthBusy(true);
-      try {
-        const res = await sendAccountPasswordReset(email);
-        if (res.sent) {
-          showBanner(
-            'Link Enviado',
-            'Enviamos um e-mail para redefinir sua senha. Confira sua caixa de entrada e Spam.',
-            'success',
-          );
-        } else if (res.errorMessage) {
-          showBanner('Esqueci minha senha', res.errorMessage, 'error');
-        }
-      } finally {
-        setCloudAuthBusy(false);
-      }
-    },
-    [showBanner],
-  );
-
   const handleGoogleSignOut = useCallback(async () => {
     setCloudAuthBusy(true);
     try {
       await signOutGoogleAccount();
-      setPendingVerificationEmail(null);
       showBanner(
         'Conta Desconectada',
         'Você saiu da conta na nuvem. Seus registros continuam salvos localmente neste dispositivo.',
@@ -505,7 +370,7 @@ export default function App() {
   }, [showBanner]);
 
   const handleForceCloudSync = useCallback(async () => {
-    if (!firebaseUser || !firebaseUser.emailVerified) return;
+    if (!firebaseUser) return;
     setCloudSyncStatus('syncing');
     try {
       const current = appStateRef.current;
@@ -552,7 +417,7 @@ export default function App() {
 
   const handleSyncPhotoUpload = useCallback(
     async (entry: ProgressPhotoEntry) => {
-      if (!firebaseUser || !firebaseUser.emailVerified) return;
+      if (!firebaseUser) return;
       try {
         await uploadProgressPhotoToCloud(firebaseUser, entry);
       } catch (err) {
@@ -576,7 +441,7 @@ export default function App() {
 
   const handleSyncPhotoDelete = useCallback(
     async (photoId: string) => {
-      if (!firebaseUser || !firebaseUser.emailVerified) return;
+      if (!firebaseUser) return;
       try {
         await deleteProgressPhotoFromCloud(firebaseUser, photoId);
       } catch {
@@ -587,7 +452,7 @@ export default function App() {
   );
 
   const cloudAccountInfo: CloudAccountInfo | null = useMemo(() => {
-    if (!firebaseUser || !firebaseUser.emailVerified) return null;
+    if (!firebaseUser) return null;
     return {
       uid: firebaseUser.uid,
       email: firebaseUser.email || '',
@@ -607,19 +472,6 @@ export default function App() {
     takenSupplements: [],
   };
   const todayWater = appState.days[getTodayISO()]?.water || 0;
-
-  const fullCatalog = useMemo(() => {
-    const merged: FoodCatalogItem[] = [...appState.customFoods];
-    const seen = new Set(appState.customFoods.map((f) => normalizeSearchText(f.name)));
-    FOOD_CATALOG.forEach((item) => {
-      const key = normalizeSearchText(item.name);
-      if (!seen.has(key)) {
-        seen.add(key);
-        merged.push(item);
-      }
-    });
-    return merged;
-  }, [appState.customFoods]);
 
   const achievements = useMemo(
     () => computeConsistencyAchievements(appState),
@@ -714,9 +566,9 @@ export default function App() {
         showBanner('+200 ml pelo Atalho', 'Hidratação de hoje atualizada com +200 ml.', 'water');
         return;
       }
-      if (clean === 'barcode' || clean === 'workout' || clean === 'fasting') {
+      if (clean === 'workout') {
         setActiveTab('dashboard');
-        setPendingShortcutAction({ type: clean, nonce: Date.now() });
+        setPendingShortcutAction({ type: 'workout', nonce: Date.now() });
       }
     },
     [showBanner],
@@ -921,11 +773,6 @@ export default function App() {
         },
       };
     });
-  };
-
-  const handleQuickSelectFoodForToday = (foodId: string, qty: number) => {
-    setPendingFoodSelection({ foodId, qty, nonce: Date.now() });
-    setActiveTab('dashboard');
   };
 
   const handlePendingFoodSelectionConsumed = useCallback(() => {
@@ -1392,64 +1239,6 @@ export default function App() {
     }));
   };
 
-  const handleGenerateAutoShoppingList = () => {
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: generateAutoShoppingList(
-        prev.days,
-        prev.favoriteMeals,
-        prev.shoppingList,
-        prev.weeklyPlan,
-        false,
-      ),
-    }));
-    showBanner('Lista Atualizada', 'Itens gerados com base nas suas últimas 2 semanas, cardápio e favoritos.', 'success');
-  };
-
-  const handleToggleShoppingItem = (id: string) => {
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: prev.shoppingList.map((item) =>
-        item.id === id ? { ...item, checked: !item.checked } : item,
-      ),
-    }));
-  };
-
-  const handleAddManualShoppingItem = (
-    name: string,
-    quantityHint: string,
-    category: ShoppingCategory,
-  ) => {
-    const cleanName = name.trim().slice(0, 100);
-    if (!cleanName) return;
-    const newItem: ShoppingListItem = {
-      id: `shop_man_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      name: cleanName,
-      quantityHint: quantityHint.trim().slice(0, 40),
-      category,
-      checked: false,
-      source: 'manual',
-    };
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: [newItem, ...prev.shoppingList],
-    }));
-  };
-
-  const handleDeleteShoppingItem = (id: string) => {
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: prev.shoppingList.filter((item) => item.id !== id),
-    }));
-  };
-
-  const handleClearCheckedShoppingItems = () => {
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: prev.shoppingList.filter((item) => !item.checked),
-    }));
-  };
-
   const handlePendingShortcutConsumed = useCallback(() => {
     setPendingShortcutAction(null);
   }, []);
@@ -1532,170 +1321,6 @@ export default function App() {
       };
     });
     showBanner('Treino Excluído', 'O treino foi removido do registro do dia.', 'success');
-  };
-
-  const handleStartFast = (protocolHours: number) => {
-    const startedAt = Date.now();
-    const safeHours = Math.max(8, Math.min(36, Math.round(protocolHours)));
-    setAppState((prev) => ({
-      ...prev,
-      fasting: {
-        ...prev.fasting,
-        isFasting: true,
-        startedAt,
-        protocolHours: safeHours,
-      },
-    }));
-    void scheduleFastingEndNotification(startedAt + safeHours * 3600 * 1000, safeHours);
-    showBanner(
-      `Jejum ${safeHours}:${24 - safeHours} Iniciado`,
-      'Cronômetro iniciado! Você receberá um aviso ao concluir a meta.',
-      'success',
-    );
-  };
-
-  const handleStopFast = () => {
-    setAppState((prev) => {
-      const elapsedMins =
-        prev.fasting.isFasting && prev.fasting.startedAt > 0
-          ? Math.max(1, Math.round((Date.now() - prev.fasting.startedAt) / 60000))
-          : prev.fasting.lastCompletedMinutes;
-      return {
-        ...prev,
-        fasting: {
-          ...prev.fasting,
-          isFasting: false,
-          startedAt: 0,
-          lastCompletedMinutes: elapsedMins,
-        },
-      };
-    });
-    void cancelFastingNotification();
-    showBanner('Jejum Encerrado', 'Ciclo de jejum finalizado e registrado.', 'info');
-  };
-
-  const handleChangeFastProtocol = (protocolHours: number) => {
-    const safeHours = Math.max(8, Math.min(36, Math.round(protocolHours)));
-    const cur = appStateRef.current.fasting;
-    setAppState((prev) => ({
-      ...prev,
-      fasting: {
-        ...prev.fasting,
-        protocolHours: safeHours,
-      },
-    }));
-    if (cur.isFasting && cur.startedAt > 0) {
-      void scheduleFastingEndNotification(cur.startedAt + safeHours * 3600 * 1000, safeHours);
-    }
-  };
-
-  const handleUpdateFastStartTime = (startedAtMs: number) => {
-    const safeHours = appStateRef.current.fasting.protocolHours;
-    setAppState((prev) => ({
-      ...prev,
-      fasting: {
-        ...prev.fasting,
-        startedAt: startedAtMs,
-      },
-    }));
-    if (appStateRef.current.fasting.isFasting) {
-      void scheduleFastingEndNotification(startedAtMs + safeHours * 3600 * 1000, safeHours);
-    }
-  };
-
-  const handleAddWeeklyItem = (item: Omit<WeeklyPlanItem, 'id'>) => {
-    const newItem: WeeklyPlanItem = {
-      ...item,
-      id: `wp_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-    };
-    setAppState((prev) => ({
-      ...prev,
-      weeklyPlan: [...prev.weeklyPlan, newItem],
-    }));
-  };
-
-  const handleRemoveWeeklyItem = (id: string) => {
-    setAppState((prev) => ({
-      ...prev,
-      weeklyPlan: prev.weeklyPlan.filter((i) => i.id !== id),
-    }));
-  };
-
-  const handleCopyDayFoodsToWeekday = (dayOfWeek: WeekdayIndex, foods: LoggedFoodItem[]) => {
-    if (foods.length === 0) return;
-    const copies: WeeklyPlanItem[] = foods.map((f, idx) => ({
-      id: `wp_cp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-      dayOfWeek,
-      meal: f.meal,
-      name: f.name,
-      quantity: f.quantity,
-      unit: f.unit,
-      calories: f.calories,
-      protein: f.protein,
-      carbs: f.carbs,
-      fat: f.fat,
-    }));
-    setAppState((prev) => ({
-      ...prev,
-      weeklyPlan: [...prev.weeklyPlan, ...copies],
-    }));
-    showBanner(
-      'Cardápio Atualizado',
-      `${copies.length} ${copies.length === 1 ? 'item copiado' : 'itens copiados'} para o cardápio semanal.`,
-      'success',
-    );
-  };
-
-  const handleApplyWeekdayToSelectedDate = (dayOfWeek: WeekdayIndex) => {
-    const items = appState.weeklyPlan.filter((i) => i.dayOfWeek === dayOfWeek);
-    if (items.length === 0) return;
-    const logged: LoggedFoodItem[] = items.map((item, idx) => ({
-      id: `food_wp_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
-      meal: item.meal,
-      name: item.name,
-      quantity: item.quantity,
-      unit: item.unit,
-      calories: item.calories,
-      protein: item.protein,
-      carbs: item.carbs,
-      fat: item.fat,
-    }));
-    setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
-      return {
-        ...prev,
-        days: {
-          ...prev.days,
-          [prev.selectedDate]: {
-            ...current,
-            foods: [...current.foods, ...logged],
-          },
-        },
-      };
-    });
-    showBanner(
-      'Cardápio Lançado',
-      `${logged.length} ${logged.length === 1 ? 'alimento lançado' : 'alimentos lançados'} em ${formatDateBR(appState.selectedDate)}.`,
-      'success',
-    );
-  };
-
-  const handleGenerateShoppingFromPlan = () => {
-    setAppState((prev) => ({
-      ...prev,
-      shoppingList: generateAutoShoppingList(
-        prev.days,
-        prev.favoriteMeals,
-        prev.shoppingList,
-        prev.weeklyPlan,
-        true,
-      ),
-    }));
-    showBanner(
-      'Lista de Compras Pronta',
-      'Lista de supermercado gerada diretamente a partir do seu Cardápio da Semana.',
-      'success',
-    );
   };
 
   const handleSaveProfile = (nextProfile: UserProfile) => {
@@ -1839,7 +1464,6 @@ export default function App() {
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
         void clearAllProgressPhotos();
-        void cancelFastingNotification();
         const fresh = getDefaultState();
         setAppState(fresh);
       },
@@ -1858,13 +1482,6 @@ export default function App() {
         <OnboardingScreen
           onComplete={handleCompleteOnboarding}
           onGoogleSignIn={handleGoogleSignIn}
-          onEmailSignIn={handleEmailSignIn}
-          onEmailSignUp={handleEmailSignUp}
-          onCheckEmailVerified={handleCheckEmailVerified}
-          onResendVerification={handleResendVerification}
-          onSendPasswordReset={handleSendPasswordReset}
-          onSignOutPending={handleGoogleSignOut}
-          pendingVerificationEmail={pendingVerificationEmail}
           googleSigningIn={cloudAuthBusy}
         />
       </>
@@ -1905,9 +1522,7 @@ export default function App() {
             favoriteMeals={appState.favoriteMeals}
             waterPresets={appState.waterPresets}
             supplements={appState.supplements}
-            fasting={appState.fasting}
             workoutCalorieCredit={Boolean(appState.profile.workoutCalorieCredit)}
-            weeklyPlan={appState.weeklyPlan}
             pendingFoodSelection={pendingFoodSelection}
             onPendingFoodSelectionConsumed={handlePendingFoodSelectionConsumed}
             pendingShortcutAction={pendingShortcutAction}
@@ -1938,25 +1553,10 @@ export default function App() {
             onSaveFavoriteMeal={handleSaveFavoriteMeal}
             onApplyFavoriteMeal={handleApplyFavoriteMeal}
             onDeleteFavoriteMeal={handleDeleteFavoriteMeal}
-            shoppingList={appState.shoppingList}
-            onGenerateAutoShoppingList={handleGenerateAutoShoppingList}
-            onToggleShoppingItem={handleToggleShoppingItem}
-            onAddManualShoppingItem={handleAddManualShoppingItem}
-            onDeleteShoppingItem={handleDeleteShoppingItem}
-            onClearCheckedShoppingItems={handleClearCheckedShoppingItems}
             onToggleWorkoutCalorieCredit={handleToggleWorkoutCalorieCredit}
             onAddWorkout={handleAddWorkout}
             onUpdateWorkout={handleUpdateWorkout}
             onRemoveWorkout={handleRemoveWorkout}
-            onStartFast={handleStartFast}
-            onStopFast={handleStopFast}
-            onChangeFastProtocol={handleChangeFastProtocol}
-            onUpdateFastStartTime={handleUpdateFastStartTime}
-            onAddWeeklyItem={handleAddWeeklyItem}
-            onRemoveWeeklyItem={handleRemoveWeeklyItem}
-            onCopyDayFoodsToWeekday={handleCopyDayFoodsToWeekday}
-            onApplyWeekdayToSelectedDate={handleApplyWeekdayToSelectedDate}
-            onGenerateShoppingFromPlan={handleGenerateShoppingFromPlan}
           />
         )}
 
@@ -1988,21 +1588,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'guides' && (
-          <GuidesTab
-            profile={appState.profile}
-            catalog={fullCatalog}
-            onQuickSelectFoodForToday={handleQuickSelectFoodForToday}
-          />
-        )}
-
-        {activeTab === 'bmi' && (
-          <BmiReportTab
-            profile={appState.profile}
-            onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'info')}
-          />
-        )}
-
         {activeTab === 'profile' && (
           <ProfileTab
             profile={appState.profile}
@@ -2011,16 +1596,10 @@ export default function App() {
             totalCustomFoods={appState.customFoods.length}
             totalFavoriteMeals={appState.favoriteMeals.length}
             cloudUser={cloudAccountInfo}
-            pendingVerificationEmail={pendingVerificationEmail}
             cloudSyncStatus={cloudSyncStatus}
             cloudLastSyncedLabel={cloudLastSyncedLabel}
             cloudAuthBusy={cloudAuthBusy}
             onGoogleSignIn={handleGoogleSignIn}
-            onEmailSignIn={handleEmailSignIn}
-            onEmailSignUp={handleEmailSignUp}
-            onCheckEmailVerified={handleCheckEmailVerified}
-            onResendVerification={handleResendVerification}
-            onSendPasswordReset={handleSendPasswordReset}
             onGoogleSignOut={handleGoogleSignOut}
             onForceCloudSync={handleForceCloudSync}
             onSaveProfile={handleSaveProfile}

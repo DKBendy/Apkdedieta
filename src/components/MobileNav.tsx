@@ -1,7 +1,5 @@
 import React from 'react';
 import {
-  BookOpen,
-  FileSpreadsheet,
   LayoutDashboard,
   TrendingDown,
   UserCog,
@@ -20,8 +18,6 @@ const MOBILE_ITEMS: {
 }[] = [
   { key: 'dashboard', label: 'Hoje', Icon: LayoutDashboard },
   { key: 'weight', label: 'Evolução', Icon: TrendingDown },
-  { key: 'guides', label: 'Guias', Icon: BookOpen },
-  { key: 'bmi', label: 'IMC', Icon: FileSpreadsheet },
   { key: 'profile', label: 'Perfil', Icon: UserCog },
 ];
 
@@ -31,7 +27,7 @@ export const MobileNav: React.FC<MobileNavProps> = ({ activeTab, onSelectTab }) 
       aria-label="Navegação inferior"
       className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-slate-900/95 backdrop-blur-md border-t border-slate-800/90 pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-5 h-[62px]">
+      <div className="grid grid-cols-3 h-[62px]">
         {MOBILE_ITEMS.map(({ key, label, Icon }) => {
           const active = activeTab === key;
           return (

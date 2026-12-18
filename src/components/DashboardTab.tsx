@@ -2,17 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Award,
-  Barcode,
   Bell,
   BellRing,
   Bookmark,
   BookmarkPlus,
   Calculator,
-  CalendarPlus,
   Camera,
   Check,
   CheckCircle2,
-  ChefHat,
   Clock,
   Copy,
   Droplets,
@@ -24,7 +21,6 @@ import {
   PlusCircle,
   RotateCcw,
   Search,
-  ShoppingBasket,
   SlidersHorizontal,
   Sparkles,
   Trash2,
@@ -34,7 +30,6 @@ import {
 import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
   DayData,
-  FastingState,
   FavoriteMeal,
   FoodCatalogItem,
   FoodCategoryFilter,
@@ -43,12 +38,8 @@ import type {
   MealCategory,
   NutritionTargets,
   ReminderSettings,
-  ShoppingCategory,
-  ShoppingListItem,
   SupplementItem,
   WaterPreset,
-  WeekdayIndex,
-  WeeklyPlanItem,
   WorkoutLog,
 } from '../types/nutriflow';
 import {
@@ -59,21 +50,17 @@ import {
   getHouseholdMeasures,
   normalizeSearchText,
 } from '../utils/calculations';
-import { scanBarcodeFromImageFile, scanFoodBarcodeNative } from '../utils/barcodeScanner';
-import { lookupFoodByBarcode, searchFoodWithAI } from '../utils/foodSearch';
+import { searchFoodWithAI } from '../utils/foodSearch';
 import {
   analyzeMealInput,
+  applyCatalogItemToAnalyzedItem,
   compressMealImageFile,
+  recalculateAnalyzedItemQuantity,
+  saveLearnedMealCorrection,
   type AnalyzedMealItem,
 } from '../utils/mealAnalyzer';
-import { isRunningInCapacitorNative } from '../utils/notifications';
+import { SmartMacroSuggestionsModal } from './ExtraModals';
 import {
-  RecipeBuilderModal,
-  ShoppingListModal,
-  SmartMacroSuggestionsModal,
-} from './ExtraModals';
-import {
-  BarcodeModal,
   CompareFoodsModal,
   CopyMealModal,
   CustomFoodsModal,
@@ -84,13 +71,7 @@ import {
   WaterPresetsModal,
   WaterReminderModal,
 } from './FoodModals';
-import { WeeklyPlanModal } from './WeeklyPlanModal';
-import {
-  FastingMiniClockBadge,
-  FastingModal,
-  WorkoutModal,
-  WorkoutSummaryQuickButton,
-} from './WorkoutFastingModals';
+import { WorkoutModal, WorkoutSummaryQuickButton } from './WorkoutFastingModals';
 import { ThemedSelect } from './ThemedPickers';
 
 interface DashboardTabProps {
@@ -105,12 +86,10 @@ interface DashboardTabProps {
   favoriteMeals: FavoriteMeal[];
   waterPresets: WaterPreset[];
   supplements: SupplementItem[];
-  fasting: FastingState;
   workoutCalorieCredit: boolean;
-  weeklyPlan: WeeklyPlanItem[];
   pendingFoodSelection?: { foodId: string; qty: number; nonce: number } | null;
   onPendingFoodSelectionConsumed?: () => void;
-  pendingShortcutAction?: { type: 'barcode' | 'workout' | 'fasting'; nonce: number } | null;
+  pendingShortcutAction?: { type: 'workout'; nonce: number } | null;
   onPendingShortcutConsumed?: () => void;
   closeModalsSignal: number;
   onHasOpenModalChange: (hasOpenModal: boolean) => void;
@@ -138,25 +117,10 @@ interface DashboardTabProps {
   onSaveFavoriteMeal: (name: string, defaultMeal: MealCategory, items: LoggedFoodItem[]) => void;
   onApplyFavoriteMeal: (fav: FavoriteMeal, targetMeal: MealCategory) => void;
   onDeleteFavoriteMeal: (favId: string) => void;
-  shoppingList: ShoppingListItem[];
-  onGenerateAutoShoppingList: () => void;
-  onToggleShoppingItem: (id: string) => void;
-  onAddManualShoppingItem: (name: string, quantityHint: string, category: ShoppingCategory) => void;
-  onDeleteShoppingItem: (id: string) => void;
-  onClearCheckedShoppingItems: () => void;
   onToggleWorkoutCalorieCredit: (enabled: boolean) => void;
   onAddWorkout: (entry: Omit<WorkoutLog, 'id'>) => void;
   onUpdateWorkout: (updated: WorkoutLog) => void;
   onRemoveWorkout: (id: string) => void;
-  onStartFast: (protocolHours: number) => void;
-  onStopFast: () => void;
-  onChangeFastProtocol: (protocolHours: number) => void;
-  onUpdateFastStartTime: (startedAtMs: number) => void;
-  onAddWeeklyItem: (item: Omit<WeeklyPlanItem, 'id'>) => void;
-  onRemoveWeeklyItem: (id: string) => void;
-  onCopyDayFoodsToWeekday: (dayOfWeek: WeekdayIndex, foods: LoggedFoodItem[]) => void;
-  onApplyWeekdayToSelectedDate: (dayOfWeek: WeekdayIndex) => void;
-  onGenerateShoppingFromPlan: () => void;
 }
 
 const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
@@ -180,9 +144,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   favoriteMeals,
   waterPresets,
   supplements,
-  fasting,
   workoutCalorieCredit,
-  weeklyPlan,
   pendingFoodSelection,
   onPendingFoodSelectionConsumed,
   pendingShortcutAction,
@@ -213,25 +175,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onSaveFavoriteMeal,
   onApplyFavoriteMeal,
   onDeleteFavoriteMeal,
-  shoppingList,
-  onGenerateAutoShoppingList,
-  onToggleShoppingItem,
-  onAddManualShoppingItem,
-  onDeleteShoppingItem,
-  onClearCheckedShoppingItems,
   onToggleWorkoutCalorieCredit,
   onAddWorkout,
   onUpdateWorkout,
   onRemoveWorkout,
-  onStartFast,
-  onStopFast,
-  onChangeFastProtocol,
-  onUpdateFastStartTime,
-  onAddWeeklyItem,
-  onRemoveWeeklyItem,
-  onCopyDayFoodsToWeekday,
-  onApplyWeekdayToSelectedDate,
-  onGenerateShoppingFromPlan,
 }) => {
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
@@ -262,13 +209,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     type: 'info' | 'success' | 'error';
   } | null>(null);
   const [smartDetectedItems, setSmartDetectedItems] = useState<AnalyzedMealItem[]>([]);
+  const [smartClarifyingQuestion, setSmartClarifyingQuestion] = useState<string | null>(null);
+  const [smartClarificationReply, setSmartClarificationReply] = useState('');
+  const [swappingItemId, setSwappingItemId] = useState<string | null>(null);
+  const [swapSearch, setSwapSearch] = useState('');
+  const [smartUserSwappedIds, setSmartUserSwappedIds] = useState<Set<string>>(() => new Set());
 
   const [editingLoggedItem, setEditingLoggedItem] = useState<LoggedFoodItem | null>(null);
   const [customFoodsOpen, setCustomFoodsOpen] = useState(false);
   const [favoritesOpen, setFavoritesOpen] = useState(false);
   const [savingFavoriteMeal, setSavingFavoriteMeal] = useState<MealCategory | null>(null);
-  const [barcodeModalOpen, setBarcodeModalOpen] = useState(false);
-  const [barcodeBusy, setBarcodeBusy] = useState(false);
   const [copyMealState, setCopyMealState] = useState<{ open: boolean; initialMeal: MealCategory | null }>({
     open: false,
     initialMeal: null,
@@ -278,29 +228,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [supplementsModalOpen, setSupplementsModalOpen] = useState(false);
   const [compareModalOpen, setCompareModalOpen] = useState(false);
   const [smartSuggestionsOpen, setSmartSuggestionsOpen] = useState(false);
-  const [recipeModalOpen, setRecipeModalOpen] = useState(false);
-  const [shoppingModalOpen, setShoppingModalOpen] = useState(false);
   const [workoutModalOpen, setWorkoutModalOpen] = useState(false);
-  const [fastingModalOpen, setFastingModalOpen] = useState(false);
-  const [weeklyPlanOpen, setWeeklyPlanOpen] = useState(false);
 
   const hasAnyModalOpen = Boolean(
     editingLoggedItem ||
       customFoodsOpen ||
       favoritesOpen ||
       savingFavoriteMeal ||
-      barcodeModalOpen ||
       copyMealState.open ||
       waterPresetsOpen ||
       waterReminderOpen ||
       supplementsModalOpen ||
       compareModalOpen ||
       smartSuggestionsOpen ||
-      recipeModalOpen ||
-      shoppingModalOpen ||
-      workoutModalOpen ||
-      fastingModalOpen ||
-      weeklyPlanOpen,
+      workoutModalOpen,
   );
 
   useEffect(() => {
@@ -313,18 +254,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setCustomFoodsOpen(false);
     setFavoritesOpen(false);
     setSavingFavoriteMeal(null);
-    setBarcodeModalOpen(false);
     setCopyMealState({ open: false, initialMeal: null });
     setWaterPresetsOpen(false);
     setWaterReminderOpen(false);
     setSupplementsModalOpen(false);
     setCompareModalOpen(false);
     setSmartSuggestionsOpen(false);
-    setRecipeModalOpen(false);
-    setShoppingModalOpen(false);
     setWorkoutModalOpen(false);
-    setFastingModalOpen(false);
-    setWeeklyPlanOpen(false);
   }, [closeModalsSignal]);
 
   const [customFoodName, setCustomFoodName] = useState('');
@@ -447,10 +383,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     () => computeActiveStreaks(days, targets.waterTarget),
     [days, targets.waterTarget],
   );
-  const pendingShoppingCount = useMemo(
-    () => shoppingList.filter((i) => !i.checked).length,
-    [shoppingList],
-  );
 
   const handleSelectCatalog = (id: string) => {
     setActiveAiFood(null);
@@ -561,12 +493,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
   };
 
-  const handleAnalyzeSmartMeal = async () => {
+  const runSmartMealAnalysis = async (clarificationAnswer?: string) => {
     setSmartAnalyzing(true);
+    setSwappingItemId(null);
+    setSwapSearch('');
     setSmartStatus({
       message: smartImage
-        ? 'Analisando foto e descrição da refeição...'
-        : 'Interpretando descrição e estimando porções...',
+        ? 'Analisando foto e calibrando macros pela tabela TACO...'
+        : 'Interpretando refeição e calibrando pela tabela TACO...',
       type: 'info',
     });
 
@@ -577,12 +511,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         : null,
       mealHint: mealCategory,
       catalog: fullCatalog,
+      clarificationAnswer,
     });
 
     setSmartAnalyzing(false);
 
     if (outcome.errorMessage || outcome.items.length === 0) {
       setSmartDetectedItems([]);
+      setSmartClarifyingQuestion(null);
       setSmartStatus({
         message:
           outcome.errorMessage ||
@@ -593,12 +529,48 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
 
     setSmartDetectedItems(outcome.items);
+    setSmartClarifyingQuestion(outcome.clarifyingQuestion || null);
+    if (clarificationAnswer) {
+      setSmartClarificationReply('');
+    }
+    setSmartUserSwappedIds(new Set());
     setSmartStatus({
       message:
         outcome.summary ||
-        `${outcome.items.length} ${outcome.items.length === 1 ? 'item identificado' : 'itens identificados'}. Confira e adicione abaixo!`,
+        `${outcome.items.length} ${outcome.items.length === 1 ? 'item identificado' : 'itens identificados'}. Confira quantidades, troque se precisar e salve!`,
       type: 'success',
     });
+  };
+
+  const handleAnalyzeSmartMeal = async () => {
+    await runSmartMealAnalysis();
+  };
+
+  const handleRefineSmartMeal = async () => {
+    const cleanReply = smartClarificationReply.trim();
+    if (!cleanReply) return;
+    await runSmartMealAnalysis(cleanReply);
+  };
+
+  const handleSwapSmartItemCatalog = (itemId: string, catalogItem: FoodCatalogItem) => {
+    setSmartDetectedItems((prev) =>
+      prev.map((x) =>
+        x.id === itemId
+          ? applyCatalogItemToAnalyzedItem(
+              x,
+              catalogItem,
+              customIdsSet.has(catalogItem.id) ? 'custom' : 'taco',
+            )
+          : x,
+      ),
+    );
+    setSmartUserSwappedIds((prev) => {
+      const next = new Set(prev);
+      next.add(itemId);
+      return next;
+    });
+    setSwappingItemId(null);
+    setSwapSearch('');
   };
 
   const handleAddSmartItems = () => {
@@ -606,10 +578,19 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     if (chosen.length === 0) return;
     const validTime = /^\d{2}:\d{2}$/.test(foodTime.trim()) ? foodTime.trim() : getCurrentTimeHHMM();
 
+    for (const item of chosen) {
+      const wasRenamed =
+        normalizeSearchText(item.name) !== normalizeSearchText(item.originalAiName);
+      const wasSwapped = smartUserSwappedIds.has(item.id);
+      if (wasRenamed || wasSwapped) {
+        saveLearnedMealCorrection(item.originalAiName, item);
+      }
+    }
+
     const toAdd: LoggedFoodItem[] = chosen.map((item, idx) => ({
       id: `food_smart_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
       meal: mealCategory,
-      name: item.name,
+      name: item.name.trim() || item.originalAiName,
       quantity: item.quantity,
       unit: item.unit,
       calories: Math.round(item.calories),
@@ -621,6 +602,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
     onAddMultipleFoods(toAdd);
     setSmartDetectedItems([]);
+    setSmartClarifyingQuestion(null);
+    setSmartClarificationReply('');
+    setSwappingItemId(null);
+    setSwapSearch('');
+    setSmartUserSwappedIds(new Set());
     setSmartMealText('');
     setSmartImage(null);
     setFoodTime(getCurrentTimeHHMM());
@@ -662,90 +648,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setAiSearching(false);
   };
 
-  const handleBarcodeLookup = async (code: string) => {
-    setBarcodeBusy(true);
-    setLoggerMode('online');
-    setAiStatus({
-      message: `Consultando código de barras ${code}...`,
-      type: 'info',
-    });
-
-    const result = await lookupFoodByBarcode(code);
-    if (result.statusType === 'success') {
-      const savedId = onSaveSearchedFood(result.item);
-      setActiveAiFood(null);
-      setSearchFilter('');
-      setCategoryFilter('todos');
-      setSelectedCatalogId(savedId);
-      setBarcodeModalOpen(false);
-    } else {
-      setActiveAiFood(result.item);
-    }
-    setQuantity(String(result.defaultQuantity));
-    setAiStatus({ message: result.statusMessage, type: result.statusType });
-    setBarcodeBusy(false);
-  };
-
-  const handleOpenBarcodeButton = async () => {
-    if (isRunningInCapacitorNative()) {
-      setBarcodeBusy(true);
-      const outcome = await scanFoodBarcodeNative();
-      setBarcodeBusy(false);
-      if (outcome.ok && outcome.code) {
-        await handleBarcodeLookup(outcome.code);
-        return;
-      }
-      if (outcome.cancelled) return;
-      if (outcome.errorMessage) {
-        setAiStatus({ message: outcome.errorMessage, type: 'error' });
-      }
-    }
-    setBarcodeModalOpen(true);
-  };
-
-  const openBarcodeRef = useRef(handleOpenBarcodeButton);
-  openBarcodeRef.current = handleOpenBarcodeButton;
-
   useEffect(() => {
     if (!pendingShortcutAction) return;
     if (pendingShortcutAction.type === 'workout') {
       setWorkoutModalOpen(true);
-    } else if (pendingShortcutAction.type === 'fasting') {
-      setFastingModalOpen(true);
-    } else if (pendingShortcutAction.type === 'barcode') {
-      void openBarcodeRef.current();
     }
     const timer = window.setTimeout(() => {
       onPendingShortcutConsumed?.();
     }, 100);
     return () => window.clearTimeout(timer);
   }, [pendingShortcutAction, onPendingShortcutConsumed]);
-
-  const handleScanBarcodeFromCameraInModal = async () => {
-    setBarcodeBusy(true);
-    const outcome = await scanFoodBarcodeNative();
-    setBarcodeBusy(false);
-    if (outcome.ok && outcome.code) {
-      await handleBarcodeLookup(outcome.code);
-      return;
-    }
-    if (!outcome.cancelled && outcome.errorMessage) {
-      setAiStatus({ message: outcome.errorMessage, type: 'error' });
-    }
-  };
-
-  const handleScanBarcodeImageFile = async (file: File) => {
-    setBarcodeBusy(true);
-    const outcome = await scanBarcodeFromImageFile(file);
-    setBarcodeBusy(false);
-    if (outcome.ok && outcome.code) {
-      await handleBarcodeLookup(outcome.code);
-      return;
-    }
-    if (outcome.errorMessage) {
-      setAiStatus({ message: outcome.errorMessage, type: 'error' });
-    }
-  };
 
   const handleAddFoodSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -846,34 +758,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             burnedKcal={burnedKcal}
             onClick={() => setWorkoutModalOpen(true)}
           />
-          <FastingMiniClockBadge
-            fasting={fasting}
-            onClick={() => setFastingModalOpen(true)}
-          />
-          <button
-            type="button"
-            onClick={() => setWeeklyPlanOpen(true)}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-slate-200 bg-slate-950/80 hover:bg-slate-800 border border-slate-700 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
-          >
-            <CalendarPlus className="w-3.5 h-3.5 text-emerald-400" /> Cardápio
-          </button>
-          <button
-            type="button"
-            onClick={() => setRecipeModalOpen(true)}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
-          >
-            <ChefHat className="w-3.5 h-3.5" /> Criar Receita
-          </button>
-          <button
-            type="button"
-            onClick={() => setShoppingModalOpen(true)}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3.5 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
-          >
-            <ShoppingBasket className="w-3.5 h-3.5" />
-            <span>
-              Compras{pendingShoppingCount > 0 ? ` (${pendingShoppingCount})` : ''}
-            </span>
-          </button>
         </div>
       </div>
 
@@ -1395,7 +1279,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 {[
                   { id: 'catalog' as const, label: 'Catálogo' },
                   { id: 'smart' as const, label: 'Texto / Foto' },
-                  { id: 'online' as const, label: 'Online / Código' },
+                  { id: 'online' as const, label: 'Busca Online' },
                   { id: 'manual' as const, label: 'Manual' },
                 ].map((tab) => {
                   const active = loggerMode === tab.id;
@@ -1420,9 +1304,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Texto Livre ou Foto do Prato
+                      <Sparkles className="w-3.5 h-3.5" /> IA de Refeição (Foto ou Texto)
                     </span>
-                    <span className="text-[11px] text-slate-400">Multi-itens</span>
+                    <span className="text-[11px] text-slate-400">Calibrada TACO</span>
                   </div>
 
                   <textarea
@@ -1452,7 +1336,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         />
                         <div className="min-w-0">
                           <p className="text-xs font-bold text-white truncate">Foto pronta para análise</p>
-                          <p className="text-[11px] text-slate-400">Toque em Analisar Refeição abaixo</p>
+                          <p className="text-[11px] text-slate-400">
+                            Referência visual pelo prato + tabela TACO
+                          </p>
                         </div>
                       </div>
                       <button
@@ -1501,52 +1387,218 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </div>
                   )}
 
+                  {smartClarifyingQuestion && (
+                    <div className="bg-amber-950/40 border border-amber-500/40 rounded-xl p-3 space-y-2">
+                      <p className="text-[11px] font-bold text-amber-300 leading-snug">
+                        Dúvida rápida da IA: <span className="text-amber-100 font-semibold">{smartClarifyingQuestion}</span>
+                      </p>
+                      <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                        <input
+                          type="text"
+                          value={smartClarificationReply}
+                          onChange={(e) => setSmartClarificationReply(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleRefineSmartMeal();
+                            }
+                          }}
+                          placeholder="Responda aqui (ex: cerca de 120g de frango grelhado)..."
+                          className="flex-1 bg-slate-900 border border-amber-500/30 rounded-lg px-2.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:ring-1 focus:ring-amber-400"
+                        />
+                        <button
+                          type="button"
+                          disabled={smartAnalyzing || !smartClarificationReply.trim()}
+                          onClick={handleRefineSmartMeal}
+                          className="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-extrabold text-xs px-3 py-2 rounded-lg transition whitespace-nowrap"
+                        >
+                          Refinar Análise
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {smartDetectedItems.length > 0 && (
                     <div className="space-y-2 pt-1">
                       <span className="text-[11px] font-bold text-slate-300 block">
-                        Itens detectados (desmarque se não quiser incluir algum):
+                        Confira e edite nome, quantidade ou base TACO antes de salvar:
                       </span>
-                      <div className="space-y-1.5 max-h-60 overflow-y-auto pr-0.5">
-                        {smartDetectedItems.map((det) => (
-                          <div
-                            key={det.id}
-                            className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 border transition ${
-                              det.selected
-                                ? 'bg-slate-900 border-emerald-500/35'
-                                : 'bg-slate-900/40 border-slate-800 opacity-60'
-                            }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSmartDetectedItems((prev) =>
-                                  prev.map((x) =>
-                                    x.id === det.id ? { ...x, selected: !x.selected } : x,
-                                  ),
-                                )
-                              }
-                              className="flex items-center gap-2 text-left min-w-0 flex-1"
+                      <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                        {smartDetectedItems.map((det) => {
+                          const confLabel =
+                            det.confidence === 'high'
+                              ? 'Alta'
+                              : det.confidence === 'low'
+                                ? 'Baixa'
+                                : 'Média';
+                          const confCls =
+                            det.confidence === 'high'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                              : det.confidence === 'low'
+                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+                                : 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+                          const srcLabel =
+                            det.macroSource === 'learned'
+                              ? 'Aprendido'
+                              : det.macroSource === 'custom'
+                                ? 'Seu catálogo'
+                                : det.macroSource === 'taco'
+                                  ? 'TACO'
+                                  : 'Estimativa IA';
+                          const isSwapping = swappingItemId === det.id;
+                          const swapFilterNorm = normalizeSearchText(swapSearch || det.name);
+                          const swapCandidates = isSwapping
+                            ? fullCatalog
+                                .filter((c) => {
+                                  if (!swapFilterNorm) return true;
+                                  const candNorm = normalizeSearchText(c.name);
+                                  if (candNorm.includes(swapFilterNorm)) return true;
+                                  const firstToken = swapFilterNorm.split(/\s+/)[0];
+                                  return firstToken && firstToken.length >= 3 && candNorm.includes(firstToken);
+                                })
+                                .slice(0, 6)
+                            : [];
+
+                          return (
+                            <div
+                              key={det.id}
+                              className={`rounded-xl px-3 py-2.5 border transition space-y-2 ${
+                                det.selected
+                                  ? 'bg-slate-900 border-emerald-500/35'
+                                  : 'bg-slate-900/40 border-slate-800 opacity-60'
+                              }`}
                             >
-                              <span
-                                className={`w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
-                                  det.selected
-                                    ? 'bg-emerald-500 border-emerald-400 text-white'
-                                    : 'bg-slate-950 border-slate-700 text-transparent'
-                                }`}
-                              >
-                                <Check className="w-3 h-3" />
-                              </span>
-                              <div className="min-w-0">
-                                <p className="text-xs font-bold text-white truncate">{det.name}</p>
-                                <p className="text-[10px] text-slate-400 tabular-nums">
-                                  {det.quantity}
-                                  {det.unit === 'un' ? ' un.' : det.unit} · {det.calories} kcal · P:{' '}
-                                  {det.protein}g · C: {det.carbs}g · G: {det.fat}g
-                                </p>
+                              <div className="flex items-start gap-2">
+                                <button
+                                  type="button"
+                                  aria-label={`Selecionar ${det.name}`}
+                                  onClick={() =>
+                                    setSmartDetectedItems((prev) =>
+                                      prev.map((x) =>
+                                        x.id === det.id ? { ...x, selected: !x.selected } : x,
+                                      ),
+                                    )
+                                  }
+                                  className={`mt-1 w-4 h-4 rounded border flex items-center justify-center shrink-0 ${
+                                    det.selected
+                                      ? 'bg-emerald-500 border-emerald-400 text-white'
+                                      : 'bg-slate-950 border-slate-700 text-transparent'
+                                  }`}
+                                >
+                                  <Check className="w-3 h-3" />
+                                </button>
+
+                                <div className="min-w-0 flex-1 space-y-1.5">
+                                  <input
+                                    type="text"
+                                    aria-label="Editar nome do alimento"
+                                    value={det.name}
+                                    onChange={(e) =>
+                                      setSmartDetectedItems((prev) =>
+                                        prev.map((x) =>
+                                          x.id === det.id ? { ...x, name: e.target.value } : x,
+                                        ),
+                                      )
+                                    }
+                                    className="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg px-2 py-1 text-xs font-bold text-white outline-none"
+                                  />
+
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border ${confCls}`}>
+                                      Conf. {confLabel}
+                                    </span>
+                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-slate-950 border-slate-700 text-slate-300">
+                                      {srcLabel}
+                                    </span>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSwappingItemId(isSwapping ? null : det.id);
+                                        setSwapSearch('');
+                                      }}
+                                      className="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-sky-500/10 border-sky-500/30 text-sky-300 hover:bg-sky-500/20"
+                                    >
+                                      {isSwapping ? 'Fechar TACO' : 'Trocar TACO'}
+                                    </button>
+                                  </div>
+
+                                  {det.portionNote && (
+                                    <p className="text-[10px] text-slate-400 italic leading-snug">
+                                      {det.portionNote}
+                                    </p>
+                                  )}
+
+                                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        type="number"
+                                        min={0.1}
+                                        max={3000}
+                                        step={det.unit === 'un' ? 0.5 : 5}
+                                        aria-label={`Quantidade de ${det.name}`}
+                                        value={det.quantity}
+                                        onChange={(e) => {
+                                          const nextQ = Number(e.target.value);
+                                          if (!Number.isFinite(nextQ) || nextQ <= 0) return;
+                                          setSmartDetectedItems((prev) =>
+                                            prev.map((x) =>
+                                              x.id === det.id
+                                                ? recalculateAnalyzedItemQuantity(x, nextQ)
+                                                : x,
+                                            ),
+                                          );
+                                        }}
+                                        className="w-16 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-2 py-1 text-xs font-bold text-white tabular-nums outline-none"
+                                      />
+                                      <span className="text-[11px] font-semibold text-slate-400">
+                                        {det.unit === 'un' ? 'un.' : det.unit}
+                                      </span>
+                                    </div>
+                                    <span className="text-[11px] text-slate-300 font-semibold tabular-nums">
+                                      <strong className="text-emerald-400">{det.calories} kcal</strong> · P:{' '}
+                                      {det.protein}g · C: {det.carbs}g · G: {det.fat}g
+                                    </span>
+                                  </div>
+
+                                  {isSwapping && (
+                                    <div className="bg-slate-950 border border-sky-500/30 rounded-lg p-2 space-y-1.5 mt-1">
+                                      <input
+                                        type="text"
+                                        value={swapSearch}
+                                        onChange={(e) => setSwapSearch(e.target.value)}
+                                        placeholder="Buscar alimento no catálogo TACO..."
+                                        className="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] text-white outline-none focus:border-sky-400"
+                                      />
+                                      <div className="space-y-1 max-h-32 overflow-y-auto">
+                                        {swapCandidates.length === 0 ? (
+                                          <p className="text-[10px] text-slate-500 px-1">
+                                            Nenhum alimento encontrado para "{swapSearch}".
+                                          </p>
+                                        ) : (
+                                          swapCandidates.map((cand) => (
+                                            <button
+                                              key={cand.id}
+                                              type="button"
+                                              onClick={() => handleSwapSmartItemCatalog(det.id, cand)}
+                                              className="w-full text-left px-2 py-1.5 rounded bg-slate-900 hover:bg-sky-500/15 border border-slate-800 hover:border-sky-500/35 flex items-center justify-between gap-2 transition"
+                                            >
+                                              <span className="text-[11px] font-semibold text-white truncate">
+                                                {cand.name}
+                                              </span>
+                                              <span className="text-[10px] text-emerald-400 font-bold shrink-0 tabular-nums">
+                                                {cand.calPer100} kcal/{cand.unit === 'un' ? 'un' : `100${cand.unit}`}
+                                              </span>
+                                            </button>
+                                          ))
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                                </div>
                               </div>
-                            </button>
-                          </div>
-                        ))}
+                            </div>
+                          );
+                        })}
                       </div>
                       <button
                         type="button"
@@ -1635,12 +1687,12 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <div className="bg-slate-950/80 border border-emerald-500/25 rounded-2xl p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
-                      <Sparkles className="w-3.5 h-3.5" /> Busca Online & Código de Barras
+                      <Sparkles className="w-3.5 h-3.5" /> Busca Online de Alimentos
                     </span>
                     <span className="text-[11px] text-slate-400">g ou ml automático</span>
                   </div>
                   <p className="text-[11px] text-slate-400 leading-snug">
-                    Pesquise comidas, receitas ou bebidas (ex: suco de laranja, torta de frango) ou leia o rótulo.
+                    Pesquise comidas, receitas ou bebidas (ex: suco de laranja, torta de frango, strogonoff).
                   </p>
                   <div className="flex flex-wrap sm:flex-nowrap gap-2">
                     <input
@@ -1656,27 +1708,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       placeholder="Ex: torta de frango, suco de laranja, strogonoff..."
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 min-h-[44px] text-xs text-white placeholder-slate-500 focus:ring-2 focus:ring-emerald-500 outline-none"
                     />
-                    <div className="flex gap-2 shrink-0 w-full sm:w-auto">
-                      <button
-                        type="button"
-                        disabled={aiSearching || barcodeBusy}
-                        onClick={handleAiSearch}
-                        className="flex-1 sm:flex-none bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-3.5 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                        <span>{aiSearching ? 'Buscando...' : 'Buscar'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={aiSearching || barcodeBusy}
-                        onClick={handleOpenBarcodeButton}
-                        title="Ler código de barras pela câmera"
-                        className="bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-sky-300 border border-sky-500/30 font-bold text-xs px-3 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
-                      >
-                        <Barcode className="w-4 h-4" />
-                        <span>{barcodeBusy ? 'Lendo...' : 'Código'}</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={aiSearching}
+                      onClick={handleAiSearch}
+                      className="w-full sm:w-auto shrink-0 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-4 py-2 min-h-[44px] rounded-xl transition flex items-center justify-center gap-1.5 whitespace-nowrap"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>{aiSearching ? 'Buscando...' : 'Buscar'}</span>
+                    </button>
                   </div>
                   {aiStatus && (
                     <div
@@ -1994,15 +2034,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         }}
       />
 
-      <BarcodeModal
-        open={barcodeModalOpen}
-        busy={barcodeBusy}
-        onClose={() => setBarcodeModalOpen(false)}
-        onScanCamera={handleScanBarcodeFromCameraInModal}
-        onLookupCode={handleBarcodeLookup}
-        onScanImageFile={handleScanBarcodeImageFile}
-      />
-
       <CopyMealModal
         open={copyMealState.open}
         selectedDate={selectedDate}
@@ -2072,31 +2103,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         }
       />
 
-      <RecipeBuilderModal
-        open={recipeModalOpen}
-        catalog={fullCatalog}
-        defaultMeal={mealCategory}
-        onClose={() => setRecipeModalOpen(false)}
-        onSaveRecipeFood={onSaveSearchedFood}
-        onLogPortionNow={(item) =>
-          onAddFood({
-            ...item,
-            time: item.time || foodTime || getCurrentTimeHHMM(),
-          })
-        }
-      />
-
-      <ShoppingListModal
-        open={shoppingModalOpen}
-        items={shoppingList}
-        onClose={() => setShoppingModalOpen(false)}
-        onGenerateAuto={onGenerateAutoShoppingList}
-        onToggleItem={onToggleShoppingItem}
-        onAddManualItem={onAddManualShoppingItem}
-        onDeleteItem={onDeleteShoppingItem}
-        onClearChecked={onClearCheckedShoppingItems}
-      />
-
       <WorkoutModal
         open={workoutModalOpen}
         selectedDateLabel={formatDateBR(selectedDate)}
@@ -2108,30 +2114,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         onUpdateWorkout={onUpdateWorkout}
         onRemoveWorkout={onRemoveWorkout}
         onClose={() => setWorkoutModalOpen(false)}
-      />
-
-      <FastingModal
-        open={fastingModalOpen}
-        fasting={fasting}
-        onStartFast={onStartFast}
-        onStopFast={onStopFast}
-        onChangeProtocol={onChangeFastProtocol}
-        onUpdateStartTime={onUpdateFastStartTime}
-        onClose={() => setFastingModalOpen(false)}
-      />
-
-      <WeeklyPlanModal
-        open={weeklyPlanOpen}
-        selectedDate={selectedDate}
-        selectedDayFoods={dayData.foods}
-        weeklyPlan={weeklyPlan}
-        catalog={fullCatalog}
-        onAddWeeklyItem={onAddWeeklyItem}
-        onRemoveWeeklyItem={onRemoveWeeklyItem}
-        onCopyDayFoodsToWeekday={onCopyDayFoodsToWeekday}
-        onApplyWeekdayToSelectedDate={onApplyWeekdayToSelectedDate}
-        onGenerateShoppingFromPlan={onGenerateShoppingFromPlan}
-        onClose={() => setWeeklyPlanOpen(false)}
       />
     </section>
   );

@@ -4,29 +4,44 @@ import express from 'express';
 import { GoogleGenAI } from '@google/genai';
 
 const PORT = Number(process.env.PORT) || 3000;
-const MODEL_NAME = 'gemini-4-hydrogen';
+const MODEL_NAME = 'gemini-3.5-flash-lite';
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const VALID_UNITS = new Set(['g', 'ml', 'un']);
+const VALID_CONFIDENCE = new Set(['high', 'medium', 'low']);
 
 const MEAL_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     summary: { type: 'string' },
+    clarifyingQuestion: { type: 'string' },
     items: {
       type: 'array',
       items: {
         type: 'object',
         properties: {
           name: { type: 'string' },
+          canonicalQuery: { type: 'string' },
           quantity: { type: 'number' },
           unit: { type: 'string', enum: ['g', 'ml', 'un'] },
           calories: { type: 'number' },
           protein: { type: 'number' },
           carbs: { type: 'number' },
           fat: { type: 'number' },
+          confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+          portionNote: { type: 'string' },
         },
-        required: ['name', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat'],
+        required: [
+          'name',
+          'canonicalQuery',
+          'quantity',
+          'unit',
+          'calories',
+          'protein',
+          'carbs',
+          'fat',
+          'confidence',
+        ],
       },
     },
   },
@@ -62,16 +77,20 @@ function stripBase64Header(raw: string): { base64: string; detectedMime?: string
 
 interface ParsedMealItem {
   name: string;
+  canonicalQuery: string;
   quantity: number;
   unit: 'g' | 'ml' | 'un';
   calories: number;
   protein: number;
   carbs: number;
   fat: number;
+  confidence: 'high' | 'medium' | 'low';
+  portionNote?: string;
 }
 
 interface MealAnalysisPayload {
   summary?: string;
+  clarifyingQuestion?: string;
   items: ParsedMealItem[];
 }
 
@@ -85,6 +104,7 @@ function normalizeModelPayload(rawText: string): MealAnalysisPayload {
 
   const parsed = JSON.parse(cleaned) as {
     summary?: unknown;
+    clarifyingQuestion?: unknown;
     items?: Array<Record<string, unknown>>;
   };
 
@@ -94,30 +114,47 @@ function normalizeModelPayload(rawText: string): MealAnalysisPayload {
     .map((entry): ParsedMealItem | null => {
       const name = String(entry?.name || '').trim().slice(0, 120);
       if (!name) return null;
+      const canonicalQuery = String(entry?.canonicalQuery || name).trim().slice(0, 120);
       const rawUnit = String(entry?.unit || 'g').toLowerCase();
       const unit: 'g' | 'ml' | 'un' = VALID_UNITS.has(rawUnit)
         ? (rawUnit as 'g' | 'ml' | 'un')
         : 'g';
-      const quantity = Math.round(clampFinite(entry?.quantity, unit === 'un' ? 1 : 100, 0.25, 3000) * 10) / 10;
+      const quantity =
+        Math.round(clampFinite(entry?.quantity, unit === 'un' ? 1 : 100, 0.25, 3000) * 10) / 10;
       const calories = Math.round(clampFinite(entry?.calories, 0, 0, 8000));
       const protein = Math.round(clampFinite(entry?.protein, 0, 0, 500) * 10) / 10;
       const carbs = Math.round(clampFinite(entry?.carbs, 0, 0, 800) * 10) / 10;
       const fat = Math.round(clampFinite(entry?.fat, 0, 0, 500) * 10) / 10;
+      const rawConf = String(entry?.confidence || 'medium').toLowerCase();
+      const confidence: 'high' | 'medium' | 'low' = VALID_CONFIDENCE.has(rawConf)
+        ? (rawConf as 'high' | 'medium' | 'low')
+        : 'medium';
+      const portionNote =
+        typeof entry?.portionNote === 'string' && entry.portionNote.trim()
+          ? entry.portionNote.trim().slice(0, 110)
+          : undefined;
 
       return {
         name,
+        canonicalQuery,
         quantity,
         unit,
         calories,
         protein,
         carbs,
         fat,
+        confidence,
+        portionNote,
       };
     })
     .filter((item): item is ParsedMealItem => Boolean(item));
 
+  const rawQuestion =
+    typeof parsed?.clarifyingQuestion === 'string' ? parsed.clarifyingQuestion.trim() : '';
+
   return {
     summary: typeof parsed?.summary === 'string' ? parsed.summary.trim().slice(0, 220) : undefined,
+    clarifyingQuestion: rawQuestion ? rawQuestion.slice(0, 220) : undefined,
     items,
   };
 }
@@ -126,6 +163,17 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '10mb' }));
 
+  app.use('/api/meals/analyze', (_req, res, next) => {
+    res.header('Access-Control-Allow-Origin', '*');
+    res.header('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.header('Access-Control-Allow-Headers', 'Content-Type, Accept');
+    next();
+  });
+
+  app.options('/api/meals/analyze', (_req, res) => {
+    return res.sendStatus(204);
+  });
+
   app.post('/api/meals/analyze', async (req, res) => {
     try {
       const body = (req.body || {}) as {
@@ -133,12 +181,23 @@ async function startServer() {
         imageBase64?: unknown;
         mimeType?: unknown;
         mealHint?: unknown;
+        clarificationAnswer?: unknown;
+        learnedHints?: unknown;
       };
 
       const textInput = typeof body.text === 'string' ? body.text.trim().slice(0, 1000) : '';
       const rawImage = typeof body.imageBase64 === 'string' ? body.imageBase64.trim() : '';
       const requestedMime = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
       const mealHint = typeof body.mealHint === 'string' ? body.mealHint.trim().slice(0, 60) : '';
+      const clarificationAnswer =
+        typeof body.clarificationAnswer === 'string'
+          ? body.clarificationAnswer.trim().slice(0, 400)
+          : '';
+      const learnedHints = Array.isArray(body.learnedHints)
+        ? body.learnedHints
+            .filter((h): h is string => typeof h === 'string' && h.trim().length > 0)
+            .slice(0, 12)
+        : [];
 
       if (!textInput && !rawImage) {
         return res.status(400).json({
@@ -183,8 +242,14 @@ async function startServer() {
         mealHint ? `Refeição informada pelo usuário: ${mealHint}.` : '',
         textInput
           ? `Descrição em português do usuário: "${textInput}".`
-          : 'Analise visualmente os alimentos presentes na foto do prato ou bebida.',
-        'Retorne os alimentos individuais estimados com base na tabela TACO/TBCA brasileira, informando nome claro em português, quantidade realista (quantity), unidade ("g", "ml" ou "un") e macros TOTAIS para aquela quantidade (calories, protein, carbs, fat).',
+          : 'Analise visualmente os alimentos presentes na foto do prato ou bebida usando referências de porção da imagem.',
+        clarificationAnswer
+          ? `Esclarecimento adicional do usuário (use para ajustar quantidades/preparo/proteína): "${clarificationAnswer}".`
+          : '',
+        learnedHints.length > 0
+          ? `Preferências anteriores aprendidas deste usuário: ${learnedHints.join('; ')}.`
+          : '',
+        'Retorne os alimentos individuais identificados com nome claro em português, canonicalQuery genérico para busca na tabela TACO brasileira (ex: "arroz branco cozido", "peito de frango grelhado", "feijao carioca cozido", "ovo cozido"), quantidade estimada (quantity), unidade ("g", "ml" ou "un"), confiança ("high", "medium" ou "low"), referência de porção (portionNote) e macros estimados para aquela quantidade.',
       ].filter(Boolean);
 
       contentBlocks.push({
@@ -198,12 +263,24 @@ async function startServer() {
           ? firstBlock.text
           : contentBlocks;
 
+      const systemInstruction = [
+        'Você é um nutricionista brasileiro especialista na tabela TACO/TBCA.',
+        'REGRAS OBRIGATÓRIAS:',
+        '1. Separe a refeição em itens individuais claros em português. Informe também canonicalQuery simples compatível com a TACO (use "un" para ovos, pães franceses, fatias de pão de forma, frutas inteiras como banana/maçã; use "g" para carnes, arroz, feijão, legumes, tubérculos, queijos; use "ml" para bebidas, leite, café, sucos, azeite).',
+        '2. REFERÊNCIA VISUAL DE PORÇÃO (em fotos): ancore o peso/volume em objetos e frações visíveis na foto (tamanho do prato raso/fundo, fração 1/4 ou 1/2 do prato, colheres de sopa, conchas, copo 200 ml, fatias) e registre isso em portionNote (ex.: "1/4 do prato (~100g)").',
+        '3. REGRA CONSERVADORA DE PROTEÍNA: quando a quantidade, corte ou preparo da fonte proteica estiver ambíguo ou escondido, assuma uma porção MENOR e conservadora de proteína (ex.: 80–100g de carne cozida ou 1 ovo em vez de superestimar 180–200g), salvo se o usuário informou explicitamente o peso/quantidade ou se estiver claramente visível. Marque proteínas incertas com confidence: "low".',
+        '4. PERGUNTA DE ESCLARECIMENTO (clarifyingQuestion): deixe vazio ("") na maioria dos casos. Só preencha com UMA pergunta curta e prática se houver grande incerteza que altere bastante as calorias ou proteínas (ex.: óleo de preparo, tipo de recheio/molho, tamanho do bife/copo).',
+        '5. Responda exclusivamente em JSON válido seguindo o schema.',
+      ].join('\n');
+
       const interaction = await ai.interactions.create({
         model: MODEL_NAME,
-        system_instruction:
-          'Você é um nutricionista brasileiro especialista na tabela TACO/TBCA. Separe refeições descritas em texto ou mostradas em foto em itens individuais práticos. Responda exclusivamente em JSON válido seguindo o schema solicitado, com calorias (kcal) e macronutrientes em gramas correspondentes à quantidade informada de cada item.',
+        system_instruction: systemInstruction,
         input: interactionInput,
         store: false,
+        generation_config: {
+          thinking_level: rawImage ? 'low' : 'minimal',
+        },
         response_format: {
           type: 'text',
           mime_type: 'application/json',

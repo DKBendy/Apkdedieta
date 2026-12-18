@@ -6,10 +6,6 @@
     <string name="custom_url_scheme">com.nutriflow.app</string>
     <string name="shortcut_water_short">+200 ml Água</string>
     <string name="shortcut_water_long">Registrar +200 ml de água agora</string>
-    <string name="shortcut_barcode_short">Ler Código</string>
-    <string name="shortcut_barcode_long">Escanear código de barras</string>
     <string name="shortcut_workout_short">Treinos</string>
     <string name="shortcut_workout_long">Registrar treino de hoje</string>
-    <string name="shortcut_fasting_short">Jejum</string>
-    <string name="shortcut_fasting_long">Cronômetro de jejum intermitente</string>
 </resources>

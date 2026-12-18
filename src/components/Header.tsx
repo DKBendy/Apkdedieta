@@ -15,8 +15,6 @@ interface HeaderProps {
 const NAV_ITEMS: { key: TabKey; label: string }[] = [
   { key: 'dashboard', label: 'Hoje' },
   { key: 'weight', label: 'Evolução' },
-  { key: 'guides', label: 'Guias' },
-  { key: 'bmi', label: 'IMC' },
   { key: 'profile', label: 'Perfil' },
 ];
 

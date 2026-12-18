@@ -2,15 +2,10 @@ import { SocialLogin } from '@capgo/capacitor-social-login';
 import {
   GoogleAuthProvider,
   User,
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
-  sendEmailVerification,
-  sendPasswordResetEmail,
   signInWithCredential,
-  signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile,
 } from 'firebase/auth';
 import {
   Unsubscribe,
@@ -497,7 +492,7 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
     if (!GOOGLE_WEB_CLIENT_ID) {
       return {
         errorMessage:
-          'ID de cliente Web do Google não configurado. Use E-mail e senha enquanto ajusta a configuração.',
+          'ID de cliente Web do Google não configurado no aplicativo.',
       };
     }
 
@@ -568,7 +563,7 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
       ) {
         return {
           errorMessage:
-            'Login com Google no APK aguarda o cadastro do app Android (com.nutriflow.app) e da chave SHA-1 no Firebase Console, ou não há conta Google disponível neste aparelho. Você também pode entrar com E-mail e senha.',
+            'Login com Google no APK aguarda o cadastro do app Android (com.nutriflow.app) e da chave SHA-1 no Firebase Console, ou não há conta Google disponível neste aparelho.',
         };
       }
 
@@ -585,13 +580,13 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
       if (code === 'auth/account-exists-with-different-credential') {
         return {
           errorMessage:
-            'Já existe uma conta com este e-mail usando outro método de acesso. Tente entrar com E-mail e senha.',
+            'Este e-mail já possui outro método de acesso vinculado.',
         };
       }
 
       return {
         errorMessage:
-          'Não foi possível concluir o login com Google no APK neste momento. Você também pode usar E-mail e senha.',
+          'Não foi possível concluir o login com Google no APK neste momento. Tente novamente em instantes.',
       };
     }
   }
@@ -626,7 +621,7 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
     ) {
       return {
         errorMessage:
-          'O login por pop-up do Google não é suportado neste ambiente. Você pode entrar usando E-mail e senha.',
+          'O login por pop-up do Google não é suportado neste ambiente.',
       };
     }
     if (code === 'auth/unauthorized-domain') {
@@ -644,165 +639,6 @@ export async function signInWithGoogleAccount(): Promise<SignInGoogleResult> {
       errorMessage:
         'Não foi possível concluir o login com Google neste momento. Seus registros locais continuam intactos.',
     };
-  }
-}
-
-export interface EmailAuthResult {
-  user?: User;
-  needsEmailVerification?: boolean;
-  email?: string;
-  errorMessage?: string;
-}
-
-function mapEmailAuthError(error: unknown): string {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code || '')
-      : '';
-
-  if (code === 'auth/email-already-in-use') {
-    return 'Este e-mail já está cadastrado. Use a aba Entrar ou clique em "Esqueci minha senha".';
-  }
-  if (code === 'auth/invalid-email') {
-    return 'Digite um endereço de e-mail válido.';
-  }
-  if (code === 'auth/weak-password') {
-    return 'A senha precisa ter pelo menos 6 caracteres.';
-  }
-  if (
-    code === 'auth/invalid-credential' ||
-    code === 'auth/wrong-password' ||
-    code === 'auth/user-not-found'
-  ) {
-    return 'E-mail ou senha incorretos. Confira os dados e tente novamente.';
-  }
-  if (code === 'auth/too-many-requests') {
-    return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
-  }
-  if (code === 'auth/operation-not-allowed') {
-    return 'O login por E-mail/senha precisa estar ativado no Firebase Console (Authentication > Método de login).';
-  }
-  if (code === 'auth/network-request-failed') {
-    return 'Sem conexão com a internet para concluir a autenticação.';
-  }
-  if (code === 'auth/user-disabled') {
-    return 'Esta conta foi desativada no Firebase.';
-  }
-  return 'Não foi possível concluir a autenticação com e-mail e senha agora.';
-}
-
-export async function signUpWithEmailPassword(
-  rawEmail: string,
-  password: string,
-  rawDisplayName?: string,
-): Promise<EmailAuthResult> {
-  const email = rawEmail.trim();
-  const displayName = (rawDisplayName || '').trim().slice(0, 80);
-  if (!email) {
-    return { errorMessage: 'Informe seu e-mail.' };
-  }
-  if (password.length < 6) {
-    return { errorMessage: 'A senha deve ter pelo menos 6 caracteres.' };
-  }
-
-  try {
-    const credential = await createUserWithEmailAndPassword(auth, email, password);
-    if (displayName) {
-      await updateProfile(credential.user, { displayName }).catch(() => {});
-    }
-    await sendEmailVerification(credential.user).catch(() => {});
-    return {
-      user: credential.user,
-      needsEmailVerification: !credential.user.emailVerified,
-      email: credential.user.email || email,
-    };
-  } catch (error: unknown) {
-    return { errorMessage: mapEmailAuthError(error) };
-  }
-}
-
-export async function signInWithEmailPassword(
-  rawEmail: string,
-  password: string,
-): Promise<EmailAuthResult> {
-  const email = rawEmail.trim();
-  if (!email || !password) {
-    return { errorMessage: 'Preencha e-mail e senha para entrar.' };
-  }
-
-  try {
-    const credential = await signInWithEmailAndPassword(auth, email, password);
-    if (!credential.user.emailVerified) {
-      return {
-        user: credential.user,
-        needsEmailVerification: true,
-        email: credential.user.email || email,
-      };
-    }
-    return {
-      user: credential.user,
-      needsEmailVerification: false,
-      email: credential.user.email || email,
-    };
-  } catch (error: unknown) {
-    return { errorMessage: mapEmailAuthError(error) };
-  }
-}
-
-export async function resendAccountVerificationEmail(): Promise<{
-  sent: boolean;
-  errorMessage?: string;
-}> {
-  const user = auth.currentUser;
-  if (!user) {
-    return { sent: false, errorMessage: 'Nenhuma sessão aguardando verificação.' };
-  }
-  try {
-    await sendEmailVerification(user);
-    return { sent: true };
-  } catch (error: unknown) {
-    return { sent: false, errorMessage: mapEmailAuthError(error) };
-  }
-}
-
-export async function refreshAndCheckEmailVerified(): Promise<{
-  verified: boolean;
-  user?: User;
-  errorMessage?: string;
-}> {
-  const user = auth.currentUser;
-  if (!user) {
-    return { verified: false, errorMessage: 'Faça login novamente para verificar.' };
-  }
-  try {
-    await user.reload();
-    const current = auth.currentUser;
-    if (current && current.emailVerified) {
-      await current.getIdToken(true);
-      return { verified: true, user: current };
-    }
-    return {
-      verified: false,
-      errorMessage:
-        'Seu e-mail ainda aparece como não verificado. Abra o link enviado para sua caixa de entrada ou spam.',
-    };
-  } catch (error: unknown) {
-    return { verified: false, errorMessage: mapEmailAuthError(error) };
-  }
-}
-
-export async function sendAccountPasswordReset(
-  rawEmail: string,
-): Promise<{ sent: boolean; errorMessage?: string }> {
-  const email = rawEmail.trim();
-  if (!email) {
-    return { sent: false, errorMessage: 'Digite seu e-mail primeiro para receber o link de redefinição.' };
-  }
-  try {
-    await sendPasswordResetEmail(auth, email);
-    return { sent: true };
-  } catch (error: unknown) {
-    return { sent: false, errorMessage: mapEmailAuthError(error) };
   }
 }
 

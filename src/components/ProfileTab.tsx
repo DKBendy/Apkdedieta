@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Award,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Cloud,
   CloudOff,
   Download,
@@ -13,6 +11,7 @@ import {
   Pencil,
   RefreshCw,
   RotateCcw,
+  Scale,
   ShieldCheck,
   Sliders,
   Trophy,
@@ -22,8 +21,11 @@ import {
 } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
-import { calculateNutritionTargets, type ConsistencyAchievement } from '../utils/calculations';
-import { EmailAuthPanel } from './EmailAuthPanel';
+import {
+  calculateNutritionTargets,
+  getBmiClassification,
+  type ConsistencyAchievement,
+} from '../utils/calculations';
 import { ThemedSelect } from './ThemedPickers';
 
 export interface CloudAccountInfo {
@@ -42,16 +44,10 @@ interface ProfileTabProps {
   totalCustomFoods: number;
   totalFavoriteMeals: number;
   cloudUser: CloudAccountInfo | null;
-  pendingVerificationEmail: string | null;
   cloudSyncStatus: CloudSyncStatus;
   cloudLastSyncedLabel?: string;
   cloudAuthBusy: boolean;
   onGoogleSignIn: () => void;
-  onEmailSignIn: (email: string, password: string) => void | Promise<void>;
-  onEmailSignUp: (email: string, password: string, displayName?: string) => void | Promise<void>;
-  onCheckEmailVerified: () => void | Promise<void>;
-  onResendVerification: () => void | Promise<void>;
-  onSendPasswordReset: (email: string) => void | Promise<void>;
   onGoogleSignOut: () => void;
   onForceCloudSync: () => void;
   onSaveProfile: (nextProfile: UserProfile) => void;
@@ -72,16 +68,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   totalCustomFoods,
   totalFavoriteMeals,
   cloudUser,
-  pendingVerificationEmail,
   cloudSyncStatus,
   cloudLastSyncedLabel,
   cloudAuthBusy,
   onGoogleSignIn,
-  onEmailSignIn,
-  onEmailSignUp,
-  onCheckEmailVerified,
-  onResendVerification,
-  onSendPasswordReset,
   onGoogleSignOut,
   onForceCloudSync,
   onSaveProfile,
@@ -95,7 +85,6 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onRequestResetAll,
 }) => {
   const [isEditing, setIsEditing] = useState(false);
-  const [showEmailAuth, setShowEmailAuth] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [name, setName] = useState(profile.name);
   const [sex, setSex] = useState<BiologicalSex>(profile.sex);
@@ -153,6 +142,13 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const goalLabel = GOAL_CONFIG[profile.goal]?.badge || GOAL_CONFIG.maintain.badge;
 
   const unlockedCount = achievements.filter((a) => a.unlocked).length;
+
+  const heightMeters = (Number(profile.height) || 170) / 100;
+  const bmiValue = (Number(profile.weight) || 70) / Math.max(0.5, heightMeters * heightMeters);
+  const bmiInfo = getBmiClassification(bmiValue);
+  const idealMinWeight = (18.5 * heightMeters * heightMeters).toFixed(1);
+  const idealMaxWeight = (24.9 * heightMeters * heightMeters).toFixed(1);
+  const bmiGaugePercent = Math.min(96, Math.max(4, ((bmiValue - 15) / 25) * 100));
 
   const handleCancelEdit = () => {
     syncFormWithProfile(profile);
@@ -344,6 +340,52 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     <span className="text-base font-extrabold text-sky-400 tabular-nums">
                       {currentTargets.waterTarget} ml
                     </span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Scale className="w-4 h-4 text-sky-400 shrink-0" />
+                    <h3 className="text-xs font-bold text-white">Índice de Massa Corporal (IMC)</h3>
+                  </div>
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-lg border ${bmiInfo.cls}`}>
+                    {bmiInfo.label}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-2xl font-black text-white tabular-nums">
+                    {bmiValue.toFixed(1)}{' '}
+                    <span className="text-xs font-semibold text-slate-400">kg/m²</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400 tabular-nums">
+                    Faixa saudável OMS ({profile.height} cm):{' '}
+                    <strong className="text-slate-200">
+                      {idealMinWeight} a {idealMaxWeight} kg
+                    </strong>
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="relative h-2.5 rounded-full overflow-hidden flex bg-slate-900">
+                    <div className="h-full bg-sky-400" style={{ width: '18.5%' }} />
+                    <div className="h-full bg-emerald-500" style={{ width: '26.5%' }} />
+                    <div className="h-full bg-amber-400" style={{ width: '20%' }} />
+                    <div className="h-full bg-orange-500" style={{ width: '17.5%' }} />
+                    <div className="h-full bg-rose-500" style={{ width: '17.5%' }} />
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-4 bg-white rounded-sm border-2 border-slate-950 shadow"
+                      style={{ left: `${bmiGaugePercent}%` }}
+                    />
+                  </div>
+                  <div className="flex justify-between text-[10px] font-semibold text-slate-500 tabular-nums">
+                    <span>&lt;18,5 Abaixo</span>
+                    <span>18,5–24,9 Normal</span>
+                    <span>25–29,9 Sobrepeso</span>
+                    <span>30+ Obesidade</span>
                   </div>
                 </div>
               </div>
@@ -721,82 +763,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                {pendingVerificationEmail === null ? (
-                  <>
-                    <button
-                      type="button"
-                      disabled={cloudAuthBusy}
-                      onClick={onGoogleSignIn}
-                      className="w-full inline-flex items-center justify-center gap-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
-                    >
-                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          fill="#4285F4"
-                          d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                        />
-                      </svg>
-                      <span>{cloudAuthBusy ? 'Conectando ao Google...' : 'Entrar com Google'}</span>
-                    </button>
-                    <p className="text-[11px] text-slate-400 leading-relaxed">
-                      Ao entrar, seus dados deste aparelho são combinados e salvos com segurança na sua conta.
-                    </p>
-
-                    <div className="pt-2 border-t border-slate-800/80">
-                      <button
-                        type="button"
-                        onClick={() => setShowEmailAuth((prev) => !prev)}
-                        className="w-full inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-400 hover:text-slate-200 py-1.5 transition"
-                      >
-                        <span>Outras opções de entrada (e-mail e senha)</span>
-                        {showEmailAuth ? (
-                          <ChevronUp className="w-3.5 h-3.5" />
-                        ) : (
-                          <ChevronDown className="w-3.5 h-3.5" />
-                        )}
-                      </button>
-
-                      {showEmailAuth && (
-                        <div className="mt-2.5">
-                          <EmailAuthPanel
-                            busy={cloudAuthBusy}
-                            pendingVerificationEmail={pendingVerificationEmail}
-                            defaultName={profile.name}
-                            onEmailSignIn={onEmailSignIn}
-                            onEmailSignUp={onEmailSignUp}
-                            onCheckEmailVerified={onCheckEmailVerified}
-                            onResendVerification={onResendVerification}
-                            onSendPasswordReset={onSendPasswordReset}
-                            onSignOutPending={onGoogleSignOut}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <EmailAuthPanel
-                    busy={cloudAuthBusy}
-                    pendingVerificationEmail={pendingVerificationEmail}
-                    defaultName={profile.name}
-                    onEmailSignIn={onEmailSignIn}
-                    onEmailSignUp={onEmailSignUp}
-                    onCheckEmailVerified={onCheckEmailVerified}
-                    onResendVerification={onResendVerification}
-                    onSendPasswordReset={onSendPasswordReset}
-                    onSignOutPending={onGoogleSignOut}
-                  />
-                )}
+                <button
+                  type="button"
+                  disabled={cloudAuthBusy}
+                  onClick={onGoogleSignIn}
+                  className="w-full inline-flex items-center justify-center gap-2.5 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-3 min-h-[44px] rounded-xl transition whitespace-nowrap"
+                >
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                  <span>{cloudAuthBusy ? 'Conectando ao Google...' : 'Entrar com Google'}</span>
+                </button>
+                <p className="text-[11px] text-slate-400 leading-relaxed">
+                  Ao entrar, seus dados deste aparelho são combinados e salvos com segurança na sua conta Google.
+                </p>
               </div>
             )}
           </div>

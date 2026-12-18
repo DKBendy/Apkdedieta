@@ -1,4 +1,4 @@
-export type TabKey = 'dashboard' | 'weight' | 'guides' | 'bmi' | 'profile';
+export type TabKey = 'dashboard' | 'weight' | 'profile';
 
 export type BiologicalSex = 'male' | 'female';
 

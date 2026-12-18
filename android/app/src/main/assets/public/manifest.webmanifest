@@ -38,24 +38,10 @@
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Ler Código de Barras",
-      "short_name": "Escanear",
-      "description": "Abrir leitor de código de barras de alimentos",
-      "url": "/?shortcut=barcode",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
-    },
-    {
       "name": "Registrar Treino",
       "short_name": "Treinos",
       "description": "Adicionar atividade física e gasto calórico",
       "url": "/?shortcut=workout",
-      "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
-    },
-    {
-      "name": "Jejum Intermitente",
-      "short_name": "Jejum",
-      "description": "Iniciar ou acompanhar cronômetro de jejum",
-      "url": "/?shortcut=fasting",
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     }
   ]

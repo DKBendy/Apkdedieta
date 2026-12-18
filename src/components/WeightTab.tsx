@@ -12,7 +12,6 @@ import {
   Droplets,
   Dumbbell,
   FileCode,
-  FileText,
   Flame,
   Image as ImageIcon,
   Minus,
@@ -48,7 +47,6 @@ import {
   getTodayISO,
 } from '../utils/calculations';
 import {
-  exportMonthlyReportPdf,
   exportMonthlyReportPng,
   exportMonthlyReportTxt,
 } from '../utils/exportFiles';
@@ -165,7 +163,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const [subView, setSubView] = useState<'charts' | 'measurements' | 'photos' | 'monthly'>('charts');
   const [selectedMonth, setSelectedMonth] = useState(() => getTodayISO().slice(0, 7));
   const [exportMode, setExportMode] = useState<ExportActionMode>('save_and_share');
-  const [exportingMonthly, setExportingMonthly] = useState<'png' | 'pdf' | null>(null);
+  const [exportingMonthly, setExportingMonthly] = useState<'png' | null>(null);
 
   const [date, setDate] = useState(getTodayISO());
   const [weight, setWeight] = useState('');
@@ -588,7 +586,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
   const heightMeters = heightCm > 0 ? heightCm / 100 : 1.7;
 
-  const handleExportMonthly = async (type: 'png' | 'pdf' | 'txt') => {
+  const handleExportMonthly = async (type: 'png' | 'txt') => {
     const hasSupplements = supplements.length > 0;
     if (type === 'txt') {
       await exportMonthlyReportTxt(
@@ -601,30 +599,19 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       );
       return;
     }
-    setExportingMonthly(type);
+    setExportingMonthly('png');
     try {
       if (document.fonts && typeof document.fonts.ready !== 'undefined') {
         await document.fonts.ready;
       }
-      if (type === 'png') {
-        await exportMonthlyReportPng(
-          monthlySummary,
-          profile.name,
-          targets,
-          hasSupplements,
-          onFeedback,
-          exportMode,
-        );
-      } else {
-        await exportMonthlyReportPdf(
-          monthlySummary,
-          profile.name,
-          targets,
-          hasSupplements,
-          onFeedback,
-          exportMode,
-        );
-      }
+      await exportMonthlyReportPng(
+        monthlySummary,
+        profile.name,
+        targets,
+        hasSupplements,
+        onFeedback,
+        exportMode,
+      );
     } catch {
       onFeedback('Erro ao exportar', 'Não foi possível gerar o relatório mensal.', 'error');
     } finally {
@@ -1188,14 +1175,6 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                   className="bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white text-xs font-extrabold px-3.5 py-2 min-h-[42px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <ImageIcon className="w-3.5 h-3.5" /> {exportingMonthly === 'png' ? 'Gerando PNG...' : 'Baixar Foto (PNG)'}
-                </button>
-                <button
-                  type="button"
-                  disabled={exportingMonthly !== null}
-                  onClick={() => handleExportMonthly('pdf')}
-                  className="bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 text-xs font-extrabold px-3.5 py-2 min-h-[42px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <FileText className="w-3.5 h-3.5" /> {exportingMonthly === 'pdf' ? 'Gerando PDF...' : 'Baixar Documento (PDF)'}
                 </button>
                 <button
                   type="button"

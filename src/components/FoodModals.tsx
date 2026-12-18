@@ -1,11 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
-  Barcode,
   Bell,
   BellRing,
   Bookmark,
-  Camera,
   Check,
   Copy,
   Droplets,
@@ -15,7 +13,6 @@ import {
   Plus,
   RotateCcw,
   Trash2,
-  Upload,
   Volume2,
   X,
 } from 'lucide-react';
@@ -267,7 +264,7 @@ export const CustomFoodsModal: React.FC<CustomFoodsModalProps> = ({
                 Nenhum alimento personalizado salvo ainda.
               </p>
               <p className="text-[11px] text-slate-500 mt-1">
-                Pesquise um alimento ou leia um código de barras para ele aparecer aqui.
+                Pesquise um alimento ou cadastre manualmente para ele aparecer aqui.
               </p>
             </div>
           ) : (
@@ -604,113 +601,6 @@ export const SaveFavoriteModal: React.FC<SaveFavoriteModalProps> = ({
           </button>
         </div>
       </form>
-    </div>
-  );
-};
-
-interface BarcodeModalProps {
-  open: boolean;
-  busy: boolean;
-  onClose: () => void;
-  onScanCamera: () => void;
-  onLookupCode: (code: string) => void;
-  onScanImageFile: (file: File) => void;
-}
-
-export const BarcodeModal: React.FC<BarcodeModalProps> = ({
-  open,
-  busy,
-  onClose,
-  onScanCamera,
-  onLookupCode,
-  onScanImageFile,
-}) => {
-  const [manualCode, setManualCode] = useState('');
-
-  useBodyScrollLock(open);
-
-  if (!open) return null;
-
-  const handleManualSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = manualCode.trim();
-    if (!clean) return;
-    onLookupCode(clean);
-  };
-
-  return (
-    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 touch-none overscroll-contain">
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="bg-emerald-500/15 text-emerald-400 p-2 rounded-xl">
-              <Barcode className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-white">Leitor de Código de Barras</h3>
-              <p className="text-xs text-slate-400">
-                Aponte a câmera para o rótulo ou digite os números do código.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Fechar"
-            className="text-slate-400 hover:text-white p-1.5 rounded-lg"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <button
-          type="button"
-          disabled={busy}
-          onClick={onScanCamera}
-          className="w-full bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
-        >
-          <Camera className="w-4 h-4" />
-          <span>{busy ? 'Lendo código...' : 'Abrir Câmera do Celular (APK)'}</span>
-        </button>
-
-        <label className="w-full cursor-pointer bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs py-2.5 min-h-[42px] rounded-xl transition flex items-center justify-center gap-2 border border-slate-700">
-          <Upload className="w-3.5 h-3.5 text-sky-400" />
-          <span>Ler código de uma foto da galeria</span>
-          <input
-            type="file"
-            accept="image/*"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) onScanImageFile(f);
-              e.target.value = '';
-            }}
-          />
-        </label>
-
-        <form onSubmit={handleManualSubmit} className="pt-2 border-t border-slate-800 space-y-2">
-          <label className="block text-xs font-semibold text-slate-300">
-            Ou digite o código de barras (EAN-13 / UPC):
-          </label>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              inputMode="numeric"
-              value={manualCode}
-              onChange={(e) => setManualCode(e.target.value)}
-              placeholder="Ex: 7891000100103"
-              className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 min-h-[42px] text-xs text-white tabular-nums outline-none focus:ring-2 focus:ring-emerald-500"
-            />
-            <button
-              type="submit"
-              disabled={busy}
-              className="bg-sky-500 hover:bg-sky-400 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-4 py-2 min-h-[42px] rounded-xl transition shrink-0"
-            >
-              Buscar
-            </button>
-          </div>
-        </form>
-      </div>
     </div>
   );
 };

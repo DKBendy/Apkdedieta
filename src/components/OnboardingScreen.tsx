@@ -1,34 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
+import { ArrowRight, Sparkles } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
 import type { BiologicalSex, GoalKey, UserProfile } from '../types/nutriflow';
 import { calculateNutritionTargets } from '../utils/calculations';
-import { EmailAuthPanel } from './EmailAuthPanel';
 import { ThemedSelect } from './ThemedPickers';
 
 interface OnboardingScreenProps {
   onComplete: (profile: UserProfile) => void;
   onGoogleSignIn?: () => void;
-  onEmailSignIn?: (email: string, password: string) => void | Promise<void>;
-  onEmailSignUp?: (email: string, password: string, displayName?: string) => void | Promise<void>;
-  onCheckEmailVerified?: () => void | Promise<void>;
-  onResendVerification?: () => void | Promise<void>;
-  onSendPasswordReset?: (email: string) => void | Promise<void>;
-  onSignOutPending?: () => void | Promise<void>;
-  pendingVerificationEmail?: string | null;
   googleSigningIn?: boolean;
 }
 
 export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   onComplete,
   onGoogleSignIn,
-  onEmailSignIn,
-  onEmailSignUp,
-  onCheckEmailVerified,
-  onResendVerification,
-  onSendPasswordReset,
-  onSignOutPending,
-  pendingVerificationEmail = null,
   googleSigningIn = false,
 }) => {
   const [name, setName] = useState('');
@@ -38,7 +23,6 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
   const [height, setHeight] = useState('');
   const [activity, setActivity] = useState('1.55');
   const [goal, setGoal] = useState<GoalKey>('maintain');
-  const [showEmailAuth, setShowEmailAuth] = useState(false);
 
   const previewTargets = useMemo(() => {
     const w = Number(weight);
@@ -118,84 +102,42 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({
           </div>
         </div>
 
-        {(onGoogleSignIn || onEmailSignIn) && (
-          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
-            {pendingVerificationEmail === null && (
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
-                  <p className="text-[11px] text-slate-400">
-                    Entre com sua conta Google para restaurar seu histórico.
-                  </p>
-                </div>
-                {onGoogleSignIn && (
-                  <button
-                    type="button"
-                    disabled={googleSigningIn}
-                    onClick={onGoogleSignIn}
-                    className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap"
-                  >
-                    <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                      <path
-                        fill="#4285F4"
-                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                      />
-                      <path
-                        fill="#34A853"
-                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                      />
-                      <path
-                        fill="#FBBC05"
-                        d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                      />
-                      <path
-                        fill="#EA4335"
-                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                      />
-                    </svg>
-                    <span>{googleSigningIn ? 'Conectando...' : 'Entrar com Google'}</span>
-                  </button>
-                )}
+        {onGoogleSignIn && (
+          <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold text-white">Já salvou seus dados na nuvem?</p>
+                <p className="text-[11px] text-slate-400">
+                  Entre com sua conta Google para restaurar seu histórico.
+                </p>
               </div>
-            )}
-
-            {onEmailSignIn && pendingVerificationEmail === null && (
-              <div className="pt-1 border-t border-slate-800/70 flex justify-center sm:justify-start">
-                <button
-                  type="button"
-                  disabled={googleSigningIn}
-                  onClick={() => setShowEmailAuth((v) => !v)}
-                  className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 hover:text-slate-200 py-0.5 transition"
-                >
-                  <span>Outras opções de entrada (e-mail e senha)</span>
-                  {showEmailAuth ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5" />
-                  )}
-                </button>
-              </div>
-            )}
-
-            {(showEmailAuth || pendingVerificationEmail !== null) &&
-              onEmailSignIn &&
-              onEmailSignUp &&
-              onCheckEmailVerified &&
-              onResendVerification &&
-              onSendPasswordReset &&
-              onSignOutPending && (
-                <EmailAuthPanel
-                  busy={googleSigningIn}
-                  pendingVerificationEmail={pendingVerificationEmail}
-                  defaultName={name}
-                  onEmailSignIn={onEmailSignIn}
-                  onEmailSignUp={onEmailSignUp}
-                  onCheckEmailVerified={onCheckEmailVerified}
-                  onResendVerification={onResendVerification}
-                  onSendPasswordReset={onSendPasswordReset}
-                  onSignOutPending={onSignOutPending}
-                />
-              )}
+              <button
+                type="button"
+                disabled={googleSigningIn}
+                onClick={onGoogleSignIn}
+                className="inline-flex items-center gap-2 bg-white hover:bg-slate-100 disabled:opacity-60 text-slate-950 font-extrabold text-xs px-3.5 py-2 min-h-[40px] rounded-xl transition whitespace-nowrap"
+              >
+                <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.13-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>{googleSigningIn ? 'Conectando...' : 'Entrar com Google'}</span>
+              </button>
+            </div>
           </div>
         )}
 
