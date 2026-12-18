@@ -462,7 +462,7 @@ function buildUserDocPayload(user: User, state: AppState, includeCreatedAt: bool
   const payload: Record<string, unknown> = {
     email: String(user.email || '').slice(0, 254),
     displayName: String(user.displayName || state.profile.name || '').slice(0, 100),
-    photoURL: String(user.photoURL || '').slice(0, 512),
+    photoURL: String(user.photoURL || '').slice(0, 2048),
     onboardingCompleted: Boolean(state.onboardingCompleted),
     selectedDate: sanitizeIsoDate(state.selectedDate),
     profile: sanitizeProfileForCloud(state.profile),
@@ -1078,8 +1078,17 @@ async function upsertUserDocSafe(
   const snap = await getDoc(userRef);
   if (snap.exists()) {
     knownDocs.userExists = true;
-    await updateDoc(userRef, patchUpdate);
-    return;
+    try {
+      await updateDoc(userRef, patchUpdate);
+      return;
+    } catch (error) {
+      const code = getFirebaseErrorCode(error);
+      if (code.includes('permission-denied') && patchUpdate !== fullUpdate) {
+        await updateDoc(userRef, fullUpdate);
+        return;
+      }
+      throw error;
+    }
   }
 
   await setDoc(userRef, stripUndefinedDeep(buildUserDocPayload(user, state, true)));
@@ -1605,20 +1614,46 @@ async function syncStateDiffToCloudInternal(
   if (!user.emailVerified) return outcome;
   const uid = user.uid;
 
-  const recordStep = async (path: string, fn: () => Promise<void>): Promise<boolean> => {
+  const describeSyncArea = (path: string): string => {
+    if (path.includes('/days/')) return `registro do dia ${path.split('/days/')[1] || ''}`;
+    if (path.includes('/weightLogs/')) return 'pesagens';
+    if (path.includes('/bodyMeasurements/')) return 'medidas corporais';
+    if (path.includes('/customFoods/')) return 'alimentos personalizados';
+    if (path.includes('/favoriteMeals/')) return 'refeições favoritas';
+    if (path.includes('/shoppingItems/')) return 'lista de compras';
+    if (path.includes('/weeklyPlanItems/')) return 'plano semanal';
+    return 'perfil/suplementos';
+  };
+
+  const recordStep = async (
+    path: string,
+    fn: () => Promise<void>,
+    changedFields?: string[],
+  ): Promise<boolean> => {
     if (outcome.quotaExceeded) return false;
     try {
       await fn();
       outcome.syncedCount += 1;
       return true;
     } catch (error) {
-      console.warn(`[NutriFlow Sync] Erro isolado em ${path}:`, error);
+      const code = getFirebaseErrorCode(error) || 'unknown';
+      const rawMessage = error instanceof Error ? error.message : String(error ?? '');
+      console.warn(`[NutriFlow Sync] Erro isolado em ${path}:`, {
+        code,
+        changedFields,
+        message: rawMessage,
+        error,
+      });
       outcome.failedPaths.push(path);
       if (isQuotaExceededError(error)) {
         outcome.quotaExceeded = true;
       }
       if (!outcome.errorMessage) {
-        outcome.errorMessage = formatFriendlyCloudError(error);
+        const base = formatFriendlyCloudError(error);
+        const area = describeSyncArea(path);
+        outcome.errorMessage = code.includes('permission-denied')
+          ? `${base} (Área: ${area})`
+          : base;
       }
       return false;
     }
@@ -1644,8 +1679,10 @@ async function syncStateDiffToCloudInternal(
       prevServerMs: syncMeta?.user[field].serverUpdatedAtMs ?? 0,
     }));
 
-    const ok = await recordStep(`users/${uid}`, () =>
-      upsertUserDocSafe(user, nextState, knownDocs, changedUserFields),
+    const ok = await recordStep(
+      `users/${uid}`,
+      () => upsertUserDocSafe(user, nextState, knownDocs, changedUserFields),
+      changedUserFields,
     );
     if (ok && commitCallbacks?.onCommitUserField) {
       for (const item of capturedUserFields) {
@@ -1710,8 +1747,10 @@ async function syncStateDiffToCloudInternal(
 
     const dayPath = `users/${uid}/days/${dateId}`;
     const dayRef = doc(db, 'users', uid, 'days', dateId);
-    const ok = await recordStep(dayPath, () =>
-      upsertDayFieldsSafe(dayRef, uid, dateId, nextDay, changedDayFields, knownDocs.days),
+    const ok = await recordStep(
+      dayPath,
+      () => upsertDayFieldsSafe(dayRef, uid, dateId, nextDay, changedDayFields, knownDocs.days),
+      changedDayFields,
     );
     if (ok && commitCallbacks?.onCommitDayField) {
       for (const item of capturedDayFields) {

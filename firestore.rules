@@ -39,12 +39,18 @@ service cloud.firestore {
 
     function hasParentUser(userId) {
       return exists(/databases/$(database)/documents/users/$(userId))
-        && get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        && (
+          !('uid' in get(/databases/$(database)/documents/users/$(userId)).data) ||
+          get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+        );
     }
 
     function hasParentUserAfter(userId) {
       return existsAfter(/databases/$(database)/documents/users/$(userId))
-        && getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+        && (
+          !('uid' in getAfter(/databases/$(database)/documents/users/$(userId)).data) ||
+          getAfter(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid
+        );
     }
 
     function isValidProfileMap(p) {
@@ -133,6 +139,35 @@ service cloud.firestore {
         ));
     }
 
+    function isValidTakenSupplementsList(list) {
+      return list is list
+        && list.size() <= 30
+        && (list.size() == 0 || isValidId(list[0]));
+    }
+
+    function isValidFoodsList(list) {
+      return list is list
+        && list.size() <= 120
+        && (list.size() == 0 || (
+          list[0] is map
+          && list[0].keys().hasAll(['id', 'meal', 'name', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat'])
+          && list[0].keys().hasOnly(['id', 'meal', 'name', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat', 'time'])
+          && list[0].id is string && list[0].id.size() >= 1 && list[0].id.size() <= 128
+          && list[0].meal in ['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']
+          && list[0].name is string && list[0].name.size() >= 1 && list[0].name.size() <= 140
+          && list[0].quantity is number && list[0].quantity > 0 && list[0].quantity <= 10000
+          && list[0].unit in ['g', 'un', 'ml']
+          && list[0].calories is number && list[0].calories >= 0 && list[0].calories <= 20000
+          && list[0].protein is number && list[0].protein >= 0 && list[0].protein <= 2000
+          && list[0].carbs is number && list[0].carbs >= 0 && list[0].carbs <= 2000
+          && list[0].fat is number && list[0].fat >= 0 && list[0].fat <= 2000
+          && (!('time' in list[0]) || (list[0].time is string && (
+            list[0].time.size() == 0 ||
+            (list[0].time.size() == 5 && list[0].time.matches('^\\d{2}:\\d{2}$'))
+          )))
+        ));
+    }
+
     function isValidUserAccount(data, userId) {
       return data.keys().hasAll([
           'uid', 'email', 'displayName', 'photoURL', 'onboardingCompleted',
@@ -149,7 +184,7 @@ service cloud.firestore {
         && data.uid == request.auth.uid
         && data.email is string && data.email.size() <= 254
         && data.displayName is string && data.displayName.size() <= 100
-        && data.photoURL is string && data.photoURL.size() <= 512
+        && data.photoURL is string && data.photoURL.size() <= 2048
         && data.onboardingCompleted is bool
         && isValidIsoDate(data.selectedDate)
         && isValidProfileMap(data.profile)
@@ -157,6 +192,29 @@ service cloud.firestore {
         && (!('fasting' in data) || isValidFastingMap(data.fasting))
         && isValidWaterPresets(data.waterPresets)
         && isValidSupplementsList(data.supplements);
+    }
+
+    function isValidUserAccountUpdate(newData, oldData, userId) {
+      let changed = newData.diff(oldData).affectedKeys();
+      return changed.hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'onboardingCompleted',
+          'selectedDate', 'profile', 'reminder', 'fasting', 'waterPresets',
+          'supplements', 'updatedAt'
+        ])
+        && (!('uid' in oldData) || newData.uid == oldData.uid)
+        && (!('uid' in changed) || (!('uid' in oldData) && isValidId(newData.uid) && newData.uid == userId && newData.uid == request.auth.uid))
+        && (!('createdAt' in oldData) || newData.createdAt == oldData.createdAt)
+        && newData.updatedAt == request.time
+        && (!('email' in changed) || ('email' in newData && newData.email is string && newData.email.size() <= 254))
+        && (!('displayName' in changed) || ('displayName' in newData && newData.displayName is string && newData.displayName.size() <= 100))
+        && (!('photoURL' in changed) || ('photoURL' in newData && newData.photoURL is string && newData.photoURL.size() <= 2048))
+        && (!('onboardingCompleted' in changed) || ('onboardingCompleted' in newData && newData.onboardingCompleted is bool))
+        && (!('selectedDate' in changed) || ('selectedDate' in newData && isValidIsoDate(newData.selectedDate)))
+        && (!('profile' in changed) || ('profile' in newData && isValidProfileMap(newData.profile)))
+        && (!('reminder' in changed) || ('reminder' in newData && isValidReminderMap(newData.reminder)))
+        && (!('fasting' in changed) || ('fasting' in newData && isValidFastingMap(newData.fasting)))
+        && (!('waterPresets' in changed) || ('waterPresets' in newData && isValidWaterPresets(newData.waterPresets)))
+        && (!('supplements' in changed) || ('supplements' in newData && isValidSupplementsList(newData.supplements)));
     }
 
     function isValidDayRecord(data, userId, dateId) {
@@ -168,25 +226,24 @@ service cloud.firestore {
         && isValidIsoDate(data.date)
         && data.date == dateId
         && data.water is number && data.water >= 0 && data.water <= 50000
-        && data.takenSupplements is list && data.takenSupplements.size() <= 30
-        && (data.takenSupplements.size() == 0 || isValidId(data.takenSupplements[0]))
+        && isValidTakenSupplementsList(data.takenSupplements)
         && (!('workouts' in data) || isValidWorkoutsList(data.workouts))
-        && data.foods is list && data.foods.size() <= 120
-        && (data.foods.size() == 0 || (
-          data.foods[0] is map
-          && data.foods[0].keys().hasAll(['id', 'meal', 'name', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat'])
-          && data.foods[0].keys().hasOnly(['id', 'meal', 'name', 'quantity', 'unit', 'calories', 'protein', 'carbs', 'fat', 'time'])
-          && data.foods[0].id is string && data.foods[0].id.size() >= 1 && data.foods[0].id.size() <= 128
-          && data.foods[0].meal in ['Café da Manhã', 'Almoço', 'Jantar', 'Lanches']
-          && data.foods[0].name is string && data.foods[0].name.size() >= 1 && data.foods[0].name.size() <= 140
-          && data.foods[0].quantity is number && data.foods[0].quantity > 0 && data.foods[0].quantity <= 10000
-          && data.foods[0].unit in ['g', 'un', 'ml']
-          && data.foods[0].calories is number && data.foods[0].calories >= 0 && data.foods[0].calories <= 20000
-          && data.foods[0].protein is number && data.foods[0].protein >= 0 && data.foods[0].protein <= 2000
-          && data.foods[0].carbs is number && data.foods[0].carbs >= 0 && data.foods[0].carbs <= 2000
-          && data.foods[0].fat is number && data.foods[0].fat >= 0 && data.foods[0].fat <= 2000
-          && (!('time' in data.foods[0]) || (data.foods[0].time is string && data.foods[0].time.size() == 5 && data.foods[0].time.matches('^\\d{2}:\\d{2}$')))
-        ));
+        && isValidFoodsList(data.foods);
+    }
+
+    function isValidDayRecordUpdate(newData, oldData, userId, dateId) {
+      let changed = newData.diff(oldData).affectedKeys();
+      return changed.hasOnly(['ownerId', 'date', 'water', 'foods', 'takenSupplements', 'workouts', 'updatedAt'])
+        && (!('ownerId' in oldData) || newData.ownerId == oldData.ownerId)
+        && (!('ownerId' in changed) || (!('ownerId' in oldData) && isValidId(newData.ownerId) && newData.ownerId == userId && newData.ownerId == request.auth.uid))
+        && (!('date' in oldData) || newData.date == oldData.date)
+        && (!('date' in changed) || (!('date' in oldData) && isValidIsoDate(newData.date) && newData.date == dateId))
+        && (!('createdAt' in oldData) || newData.createdAt == oldData.createdAt)
+        && newData.updatedAt == request.time
+        && (!('water' in changed) || ('water' in newData && newData.water is number && newData.water >= 0 && newData.water <= 50000))
+        && (!('takenSupplements' in changed) || ('takenSupplements' in newData && isValidTakenSupplementsList(newData.takenSupplements)))
+        && (!('workouts' in changed) || ('workouts' in newData && isValidWorkoutsList(newData.workouts)))
+        && (!('foods' in changed) || ('foods' in newData && isValidFoodsList(newData.foods)));
     }
 
     function isValidWeightLogEntry(data, userId) {
@@ -358,22 +415,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow update: if isVerifiedOwner(userId)
         && isValidId(userId)
-        && isValidUserAccount(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          incoming().diff(existing()).affectedKeys().hasOnly(['profile', 'onboardingCompleted', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['selectedDate', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['reminder', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['fasting', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['waterPresets', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['supplements', 'updatedAt']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'email', 'displayName', 'photoURL', 'onboardingCompleted', 'selectedDate',
-            'profile', 'reminder', 'fasting', 'waterPresets', 'supplements', 'updatedAt'
-          ])
-        );
+        && isValidUserAccountUpdate(incoming(), existing(), userId);
       allow delete: if isVerifiedOwner(userId) && isValidId(userId);
 
       match /days/{dateId} {
@@ -393,19 +435,8 @@ service cloud.firestore {
         allow update: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidIsoDate(dateId)
-          && isValidDayRecord(incoming(), userId, dateId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().date == existing().date
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && hasParentUser(userId)
-          && (
-            incoming().diff(existing()).affectedKeys().hasOnly(['water', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['foods', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['takenSupplements', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['workouts', 'updatedAt']) ||
-            incoming().diff(existing()).affectedKeys().hasOnly(['water', 'foods', 'takenSupplements', 'workouts', 'updatedAt'])
-          );
+          && isValidDayRecordUpdate(incoming(), existing(), userId, dateId)
+          && hasParentUser(userId);
         allow delete: if isVerifiedOwner(userId)
           && isValidId(userId)
           && isValidIsoDate(dateId)
@@ -431,8 +462,8 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(logId)
           && isValidWeightLogEntry(incoming(), userId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly(['date', 'weight', 'note', 'sortOrder', 'updatedAt']);
@@ -461,9 +492,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(entryId)
           && isValidBodyMeasurementEntry(incoming(), userId, entryId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -495,9 +526,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(foodId)
           && isValidCustomFood(incoming(), userId, foodId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -530,9 +561,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(mealId)
           && isValidFavoriteMealRecord(incoming(), userId, mealId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'defaultMeal', 'items', 'updatedAt']);
@@ -561,9 +592,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(itemId)
           && isValidShoppingItemRecord(incoming(), userId, itemId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && (
@@ -595,9 +626,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(itemId)
           && isValidWeeklyPlanItemRecord(incoming(), userId, itemId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly([
@@ -629,9 +660,9 @@ service cloud.firestore {
           && isValidId(userId)
           && isValidId(photoId)
           && isValidProgressPhotoRecord(incoming(), userId, photoId)
-          && incoming().ownerId == existing().ownerId
-          && incoming().id == existing().id
-          && incoming().createdAt == existing().createdAt
+          && (!('ownerId' in existing()) || incoming().ownerId == existing().ownerId)
+          && (!('id' in existing()) || incoming().id == existing().id)
+          && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
           && incoming().updatedAt == request.time
           && hasParentUser(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly([

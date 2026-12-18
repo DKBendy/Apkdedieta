@@ -26,7 +26,7 @@
         "photoURL": {
           "type": "string",
           "description": "Optional Google profile avatar URL.",
-          "maxLength": 512
+          "maxLength": 2048
         },
         "onboardingCompleted": {
           "type": "boolean",
