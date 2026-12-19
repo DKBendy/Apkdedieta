@@ -262,6 +262,7 @@ export function markLocalMutationsInMeta(
   const nextMeta = cloneSyncMeta(meta);
 
   for (const key of USER_FIELD_KEYS) {
+    if (key === 'selectedDate') continue;
     const prevDigest = computeSyncDigest(prev[key]);
     const nextDigest = computeSyncDigest(next[key]);
     if (prevDigest !== nextDigest) {
@@ -313,6 +314,7 @@ export function markLocalMutationsInMeta(
 export function countDirtyScopes(meta: SyncMetaState): number {
   let count = 0;
   for (const key of USER_FIELD_KEYS) {
+    if (key === 'selectedDate') continue;
     if (meta.user[key].dirty) count += 1;
   }
   for (const key of COLLECTION_KEYS) {
@@ -518,6 +520,7 @@ export function reconcileUserDocFromCloud(
   let acceptedAny = false;
 
   for (const key of USER_FIELD_KEYS) {
+    if (key === 'selectedDate') continue;
     if (!(key in cloudPatch) || cloudPatch[key] === undefined) continue;
     const cloudVal = cloudPatch[key];
     const cloudDigest = computeSyncDigest(cloudVal);

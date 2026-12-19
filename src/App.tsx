@@ -154,6 +154,8 @@ export default function App() {
 
   const alertTimerRef = useRef<number | null>(null);
   const lastBackPressRef = useRef<number>(0);
+  const [todayISO, setTodayISO] = useState<string>(() => getTodayISO());
+  const todayISORef = useRef<string>(todayISO);
   const appStateRef = useRef(appState);
   const syncMetaRef = useRef<SyncMetaState>(loadSyncMeta());
   const knownDocsRef = useRef<CloudKnownDocs>(createEmptyKnownDocs());
@@ -177,10 +179,10 @@ export default function App() {
       prev,
       next,
     );
+    saveAppState(next);
     if (changedCount > 0) {
       syncMetaRef.current = nextMeta;
       saveSyncMeta(nextMeta);
-      saveAppState(next);
       retryAttemptRef.current = 0;
       if (touchedSupplementsOrDay) {
         fastSyncRequestedRef.current = true;
@@ -893,8 +895,9 @@ export default function App() {
     water: 0,
     foods: [],
     takenSupplements: [],
+    workouts: [],
   };
-  const todayWater = appState.days[getTodayISO()]?.water || 0;
+  const todayWater = appState.days[todayISO]?.water || 0;
 
   const achievements = useMemo(
     () => computeConsistencyAchievements(appState),
@@ -941,8 +944,15 @@ export default function App() {
     let cleanup: (() => void) | undefined;
     registerWaterNotificationActionListener(() => {
       const todayKey = getTodayISO();
+      todayISORef.current = todayKey;
+      setTodayISO(todayKey);
       setAppState((prev) => {
-        const current = prev.days[todayKey] || { water: 0, foods: [] };
+        const current = prev.days[todayKey] || {
+          water: 0,
+          foods: [],
+          takenSupplements: [],
+          workouts: [],
+        };
         return {
           ...prev,
           days: {
@@ -962,7 +972,7 @@ export default function App() {
     return () => {
       cleanup?.();
     };
-  }, [showBanner]);
+  }, [showBanner, setAppState]);
 
   const executeShortcutAction = useCallback(
     (action: string | null) => {
@@ -1088,31 +1098,105 @@ export default function App() {
     appState.reminder,
     appState.profile,
     todayWater,
+    todayISO,
     triggerWaterReminder,
   ]);
 
+  // Detecção automática de virada de dia (meia-noite local, retomada do 2º plano e reabertura)
+  const checkDayRollover = useCallback(() => {
+    const nextToday = getTodayISO();
+    const prevToday = todayISORef.current;
+    if (nextToday === prevToday) return;
+
+    todayISORef.current = nextToday;
+    setTodayISO(nextToday);
+    setAppState((prev) => {
+      if (prev.selectedDate === nextToday) return prev;
+      return {
+        ...prev,
+        selectedDate: nextToday,
+      };
+    });
+  }, [setAppState]);
+
   useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible' && appState.reminder.enabled) {
-        scheduleCapacitorWaterReminders(
-          appState.reminder,
-          appState.profile,
-          todayWater,
-        );
+    checkDayRollover();
+
+    let midnightTimer: number | null = null;
+    const armMidnightTimer = () => {
+      if (midnightTimer) {
+        window.clearTimeout(midnightTimer);
+      }
+      const now = new Date();
+      const nextMidnight = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() + 1,
+        0,
+        0,
+        0,
+        250,
+      );
+      const delayMs = Math.max(1000, nextMidnight.getTime() - now.getTime());
+      midnightTimer = window.setTimeout(() => {
+        checkDayRollover();
+        armMidnightTimer();
+      }, delayMs);
+    };
+    armMidnightTimer();
+
+    const intervalId = window.setInterval(() => {
+      checkDayRollover();
+    }, 15000);
+
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover();
+        const curState = appStateRef.current;
+        if (curState.reminder.enabled) {
+          const curWater = curState.days[getTodayISO()]?.water || 0;
+          scheduleCapacitorWaterReminders(curState.reminder, curState.profile, curWater);
+        }
       }
     };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [appState.reminder, appState.profile, todayWater]);
+
+    const handleWindowFocus = () => {
+      checkDayRollover();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    window.addEventListener('focus', handleWindowFocus);
+    window.addEventListener('pageshow', handleWindowFocus);
+
+    let capAppListenerPromise: Promise<{ remove: () => Promise<void> }> | null = null;
+    if (isRunningInCapacitorNative()) {
+      capAppListenerPromise = CapApp.addListener('appStateChange', ({ isActive }) => {
+        if (isActive) {
+          checkDayRollover();
+        }
+      });
+    }
+
+    return () => {
+      if (midnightTimer) window.clearTimeout(midnightTimer);
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      window.removeEventListener('focus', handleWindowFocus);
+      window.removeEventListener('pageshow', handleWindowFocus);
+      capAppListenerPromise?.then((h) => h.remove()).catch(() => {});
+    };
+  }, [checkDayRollover]);
 
   const handleChangeDate = (date: string) => {
-    const nextDate = date || getTodayISO();
+    const currentToday = getTodayISO();
+    if (currentToday !== todayISORef.current) {
+      todayISORef.current = currentToday;
+      setTodayISO(currentToday);
+    }
+    const nextDate = date || currentToday;
     setAppState((prev) => ({
       ...prev,
       selectedDate: nextDate,
-      days: prev.days[nextDate]
-        ? prev.days
-        : { ...prev.days, [nextDate]: { water: 0, foods: [], takenSupplements: [] } },
     }));
   };
 
@@ -1797,6 +1881,7 @@ export default function App() {
     setAppState((prev) => ({
       ...prev,
       onboardingCompleted: true,
+      selectedDate: today,
       profile: initialProfile,
       weightLogs: [{ date: today, weight: initialProfile.weight, note: 'Peso inicial' }],
     }));
@@ -1828,7 +1913,7 @@ export default function App() {
         title: 'Restaurar Backup (.JSON)',
         message: `Deseja restaurar os dados de "${restored.profile.name || 'Usuário'}"? Os dados atuais neste aparelho serão substituídos pelos do arquivo.`,
         onConfirm: () => {
-          setAppState(restored);
+          setAppState({ ...restored, selectedDate: getTodayISO() });
           setActiveTab('dashboard');
           showBanner('Backup Restaurado', 'Seu perfil, histórico de refeições, água e pesos foram restaurados.', 'success');
         },
@@ -1893,7 +1978,7 @@ export default function App() {
       title: 'Restaurar Backup Semanal',
       message: `Deseja restaurar a cópia automática salva em ${formatDateBR(stored.dateISO)} para "${normalized.profile.name || 'Usuário'}"? Os dados atuais neste aparelho serão substituídos.`,
       onConfirm: () => {
-        setAppState(normalized);
+        setAppState({ ...normalized, selectedDate: getTodayISO() });
         setActiveTab('dashboard');
         showBanner('Backup Restaurado', 'Seus dados foram restaurados a partir do backup semanal.', 'success');
       },
@@ -1951,6 +2036,7 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         selectedDate={appState.selectedDate}
+        todayISO={todayISO}
         onChangeDate={handleChangeDate}
         markedDates={loggedDatesSet}
       />
@@ -1959,6 +2045,7 @@ export default function App() {
         {activeTab === 'dashboard' && (
           <DashboardTab
             selectedDate={appState.selectedDate}
+            todayISO={todayISO}
             dayData={selectedDay}
             days={appState.days}
             yesterdayFoodsCount={yesterdayFoods.length}
@@ -2013,6 +2100,7 @@ export default function App() {
             weightLogs={appState.weightLogs}
             bodyMeasurements={appState.bodyMeasurements}
             days={appState.days}
+            todayISO={todayISO}
             targets={targets}
             profile={appState.profile}
             supplements={appState.supplements}

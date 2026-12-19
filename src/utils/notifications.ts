@@ -1,7 +1,7 @@
 import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import type { ReminderSettings, UserProfile } from '../types/nutriflow';
-import { calculateNutritionTargets } from './calculations';
+import { calculateNutritionTargets, formatLocalDateISO } from './calculations';
 
 export const WATER_ACTION_TYPE_ID = 'WATER_REMINDER_ACTIONS';
 export const WATER_ACTION_ADD_200 = 'ADD_WATER_200';
@@ -128,11 +128,15 @@ export async function scheduleCapacitorWaterReminders(
     await ensureAndroidChannelAndActions();
 
     const targets = calculateNutritionTargets(profile);
-    const remaining = Math.max(0, targets.waterTarget - (Number(todayWaterMl) || 0));
-    const bodyText =
-      remaining > 0
-        ? `Faltam ${remaining} ml para sua meta de ${targets.waterTarget} ml hoje.`
+    const todayKey = formatLocalDateISO(new Date());
+    const todayRemaining = Math.max(0, targets.waterTarget - (Number(todayWaterMl) || 0));
+    const buildBodyForDate = (atDate: Date) => {
+      const isSameLocalDay = formatLocalDateISO(atDate) === todayKey;
+      const effectiveRemaining = isSameLocalDay ? todayRemaining : targets.waterTarget;
+      return effectiveRemaining > 0
+        ? `Faltam ${effectiveRemaining} ml para sua meta de ${targets.waterTarget} ml hoje.`
         : `Meta diária de ${targets.waterTarget} ml atingida!`;
+    };
 
     const mins = Math.max(1, Number(reminder.intervalMinutes) || 60);
     const nowMs = Date.now();
@@ -152,7 +156,7 @@ export async function scheduleCapacitorWaterReminders(
     const notifications = scheduledDates.map((atDate, idx) => ({
       id: 1001 + idx,
       title: 'Hora de beber água!',
-      body: bodyText,
+      body: buildBodyForDate(atDate),
       channelId: 'nutriflow_water_channel',
       actionTypeId: WATER_ACTION_TYPE_ID,
       smallIcon: 'ic_stat_nutriflow',

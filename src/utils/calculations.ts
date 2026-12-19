@@ -79,11 +79,15 @@ export function getWeekdayIndexFromISO(isoDate: string): WeekdayIndex {
   return d.getDay() as WeekdayIndex;
 }
 
+export function formatLocalDateISO(date: Date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
 export function getTodayISO(): string {
-  const now = new Date();
-  const offset = now.getTimezoneOffset();
-  const local = new Date(now.getTime() - offset * 60000);
-  return local.toISOString().split('T')[0];
+  return formatLocalDateISO(new Date());
 }
 
 export function formatDateBR(isoDate?: string): string {
@@ -97,12 +101,9 @@ export function formatDateBR(isoDate?: string): string {
 export function getOffsetDateISO(isoDate: string, deltaDays: number): string {
   const parts = isoDate.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return getTodayISO();
-  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const d = new Date(parts[0], parts[1] - 1, parts[2], 12, 0, 0);
   d.setDate(d.getDate() + deltaDays);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return formatLocalDateISO(d);
 }
 
 export function getPreviousDateISO(isoDate: string): string {
@@ -139,14 +140,7 @@ export function getDefaultState(): AppState {
       lastCompletedAt: 0,
     },
     selectedDate: today,
-    days: {
-      [today]: {
-        water: 0,
-        foods: [],
-        takenSupplements: [],
-        workouts: [],
-      },
-    },
+    days: {},
     weightLogs: [],
     bodyMeasurements: [],
     customFoods: [],
@@ -282,9 +276,6 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
         workouts,
       };
     }
-  }
-  if (!mergedDays[def.selectedDate]) {
-    mergedDays[def.selectedDate] = { water: 0, foods: [], takenSupplements: [], workouts: [] };
   }
 
   const rawTargetWeight = Number(parsed.profile?.targetWeight);
@@ -554,11 +545,16 @@ export function parseBackupAppState(rawJson: string): AppState {
 }
 
 export function loadAppState(): AppState {
+  const today = getTodayISO();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
-    return normalizeParsedAppState(parsed);
+    const normalized = normalizeParsedAppState(parsed);
+    return {
+      ...normalized,
+      selectedDate: today,
+    };
   } catch {
     return getDefaultState();
   }

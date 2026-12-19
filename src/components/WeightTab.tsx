@@ -57,6 +57,7 @@ interface WeightTabProps {
   weightLogs: WeightLog[];
   bodyMeasurements: BodyMeasurementLog[];
   days: Record<string, DayData>;
+  todayISO?: string;
   targets: NutritionTargets;
   profile: UserProfile;
   supplements: SupplementItem[];
@@ -119,15 +120,10 @@ const METRIC_META: Record<
   },
 };
 
-function getRecentDatesISO(numDays: number): string[] {
+function getRecentDatesISO(numDays: number, endDateISO: string = getTodayISO()): string[] {
   const result: string[] = [];
-  const today = new Date();
   for (let i = numDays - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(today.getDate() - i);
-    const offset = d.getTimezoneOffset();
-    const local = new Date(d.getTime() - offset * 60000);
-    result.push(local.toISOString().split('T')[0]);
+    result.push(getOffsetDateISO(endDateISO, -i));
   }
   return result;
 }
@@ -142,6 +138,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   weightLogs,
   bodyMeasurements,
   days,
+  todayISO: todayISOProp,
   targets,
   profile,
   supplements,
@@ -160,12 +157,14 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   onOpenDay,
   onFeedback,
 }) => {
+  const activeTodayISO = todayISOProp || getTodayISO();
+  const prevTodayRef = useRef(activeTodayISO);
   const [subView, setSubView] = useState<'charts' | 'measurements' | 'photos' | 'monthly'>('charts');
-  const [selectedMonth, setSelectedMonth] = useState(() => getTodayISO().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(() => activeTodayISO.slice(0, 7));
   const [exportMode, setExportMode] = useState<ExportActionMode>('save_and_share');
   const [exportingMonthly, setExportingMonthly] = useState<'png' | null>(null);
 
-  const [date, setDate] = useState(getTodayISO());
+  const [date, setDate] = useState(activeTodayISO);
   const [weight, setWeight] = useState('');
   const [note, setNote] = useState('');
   const [editingWeightIdx, setEditingWeightIdx] = useState<number | null>(null);
@@ -180,7 +179,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   );
 
   // Medidas corporais
-  const [measDate, setMeasDate] = useState(getTodayISO());
+  const [measDate, setMeasDate] = useState(activeTodayISO);
   const [waistCm, setWaistCm] = useState('');
   const [abdomenCm, setAbdomenCm] = useState('');
   const [hipCm, setHipCm] = useState('');
@@ -188,6 +187,17 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const [armCm, setArmCm] = useState('');
   const [thighCm, setThighCm] = useState('');
   const [measNote, setMeasNote] = useState('');
+
+  useEffect(() => {
+    const prevToday = prevTodayRef.current;
+    if (prevToday === activeTodayISO) return;
+    prevTodayRef.current = activeTodayISO;
+    setDate((cur) => (cur === prevToday ? activeTodayISO : cur));
+    setMeasDate((cur) => (cur === prevToday ? activeTodayISO : cur));
+    setSelectedMonth((cur) =>
+      cur === prevToday.slice(0, 7) ? activeTodayISO.slice(0, 7) : cur,
+    );
+  }, [activeTodayISO]);
 
   useEffect(() => {
     setTargetWeightInput(targetWeight ? String(targetWeight) : '');
@@ -208,7 +218,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   const measChartRef = useRef<Chart | null>(null);
 
   const dailySummaryList = useMemo(() => {
-    const recentDates = getRecentDatesISO(periodDays);
+    const recentDates = getRecentDatesISO(periodDays, activeTodayISO);
     return recentDates.map((iso) => {
       const day = days[iso];
       let kcal = 0;
@@ -235,10 +245,10 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         hasEntries: Boolean(day && (day.foods.length > 0 || water > 0)),
       };
     });
-  }, [days, periodDays]);
+  }, [days, periodDays, activeTodayISO]);
 
   const weeklyComparison = useMemo(() => {
-    const today = getTodayISO();
+    const today = activeTodayISO;
     const calcWindow = (startOffset: number, endOffset: number) => {
       let kcalSum = 0;
       let protSum = 0;
@@ -276,11 +286,11 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     const current = calcWindow(-6, 0);
     const previous = calcWindow(-13, -7);
     return { current, previous };
-  }, [days]);
+  }, [days, activeTodayISO]);
 
   const weeklySummary = useMemo(
-    () => computeWeeklySummary(days, weightLogs),
-    [days, weightLogs],
+    () => computeWeeklySummary(days, weightLogs, activeTodayISO),
+    [days, weightLogs, activeTodayISO],
   );
 
   useEffect(() => {

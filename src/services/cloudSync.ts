@@ -892,7 +892,7 @@ function mergeAppStates(cloud: AppState, local: AppState): AppState {
     profile: useCloudProfile ? cloud.profile : local.profile,
     reminder: useCloudProfile ? cloud.reminder : local.reminder,
     fasting: cloud.fasting?.startedAt ? cloud.fasting : local.fasting,
-    selectedDate: useCloudProfile ? cloud.selectedDate : local.selectedDate,
+    selectedDate: local.selectedDate,
     waterPresets:
       useCloudProfile && cloud.waterPresets.length > 0
         ? cloud.waterPresets
@@ -1300,7 +1300,7 @@ function mergeAppStatesWithMeta(
     profile: pickUserField('profile'),
     reminder: pickUserField('reminder'),
     fasting: pickUserField('fasting'),
-    selectedDate: pickUserField('selectedDate'),
+    selectedDate: local.selectedDate,
     waterPresets: pickUserField('waterPresets'),
     supplements: pickUserField('supplements'),
     days: mergedDays,
@@ -1523,7 +1523,7 @@ export async function initializeCloudSessionForUser(
       profile: rawUserData.profile,
       reminder: rawUserData.reminder,
       fasting: rawUserData.fasting,
-      selectedDate: rawUserData.selectedDate,
+      selectedDate: localState.onboardingCompleted ? localState.selectedDate : getTodayISO(),
       waterPresets: rawUserData.waterPresets,
       supplements: rawUserData.supplements,
       days: cloudDays,
@@ -1662,6 +1662,7 @@ async function syncStateDiffToCloudInternal(
   // 1. User document (perfil, metas, lembretes, presets, suplementos) — atualização direcionada por campo
   const changedUserFields: UserFieldKey[] = [];
   for (const field of USER_FIELD_KEYS) {
+    if (field === 'selectedDate') continue;
     const isDirty = Boolean(syncMeta?.user[field].dirty);
     const diffed =
       !prevState ||
@@ -2106,9 +2107,6 @@ export function subscribeToCloudState(
         if (data.profile) patch.profile = data.profile;
         if (data.reminder) patch.reminder = data.reminder;
         if (data.fasting) patch.fasting = data.fasting;
-        if (typeof data.selectedDate === 'string' && ISO_DATE_RE.test(data.selectedDate)) {
-          patch.selectedDate = data.selectedDate;
-        }
         if (Array.isArray(data.waterPresets)) patch.waterPresets = data.waterPresets;
         if (Array.isArray(data.supplements)) patch.supplements = data.supplements;
         callbacks.onCloudUserDoc(

@@ -252,6 +252,7 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
 
 interface ThemedDatePickerProps {
   value: string;
+  todayISO?: string;
   onChange: (nextISO: string) => void;
   title?: string;
   markedDates?: Set<string>;
@@ -293,6 +294,7 @@ function toISODate(year: number, monthIndex: number, day: number): string {
 
 export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
   value,
+  todayISO: todayISOProp,
   onChange,
   title = 'Escolher Data',
   markedDates,
@@ -306,7 +308,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
   const [viewMonth, setViewMonth] = useState(initialYM.month);
   const [monthMode, setMonthMode] = useState(false);
 
-  const todayISO = getTodayISO();
+  const todayISO = todayISOProp || getTodayISO();
 
   useBodyScrollLock(open);
 

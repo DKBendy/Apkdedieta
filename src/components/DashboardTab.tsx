@@ -49,6 +49,7 @@ import {
   getCurrentTimeHHMM,
   getFoodCatalogCategory,
   getHouseholdMeasures,
+  getTodayISO,
   normalizeSearchText,
 } from '../utils/calculations';
 import { searchFoodWithAI } from '../utils/foodSearch';
@@ -79,6 +80,7 @@ import { ThemedSelect } from './ThemedPickers';
 
 interface DashboardTabProps {
   selectedDate: string;
+  todayISO?: string;
   dayData: DayData;
   days: Record<string, DayData>;
   yesterdayFoodsCount: number;
@@ -138,6 +140,7 @@ const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
 
 export const DashboardTab: React.FC<DashboardTabProps> = ({
   selectedDate,
+  todayISO: todayISOProp,
   dayData,
   days,
   yesterdayFoodsCount,
@@ -208,9 +211,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     window.addEventListener('resize', updateVisibility);
     return () => window.removeEventListener('resize', updateVisibility);
   }, []);
+  const activeTodayISO = todayISOProp || getTodayISO();
   const [customWater, setCustomWater] = useState('');
   const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
   const [foodTime, setFoodTime] = useState<string>(() => getCurrentTimeHHMM());
+
+  useEffect(() => {
+    setFoodTime(getCurrentTimeHHMM());
+  }, [selectedDate, activeTodayISO]);
   const [loggerMode, setLoggerMode] = useState<'catalog' | 'smart' | 'online' | 'manual'>('catalog');
   const [loggerHighlighted, setLoggerHighlighted] = useState(false);
   const foodLoggerRef = useRef<HTMLDivElement | null>(null);
@@ -408,8 +416,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const completedGoalsCount = [calGoalHit, protGoalHit, waterGoalHit].filter(Boolean).length;
 
   const streaks = useMemo(
-    () => computeActiveStreaks(days, targets.waterTarget),
-    [days, targets.waterTarget],
+    () => computeActiveStreaks(days, targets.waterTarget, activeTodayISO),
+    [days, targets.waterTarget, activeTodayISO],
   );
 
   const handleSelectCatalog = (id: string) => {

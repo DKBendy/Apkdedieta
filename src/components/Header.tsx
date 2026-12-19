@@ -8,6 +8,7 @@ interface HeaderProps {
   activeTab: TabKey;
   onSelectTab: (tab: TabKey) => void;
   selectedDate: string;
+  todayISO?: string;
   onChangeDate: (date: string) => void;
   markedDates?: Set<string>;
 }
@@ -22,10 +23,11 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   onSelectTab,
   selectedDate,
+  todayISO: todayISOProp,
   onChangeDate,
   markedDates,
 }) => {
-  const todayISO = getTodayISO();
+  const todayISO = todayISOProp || getTodayISO();
   const isToday = selectedDate === todayISO;
 
   return (
@@ -89,6 +91,7 @@ export const Header: React.FC<HeaderProps> = ({
               title="Escolher Dia"
               ariaLabel="Data selecionada"
               value={selectedDate}
+              todayISO={todayISO}
               onChange={onChangeDate}
               markedDates={markedDates}
             />
