@@ -135,16 +135,14 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
 
   const versionText = localInfo.isNative
     ? `Versão instalada: v${localInfo.version}`
-    : publishedVersion && publishedVersion !== localInfo.version
-      ? `Versão atual: v${publishedVersion} (build v${localInfo.version})`
-      : `Versão atual: v${localInfo.version}`;
+    : `Versão atual: v${publishedVersion || localInfo.version}`;
 
   const isCompact = variant === 'compact';
 
   return (
     <div
       className={`bg-slate-900 border border-emerald-500/30 rounded-3xl ${
-        isCompact ? 'p-4' : 'p-6'
+        isCompact ? 'p-4' : 'p-5 sm:p-6'
       } space-y-3`}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -158,7 +156,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
                 ? 'Atualização do Aplicativo Android'
                 : 'Instalar ou Atualizar Aplicativo (APK)'}
             </h3>
-            <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+            <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
               {versionText}
             </p>
           </div>
@@ -171,7 +169,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
             target="_blank"
             rel="noopener noreferrer"
             onClick={handleWebDownloadClick}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>Instalar / Atualizar aplicativo</span>
@@ -180,7 +178,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
           <button
             type="button"
             onClick={() => handleDownloadAndInstallNative(false)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>
@@ -193,7 +191,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
           <button
             type="button"
             onClick={() => handleDownloadAndInstallNative(true)}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
           >
             <Download className="w-4 h-4 shrink-0" />
             <span>Abrir instalador do Android</span>
@@ -203,7 +201,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
             type="button"
             disabled={checkState.status === 'checking' || checkState.status === 'downloading'}
             onClick={handleCheckNativeUpdate}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition whitespace-nowrap"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-60 text-white font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
           >
             <RefreshCw
               className={`w-4 h-4 shrink-0 ${
@@ -224,7 +222,7 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
       </div>
 
       {!localInfo.isNative && (
-        <p className="text-[11px] text-slate-400 leading-relaxed">
+        <p className="text-xs text-slate-400 leading-relaxed">
           Baixa sempre o instalador Android mais recente (<strong className="text-slate-200">NutriFlow-Android.apk</strong>) sem precisar abrir o GitHub. Ao concluir o download, toque no arquivo e confirme a instalação ou atualização no Android.
         </p>
       )}

@@ -11,10 +11,10 @@
   --color-slate-800: #262a35;
   --color-slate-700: #363c4b;
   --color-slate-600: #51596d;
-  --color-slate-500: #768096;
-  --color-slate-400: #a0a9bd;
-  --color-slate-300: #cbd2e0;
-  --color-slate-200: #e5e9f2;
+  --color-slate-500: #939eb5;
+  --color-slate-400: #b8c2d6;
+  --color-slate-300: #d5dce9;
+  --color-slate-200: #e9edf5;
   --color-slate-100: #f4f6fb;
 
   /* Acento principal: Índigo / Roxo Atlético */
@@ -48,8 +48,24 @@
   body {
     padding-bottom: 0;
   }
+
+  :is(button, a, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid #a796ff;
+    outline-offset: 2px;
+  }
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

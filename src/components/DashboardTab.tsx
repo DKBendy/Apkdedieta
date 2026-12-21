@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeftRight,
-  Award,
   Bell,
   BellRing,
   Bookmark,
@@ -9,21 +9,25 @@ import {
   Calculator,
   Camera,
   Check,
-  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Clock,
+  Cloud,
   Copy,
   Droplets,
   Flame,
   Lightbulb,
-  ListChecks,
+  MoreHorizontal,
   Pencil,
   Pill,
   PlusCircle,
+  RefreshCw,
   RotateCcw,
   Search,
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Undo2,
   Utensils,
   X,
 } from 'lucide-react';
@@ -45,10 +49,12 @@ import type {
 } from '../types/nutriflow';
 import {
   computeActiveStreaks,
+  computeSimpleRemainingFoodSuggestions,
   formatDateBR,
   getCurrentTimeHHMM,
+  getDeduplicatedPortionChips,
+  getDefaultMealByLocalHour,
   getFoodCatalogCategory,
-  getHouseholdMeasures,
   getTodayISO,
   normalizeSearchText,
 } from '../utils/calculations';
@@ -77,6 +83,7 @@ import {
 } from './FoodModals';
 import { WorkoutModal, WorkoutSummaryQuickButton } from './WorkoutFastingModals';
 import { ThemedSelect } from './ThemedPickers';
+import type { CloudSyncStatus } from './ProfileTab';
 
 interface DashboardTabProps {
   selectedDate: string;
@@ -91,7 +98,15 @@ interface DashboardTabProps {
   favoriteMeals: FavoriteMeal[];
   waterPresets: WaterPreset[];
   supplements: SupplementItem[];
+  supplementTakenTimes?: Record<string, string>;
+  lastWaterAddedMl?: number;
   workoutCalorieCredit: boolean;
+  cloudConnected?: boolean;
+  cloudSyncStatus?: CloudSyncStatus;
+  cloudSyncError?: string | null;
+  cloudLastSyncedLabel?: string;
+  cloudHydrating?: boolean;
+  onForceCloudSync?: () => void;
   pendingFoodSelection?: { foodId: string; qty: number; nonce: number } | null;
   onPendingFoodSelectionConsumed?: () => void;
   pendingShortcutAction?: { type: 'workout'; nonce: number } | null;
@@ -102,6 +117,7 @@ interface DashboardTabProps {
   onUpdateCustomFood: (item: FoodCatalogItem) => void;
   onDeleteCustomFood: (foodId: string) => void;
   onAddWater: (ml: number) => void;
+  onUndoLastWater?: () => void;
   onResetWater: () => void;
   onUpdateWaterPresets: (next: WaterPreset[]) => void;
   onAddSupplement: (item: Omit<SupplementItem, 'id'>) => void;
@@ -151,7 +167,15 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   favoriteMeals,
   waterPresets,
   supplements,
+  supplementTakenTimes = {},
+  lastWaterAddedMl = 0,
   workoutCalorieCredit,
+  cloudConnected = false,
+  cloudSyncStatus = 'local',
+  cloudSyncError,
+  cloudLastSyncedLabel,
+  cloudHydrating = false,
+  onForceCloudSync,
   pendingFoodSelection,
   onPendingFoodSelectionConsumed,
   pendingShortcutAction,
@@ -162,6 +186,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onUpdateCustomFood,
   onDeleteCustomFood,
   onAddWater,
+  onUndoLastWater,
   onResetWater,
   onUpdateWaterPresets,
   onAddSupplement,
@@ -213,12 +238,42 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   }, []);
   const activeTodayISO = todayISOProp || getTodayISO();
   const [customWater, setCustomWater] = useState('');
-  const [mealCategory, setMealCategory] = useState<MealCategory>('Café da Manhã');
+  const mealManuallyEditedRef = useRef(false);
+  const prevTodayMealRef = useRef(activeTodayISO);
+  const [mealCategory, setMealCategory] = useState<MealCategory>(() => getDefaultMealByLocalHour());
   const [foodTime, setFoodTime] = useState<string>(() => getCurrentTimeHHMM());
+  const [showSimpleSuggestions, setShowSimpleSuggestions] = useState(false);
+  const [foodsOverflowOpen, setFoodsOverflowOpen] = useState(false);
+  const foodsOverflowRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setFoodTime(getCurrentTimeHHMM());
+    if (prevTodayMealRef.current !== activeTodayISO) {
+      prevTodayMealRef.current = activeTodayISO;
+      mealManuallyEditedRef.current = false;
+    }
+    if (!mealManuallyEditedRef.current) {
+      setMealCategory(getDefaultMealByLocalHour());
+    }
   }, [selectedDate, activeTodayISO]);
+
+  useEffect(() => {
+    if (!foodsOverflowOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (foodsOverflowRef.current && !foodsOverflowRef.current.contains(e.target as Node)) {
+        setFoodsOverflowOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFoodsOverflowOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [foodsOverflowOpen]);
   const [loggerMode, setLoggerMode] = useState<'catalog' | 'smart' | 'online' | 'manual'>('catalog');
   const [loggerHighlighted, setLoggerHighlighted] = useState(false);
   const foodLoggerRef = useRef<HTMLDivElement | null>(null);
@@ -407,13 +462,20 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
   const waterRem = Math.max(0, targets.waterTarget - water);
 
-  const calGoalHit =
-    totals.kcal > 0 &&
-    totals.kcal >= effectiveCalorieTarget * 0.9 &&
-    totals.kcal <= effectiveCalorieTarget * 1.1;
-  const protGoalHit = targets.proteinGrams > 0 && totals.prot >= targets.proteinGrams;
-  const waterGoalHit = targets.waterTarget > 0 && water >= targets.waterTarget;
-  const completedGoalsCount = [calGoalHit, protGoalHit, waterGoalHit].filter(Boolean).length;
+  const simpleSuggestions = useMemo(
+    () =>
+      computeSimpleRemainingFoodSuggestions({
+        remKcal: calDiff,
+        remProt: targets.proteinGrams - totals.prot,
+        remCarb: targets.carbGrams - totals.carb,
+      }),
+    [calDiff, targets.proteinGrams, totals.prot, targets.carbGrams, totals.carb],
+  );
+
+  const portionChips = useMemo(
+    () => getDeduplicatedPortionChips(activeTemplate),
+    [activeTemplate],
+  );
 
   const streaks = useMemo(
     () => computeActiveStreaks(days, targets.waterTarget, activeTodayISO),
@@ -739,56 +801,77 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         : '3. Quantidade (gramas)';
 
   return (
-    <section className="space-y-6">
-      {/* Faixa de Sequência Ativa + Ações Rápidas (Receitas & Lista de Compras) */}
-      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 sm:gap-5">
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`p-2 rounded-2xl border ${
-                streaks.mealCurrentStreak > 0
-                  ? 'bg-orange-500/15 border-orange-500/35 text-orange-400'
-                  : 'bg-slate-950 border-slate-800 text-slate-500'
-              }`}
-            >
-              <Flame className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-extrabold text-white tabular-nums">
-                  {streaks.mealCurrentStreak > 0
-                    ? `${streaks.mealCurrentStreak} ${streaks.mealCurrentStreak === 1 ? 'dia seguido' : 'dias seguidos'}`
-                    : 'Comece sua sequência hoje'}
-                </span>
-                {streaks.mealBestStreak >= 2 && (
-                  <span className="text-[10px] font-bold bg-slate-950 text-slate-300 border border-slate-800 px-2 py-0.5 rounded-lg tabular-nums">
-                    Recorde: {streaks.mealBestStreak}d
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] text-slate-400">
-                {streaks.mealTodayLogged
-                  ? 'Hoje garantido · continua contando no seu histórico'
-                  : 'Registre 1 refeição hoje para somar mais 1 dia'}
-              </p>
-            </div>
+    <section className="space-y-5 sm:space-y-6">
+      {/* Indicador discreto e não bloqueante de sincronização na nuvem */}
+      {(cloudConnected || cloudSyncStatus === 'error' || cloudHydrating) && (
+        <div
+          className={`rounded-2xl px-4 py-2.5 border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            cloudSyncStatus === 'error'
+              ? 'bg-amber-950/35 border-amber-500/40 text-amber-200'
+              : 'bg-slate-900/90 border-slate-800 text-slate-300'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {cloudSyncStatus === 'error' ? (
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+            ) : cloudHydrating || cloudSyncStatus === 'connecting' || cloudSyncStatus === 'syncing' ? (
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-400 animate-spin shrink-0" />
+            ) : (
+              <Cloud className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            )}
+            <span className="truncate font-medium">
+              {cloudHydrating || cloudSyncStatus === 'connecting'
+                ? 'Carregando dados salvos da sua conta Google…'
+                : cloudSyncStatus === 'syncing'
+                  ? 'Sincronizando alterações na nuvem…'
+                  : cloudSyncStatus === 'error'
+                    ? cloudSyncError || 'Sincronização pendente — seus dados locais estão protegidos.'
+                    : cloudLastSyncedLabel
+                      ? `Sincronizado na nuvem · ${cloudLastSyncedLabel}`
+                      : 'Sincronizado na nuvem'}
+            </span>
           </div>
+          {cloudSyncStatus === 'error' && onForceCloudSync && (
+            <button
+              type="button"
+              onClick={onForceCloudSync}
+              className="inline-flex items-center gap-1.5 font-bold text-amber-200 hover:text-white bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 px-3 min-h-[36px] rounded-xl transition shrink-0"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Tentar de novo</span>
+            </button>
+          )}
+        </div>
+      )}
 
-          <div className="hidden sm:block h-8 w-px bg-slate-800" />
-
-          <div className="flex items-center gap-2 text-xs">
-            <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
-            <span className="text-slate-300 font-semibold tabular-nums">
-              Água na meta:{' '}
-              <strong className="text-sky-300">
-                {streaks.waterCurrentStreak}{' '}
-                {streaks.waterCurrentStreak === 1 ? 'dia seguido' : 'dias seguidos'}
-              </strong>
+      {/* Faixa compacta de sequência em 1 linha + botão de treino */}
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl px-4 py-3 sm:px-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs min-w-0">
+          <div className="flex items-center gap-2 font-bold text-white tabular-nums">
+            <Flame
+              className={`w-4 h-4 shrink-0 ${
+                streaks.mealCurrentStreak > 0 ? 'text-orange-400' : 'text-slate-500'
+              }`}
+            />
+            <span>
+              {streaks.mealCurrentStreak > 0
+                ? `${streaks.mealCurrentStreak} ${streaks.mealCurrentStreak === 1 ? 'dia seguido' : 'dias seguidos'}`
+                : 'Comece sua sequência hoje'}
+            </span>
+            {streaks.mealBestStreak >= 2 && (
+              <span className="text-slate-400 font-semibold">· Recorde {streaks.mealBestStreak}d</span>
+            )}
+          </div>
+          <span className="text-slate-700 hidden sm:inline" aria-hidden="true">•</span>
+          <div className="flex items-center gap-1.5 text-slate-300 font-semibold tabular-nums">
+            <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" />
+            <span>
+              Água: <strong className="text-sky-300">{streaks.waterCurrentStreak}d</strong>
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+        <div className="shrink-0">
           <WorkoutSummaryQuickButton
             workoutsCount={dayWorkouts.length}
             burnedKcal={burnedKcal}
@@ -802,7 +885,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800 flex flex-col justify-between">
+        <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 flex flex-col justify-between">
           <div>
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
               <div>
@@ -811,259 +894,212 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <span>Balanço Calórico Diário</span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  {targets.goalCfg.label} · {targets.isManualMacros ? 'Metas manuais ativas' : 'Cálculo automático com base na TMB'}
+                  {targets.goalCfg.label} · {targets.isManualMacros ? 'Metas manuais ativas' : 'Meta automática'}
                 </p>
               </div>
               {burnedKcal > 0 && (
                 <button
                   type="button"
                   onClick={() => setWorkoutModalOpen(true)}
-                  className="text-[11px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-2.5 py-1 rounded-xl transition tabular-nums"
+                  className="text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3 min-h-[36px] rounded-xl transition tabular-nums"
                 >
                   {workoutCalorieCredit ? `+${burnedKcal} kcal treino ativo` : `Treino: -${burnedKcal} kcal`}
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-3 my-4 text-center">
-              <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3">
-                <span className="text-xs text-slate-400 block font-medium">Meta Diária</span>
-                <span className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
-                  {effectiveCalorieTarget}
-                </span>
-                <span className="text-[11px] text-slate-500 block">
-                  {burnedKcal > 0 && workoutCalorieCredit
-                    ? `kcal (${targets.targetCalories}+${burnedKcal})`
-                    : 'kcal'}
-                </span>
+            {cloudHydrating ? (
+              <div className="space-y-4 my-4 animate-pulse" aria-label="Carregando totais do dia">
+                <div className="h-24 bg-slate-950/80 border border-slate-800 rounded-2xl p-4 flex flex-col justify-center gap-2">
+                  <div className="h-3 w-28 bg-slate-800 rounded" />
+                  <div className="h-8 w-40 bg-slate-800 rounded" />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="h-16 bg-slate-950/70 border border-slate-800 rounded-2xl" />
+                  <div className="h-16 bg-slate-950/70 border border-slate-800 rounded-2xl" />
+                </div>
               </div>
-              <div className="bg-emerald-500/10 rounded-2xl p-3 border border-emerald-500/25">
-                <span className="text-xs text-emerald-400 block font-medium">Consumidas</span>
-                <span className="text-xl sm:text-2xl font-extrabold text-emerald-400 tabular-nums">
-                  {totals.kcal}
-                </span>
-                <span className="text-[11px] text-emerald-500 block">kcal</span>
-              </div>
-              <div
-                className={`rounded-2xl p-3 border ${
-                  calDiff >= 0
-                    ? 'bg-slate-950/70 border-slate-800'
-                    : 'bg-amber-500/10 border-amber-500/30'
-                }`}
-              >
-                <span className="text-xs text-slate-400 block font-medium">
-                  {calDiff >= 0 ? 'Restantes' : 'Excedente'}
-                </span>
-                <span className="text-xl sm:text-2xl font-extrabold text-white tabular-nums">
-                  {Math.abs(calDiff)}
-                </span>
-                <span className="text-[11px] text-slate-500 block">kcal</span>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex justify-between text-xs font-semibold">
-                <span className="text-slate-400">Progresso da meta</span>
-                <span className="text-emerald-400 tabular-nums">{calPct}%</span>
-              </div>
-              <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
-                <div
-                  className="h-full bg-emerald-500 rounded-full transition-all duration-300"
-                  style={{ width: `${calPct}%` }}
-                />
-              </div>
-            </div>
-
-            {/* Destaque de Metas Batidas no Dia */}
-            <div
-              className={`mt-4 rounded-2xl p-3 border transition ${
-                completedGoalsCount === 3
-                  ? 'bg-emerald-500/15 border-emerald-400/45'
-                  : completedGoalsCount > 0
-                    ? 'bg-slate-950/75 border-emerald-500/25'
-                    : 'bg-slate-950/50 border-slate-800/80'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
-                  <Award
-                    className={`w-3.5 h-3.5 ${
-                      completedGoalsCount === 3
-                        ? 'text-amber-300'
-                        : completedGoalsCount > 0
-                          ? 'text-emerald-400'
-                          : 'text-slate-500'
-                    }`}
-                  />
-                  {completedGoalsCount === 3
-                    ? 'Dia perfeito! Todas as metas de hoje batidas'
-                    : completedGoalsCount > 0
-                      ? `Metas de hoje concluídas (${completedGoalsCount}/3)`
-                      : 'Conquistas de hoje (0/3)'}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5">
-                {[
-                  { label: 'Calorias na faixa', done: calGoalHit },
-                  { label: 'Proteína batida', done: protGoalHit },
-                  { label: 'Água 100%', done: waterGoalHit },
-                ].map((goalItem) => (
+            ) : (
+              <>
+                <div className="space-y-3 my-4">
                   <div
-                    key={goalItem.label}
-                    className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 border text-[10px] font-semibold transition ${
-                      goalItem.done
-                        ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                        : 'bg-slate-900/60 border-slate-800 text-slate-500'
+                    className={`rounded-2xl p-4 sm:p-5 border flex flex-wrap items-center justify-between gap-3 ${
+                      calDiff >= 0
+                        ? 'bg-slate-950/85 border-emerald-500/35'
+                        : 'bg-amber-500/10 border-amber-500/40'
                     }`}
                   >
-                    <CheckCircle2
-                      className={`w-3 h-3 shrink-0 ${
-                        goalItem.done ? 'text-emerald-400' : 'text-slate-600'
-                      }`}
-                    />
-                    <span className="truncate">{goalItem.label}</span>
+                    <div>
+                      <span className="text-xs font-semibold text-slate-300 block">
+                        {calDiff >= 0 ? 'Restantes hoje' : 'Excedente hoje'}
+                      </span>
+                      <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
+                        <span
+                          className={`text-3xl sm:text-4xl font-black tracking-tight ${
+                            calDiff >= 0 ? 'text-white' : 'text-amber-300'
+                          }`}
+                        >
+                          {Math.abs(calDiff)}
+                        </span>
+                        <span className="text-sm font-bold text-slate-400">kcal</span>
+                      </div>
+                    </div>
+                    <div className="text-right tabular-nums">
+                      <span className="text-xs font-bold text-emerald-400 block">{calPct}% da meta</span>
+                      <span className="text-[11px] text-slate-400 block mt-0.5">
+                        {burnedKcal > 0 && workoutCalorieCredit
+                          ? `${targets.targetCalories} + ${burnedKcal} treino`
+                          : 'Meta diária'}
+                      </span>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="bg-emerald-500/10 rounded-2xl p-3 border border-emerald-500/25 flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-emerald-300 font-semibold">Consumidas</span>
+                      <span className="text-lg font-extrabold text-emerald-300 tabular-nums">
+                        {totals.kcal} <span className="text-xs font-semibold">kcal</span>
+                      </span>
+                    </div>
+                    <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3 flex items-baseline justify-between gap-2">
+                      <span className="text-xs text-slate-400 font-semibold">Meta</span>
+                      <span className="text-lg font-extrabold text-white tabular-nums">
+                        {effectiveCalorieTarget} <span className="text-xs font-semibold text-slate-400">kcal</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold">
+                    <span className="text-slate-400">Progresso calórico</span>
+                    <span className="text-emerald-400 tabular-nums">{calPct}%</span>
+                  </div>
+                  <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                      style={{ width: `${calPct}%` }}
+                    />
+                  </div>
+                </div>
+              </>
+            )}
           </div>
 
-          <div className="mt-6 pt-5 border-t border-slate-800">
+          <div className="mt-5 pt-5 border-t border-slate-800">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <span className="text-xs font-bold text-slate-300">Macros Consumidos / Meta</span>
-              <span className="text-xs font-medium text-slate-400 tabular-nums">
-                TMB: {targets.tmb} kcal · GET: {targets.tdee} kcal
+              <span className="text-xs font-bold text-slate-200">Macros Consumidos / Meta</span>
+              <span className="text-[11px] text-slate-500 tabular-nums">
+                TMB {targets.tmb} · GET {targets.tdee} kcal
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              {[
-                {
-                  label: 'Proteínas',
-                  val: totals.prot,
-                  target: targets.proteinGrams,
-                  wrapCls: 'bg-slate-950/75 border-slate-800',
-                  valTextCls: 'text-rose-400',
-                  barCls: 'bg-rose-400',
-                },
-                {
-                  label: 'Carboidratos',
-                  val: totals.carb,
-                  target: targets.carbGrams,
-                  wrapCls: 'bg-slate-950/75 border-slate-800',
-                  valTextCls: 'text-amber-400',
-                  barCls: 'bg-amber-400',
-                },
-                {
-                  label: 'Gorduras',
-                  val: totals.fat,
-                  target: targets.fatGrams,
-                  wrapCls: 'bg-slate-950/75 border-slate-800',
-                  valTextCls: 'text-teal-400',
-                  barCls: 'bg-teal-400',
-                },
-              ].map((m) => {
-                const safeTarget = Math.max(1, m.target);
-                const pct = Math.min(100, Math.round((m.val / safeTarget) * 100));
-                const diff = Math.round((m.target - m.val) * 10) / 10;
-                const statusText =
-                  diff > 0
-                    ? `Faltam ${diff}g`
-                    : diff === 0
-                      ? 'Meta atingida!'
-                      : `+${Math.abs(diff)}g acima`;
-                return (
-                  <div key={m.label} className={`border p-3 rounded-2xl space-y-1.5 ${m.wrapCls}`}>
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-[11px] font-medium text-slate-300">{m.label}</p>
-                      <span className="text-[10px] font-bold text-slate-400 tabular-nums">{pct}%</span>
+
+            {cloudHydrating ? (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 animate-pulse">
+                {[0, 1, 2].map((idx) => (
+                  <div key={idx} className="h-20 bg-slate-950/75 border border-slate-800 rounded-2xl" />
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  {
+                    label: 'Proteínas',
+                    val: totals.prot,
+                    target: targets.proteinGrams,
+                    wrapCls: 'bg-slate-950/75 border-slate-800',
+                    valTextCls: 'text-rose-400',
+                    barCls: 'bg-rose-400',
+                  },
+                  {
+                    label: 'Carboidratos',
+                    val: totals.carb,
+                    target: targets.carbGrams,
+                    wrapCls: 'bg-slate-950/75 border-slate-800',
+                    valTextCls: 'text-amber-400',
+                    barCls: 'bg-amber-400',
+                  },
+                  {
+                    label: 'Gorduras',
+                    val: totals.fat,
+                    target: targets.fatGrams,
+                    wrapCls: 'bg-slate-950/75 border-slate-800',
+                    valTextCls: 'text-teal-400',
+                    barCls: 'bg-teal-400',
+                  },
+                ].map((m) => {
+                  const safeTarget = Math.max(1, m.target);
+                  const pct = Math.min(100, Math.round((m.val / safeTarget) * 100));
+                  const diff = Math.round((m.target - m.val) * 10) / 10;
+                  const statusText =
+                    diff > 0
+                      ? `Faltam ${diff}g`
+                      : diff === 0
+                        ? 'Meta atingida!'
+                        : `+${Math.abs(diff)}g acima`;
+                  return (
+                    <div key={m.label} className={`border p-3 rounded-2xl space-y-1.5 ${m.wrapCls}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <p className="text-xs font-medium text-slate-300">{m.label}</p>
+                        <span className="text-[11px] font-bold text-slate-400 tabular-nums">{pct}%</span>
+                      </div>
+                      <p className="text-sm font-bold text-white tabular-nums truncate">
+                        <span className={m.valTextCls}>{m.val}</span>/{m.target}g
+                      </p>
+                      <div className="w-full h-1.5 bg-slate-950/80 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-all duration-300 ${m.barCls}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <p className="text-[11px] text-slate-400 tabular-nums">{statusText}</p>
                     </div>
-                    <p className="text-xs sm:text-sm font-bold text-white tabular-nums truncate">
-                      <span className={m.valTextCls}>{m.val}</span>/{m.target}g
-                    </p>
-                    <div className="w-full h-1.5 bg-slate-950/80 rounded-full overflow-hidden">
-                      <div
-                        className={`h-full rounded-full transition-all duration-300 ${m.barCls}`}
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <p className="text-[10px] text-slate-400 tabular-nums">{statusText}</p>
-                  </div>
-                );
-              })}
-            </div>
+                  );
+                })}
+              </div>
+            )}
 
-            {(() => {
-              const protRem = Math.round((targets.proteinGrams - totals.prot) * 10) / 10;
-              const carbRem = Math.round((targets.carbGrams - totals.carb) * 10) / 10;
-              const suggestions: string[] = [];
-
-              if (protRem >= 6) {
-                const chickenG = Math.max(30, Math.round(((protRem / 32) * 100) / 10) * 10);
-                const eggs = Math.max(1, Math.round(protRem / 6.3));
-                const meatG = Math.max(30, Math.round(((protRem / 26.5) * 100) / 10) * 10);
-                suggestions.push(
-                  `Faltam ${protRem}g de proteína ≈ ${chickenG}g de frango, ${meatG}g de carne ou ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'}`,
-                );
-              }
-
-              if (carbRem >= 15 && calDiff > 60) {
-                const riceG = Math.max(40, Math.round(((carbRem / 28) * 100) / 10) * 10);
-                const riceSpoons = Math.max(1, Math.round(riceG / 25));
-                const bananas = Math.max(1, Math.round(carbRem / 17));
-                suggestions.push(
-                  `Faltam ${carbRem}g de carbo ≈ ${riceSpoons} col. sopa de arroz (${riceG}g) ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
-                );
-              }
-
-              if (suggestions.length === 0 && calDiff >= 120) {
-                const eggSandwiches = Math.max(1, Math.round(calDiff / 245));
-                suggestions.push(
-                  `Ainda cabem ${calDiff} kcal hoje ≈ ${
-                    calDiff <= 220
-                      ? '1 pão com manteiga ou 1 banana com aveia'
-                      : `${eggSandwiches} ${eggSandwiches === 1 ? 'pão com ovo' : 'pães com ovo'} (~${eggSandwiches * 245} kcal)`
-                  }`,
-                );
-              }
-
-              if (suggestions.length === 0 && calDiff < -120) {
-                suggestions.push(
-                  `Você passou ${Math.abs(calDiff)} kcal da meta; priorize água e saladas leves até o fim do dia.`,
-                );
-              }
-
-              if (suggestions.length === 0) return null;
-
-              return (
-                <div className="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5">
-                      <Lightbulb className="w-3.5 h-3.5" />
-                      O que falta hoje em comida simples
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setSmartSuggestionsOpen(true)}
-                      className="inline-flex items-center gap-1 text-[11px] font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-2.5 py-1 rounded-lg transition whitespace-nowrap"
-                    >
-                      <Sparkles className="w-3 h-3" /> Completar minha meta
-                    </button>
-                  </div>
-                  <div className="space-y-0.5">
-                    {suggestions.map((line, i) => (
-                      <p key={i} className="text-[11px] text-slate-300 leading-snug tabular-nums">
+            {simpleSuggestions.length > 0 && !cloudHydrating && (
+              <div className="mt-3 bg-slate-950/75 border border-slate-800 rounded-2xl p-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowSimpleSuggestions((v) => !v)}
+                    aria-expanded={showSimpleSuggestions}
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 min-h-[36px] rounded-lg transition"
+                  >
+                    <Lightbulb className="w-3.5 h-3.5 shrink-0" />
+                    <span>{showSimpleSuggestions ? 'Ocultar sugestões' : 'Ver sugestões em comida simples'}</span>
+                    {showSimpleSuggestions ? (
+                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSmartSuggestionsOpen(true)}
+                    className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-3 min-h-[36px] rounded-xl transition whitespace-nowrap"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> Completar meta
+                  </button>
+                </div>
+                {showSimpleSuggestions && (
+                  <div className="space-y-1 pt-1 border-t border-slate-800/80">
+                    {simpleSuggestions.map((line, i) => (
+                      <p key={i} className="text-xs text-slate-300 leading-snug tabular-nums">
                         • {line}
                       </p>
                     ))}
                   </div>
-                </div>
-              );
-            })()}
+                )}
+              </div>
+            )}
           </div>
         </div>
 
         <div className="lg:col-span-5 flex flex-col gap-6">
-          <div className="bg-slate-900 border border-slate-800 text-white rounded-3xl p-6 flex flex-col justify-between">
+          <div className="bg-slate-900 border border-slate-800 text-white rounded-3xl p-5 sm:p-6 flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold flex items-center gap-2">
@@ -1073,7 +1109,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setWaterReminderOpen(true)}
-                  className={`inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1.5 min-h-[36px] rounded-xl border transition whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 min-h-[40px] rounded-xl border transition whitespace-nowrap ${
                     reminder.enabled
                       ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
                       : 'bg-slate-950 border-slate-800 text-slate-300 hover:bg-slate-800'
@@ -1084,46 +1120,68 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </button>
               </div>
 
-              <div className="my-4 flex items-end justify-between gap-2">
-                <div>
-                  <div className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                      {water}
-                    </span>
-                    <span className="text-sky-400 text-sm font-semibold">/ {targets.waterTarget} ml</span>
-                  </div>
-                  <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                    {waterRem > 0
-                      ? `Faltam ${waterRem} ml para sua meta (${waterPct}%)`
-                      : `Meta diária de ${targets.waterTarget} ml concluída!`}
-                  </p>
+              {cloudHydrating ? (
+                <div className="my-4 space-y-2 animate-pulse">
+                  <div className="h-9 w-36 bg-slate-800 rounded-lg" />
+                  <div className="h-3 w-48 bg-slate-800 rounded" />
                 </div>
-                <button
-                  type="button"
-                  onClick={onResetWater}
-                  title="Zerar água de hoje"
-                  aria-label="Zerar água de hoje"
-                  className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-xl transition text-slate-400 hover:text-sky-300"
-                >
-                  <RotateCcw className="w-4 h-4" />
-                </button>
-              </div>
+              ) : (
+                <div className="my-4 flex items-end justify-between gap-2">
+                  <div>
+                    <div className="flex items-baseline gap-1.5 tabular-nums">
+                      <span className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+                        {water}
+                      </span>
+                      <span className="text-sky-400 text-sm font-semibold">/ {targets.waterTarget} ml</span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1 tabular-nums">
+                      {waterRem > 0
+                        ? `Faltam ${waterRem} ml para sua meta (${waterPct}%)`
+                        : `Meta diária de ${targets.waterTarget} ml concluída!`}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {lastWaterAddedMl > 0 && water > 0 && onUndoLastWater && (
+                      <button
+                        type="button"
+                        onClick={onUndoLastWater}
+                        title={`Desfazer último (+${lastWaterAddedMl} ml)`}
+                        aria-label={`Desfazer último acréscimo de ${lastWaterAddedMl} ml`}
+                        className="min-h-[44px] px-2.5 inline-flex items-center gap-1 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl transition text-xs font-bold text-sky-300"
+                      >
+                        <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                        <span className="tabular-nums">Desfazer</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={onResetWater}
+                      disabled={water === 0}
+                      title="Zerar água de hoje"
+                      aria-label="Zerar água de hoje"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 rounded-xl transition text-slate-400 hover:text-rose-300"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 mb-5 border border-slate-800">
                 <div
                   className="h-full bg-sky-400 rounded-full transition-all duration-300"
-                  style={{ width: `${waterPct}%` }}
+                  style={{ width: `${cloudHydrating ? 0 : waterPct}%` }}
                 />
               </div>
 
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[11px] font-semibold text-slate-400">Atalhos rápidos</span>
+                <span className="text-xs font-semibold text-slate-400">Atalhos rápidos</span>
                 <button
                   type="button"
                   onClick={() => setWaterPresetsOpen(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-400 hover:text-sky-300 px-2 py-1 rounded-lg hover:bg-sky-500/10 transition"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-sky-400 hover:text-sky-300 px-2.5 min-h-[36px] rounded-lg hover:bg-sky-500/10 transition"
                 >
-                  <SlidersHorizontal className="w-3 h-3" /> Ajustar copos
+                  <SlidersHorizontal className="w-3.5 h-3.5" /> Ajustar copos
                 </button>
               </div>
               <div className="grid grid-cols-3 gap-2 mb-3">
@@ -1135,7 +1193,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     className="bg-slate-950/80 hover:bg-sky-500/15 active:scale-95 border border-sky-500/25 rounded-2xl py-2.5 px-2 min-h-[48px] flex flex-col items-center justify-center transition"
                   >
                     <span className="text-xs font-bold text-white tabular-nums">+{btn.ml} ml</span>
-                    <span className="text-[10px] text-sky-400 truncate max-w-full">{btn.label}</span>
+                    <span className="text-[11px] text-sky-400 truncate max-w-full">{btn.label}</span>
                   </button>
                 ))}
               </div>
@@ -1145,6 +1203,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   type="number"
                   min={10}
                   max={3000}
+                  aria-label="Quantidade personalizada de água em ml"
                   placeholder="Outro valor (ml)..."
                   value={customWater}
                   onChange={(e) => setCustomWater(e.target.value)}
@@ -1165,7 +1224,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             const takenSet = new Set(dayData.takenSupplements || []);
             const takenCount = supplements.filter((s) => takenSet.has(s.id)).length;
             return (
-              <div className="bg-slate-900 rounded-3xl p-5 border border-slate-800 space-y-3 flex-1 flex flex-col justify-between">
+              <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-3 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <div>
@@ -1173,7 +1232,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <Pill className="w-4 h-4 text-amber-400" />
                         <span>Suplementos & Vitaminas</span>
                       </h2>
-                      <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                      <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
                         {supplements.length === 0
                           ? 'Creatina, vitaminas ou remédios diários'
                           : `${takenCount} de ${supplements.length} tomados em ${formatDateBR(selectedDate)}`}
@@ -1182,56 +1241,60 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <button
                       type="button"
                       onClick={() => setSupplementsModalOpen(true)}
-                      className="text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-1.5 min-h-[36px] rounded-xl transition whitespace-nowrap shrink-0"
+                      className="text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 min-h-[44px] rounded-xl transition whitespace-nowrap shrink-0"
                     >
                       {supplements.length === 0 ? 'Configurar' : 'Gerenciar'}
                     </button>
                   </div>
 
                   {supplements.length > 0 && (
-                    <div className="mt-3 space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
+                    <div className="mt-3 space-y-2 max-h-56 overflow-y-auto pr-0.5">
                       {supplements.map((sup) => {
                         const taken = takenSet.has(sup.id);
+                        const takenTime = supplementTakenTimes[sup.id];
                         return (
                           <button
                             key={sup.id}
                             type="button"
+                            aria-pressed={taken}
                             onClick={() => onToggleSupplementTaken(sup.id)}
-                            className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 min-h-[44px] rounded-xl border text-left transition ${
+                            className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 min-h-[50px] rounded-2xl border text-left transition ${
                               taken
-                                ? 'bg-emerald-500/15 border-emerald-500/40'
-                                : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'
+                                ? 'bg-emerald-500/20 border-emerald-400/60 shadow-sm shadow-emerald-500/10'
+                                : 'bg-slate-950/80 border-slate-700/80 hover:border-slate-600'
                             }`}
                           >
-                            <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="flex items-center gap-3 min-w-0">
                               <span
-                                className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition ${
+                                className={`w-6 h-6 rounded-lg border flex items-center justify-center shrink-0 transition ${
                                   taken
-                                    ? 'bg-emerald-500 border-emerald-400 text-white'
-                                    : 'bg-slate-900 border-slate-700 text-transparent'
+                                    ? 'bg-emerald-500 border-emerald-300 text-white'
+                                    : 'bg-slate-900 border-slate-600 text-transparent'
                                 }`}
                               >
-                                <Check className="w-3.5 h-3.5" />
+                                <Check className="w-4 h-4 stroke-[2.75]" />
                               </span>
                               <div className="min-w-0">
                                 <p
-                                  className={`text-xs font-bold truncate ${
-                                    taken ? 'text-emerald-200 line-through' : 'text-white'
+                                  className={`text-xs font-extrabold truncate ${
+                                    taken ? 'text-white' : 'text-slate-100'
                                   }`}
                                 >
                                   {sup.name}
                                 </p>
-                                <p className="text-[10px] text-slate-400 truncate">
+                                <p className="text-[11px] text-slate-300 truncate tabular-nums">
                                   {sup.dose}{sup.timeHint ? ` · ${sup.timeHint}` : ''}
                                 </p>
                               </div>
                             </div>
                             <span
-                              className={`text-[10px] font-bold shrink-0 ${
-                                taken ? 'text-emerald-400' : 'text-slate-500'
+                              className={`text-[11px] font-extrabold px-2.5 py-1 rounded-lg border shrink-0 tabular-nums ${
+                                taken
+                                  ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-200'
+                                  : 'bg-slate-900 border-slate-700 text-slate-300'
                               }`}
                             >
-                              {taken ? 'Tomado' : 'Marcar'}
+                              {taken ? (takenTime ? `Tomado · ${takenTime}` : 'Tomado') : 'Marcar'}
                             </span>
                           </button>
                         );
@@ -1248,7 +1311,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div
           ref={foodLoggerRef}
-          className={`lg:col-span-5 bg-slate-900 rounded-3xl p-6 border transition-all duration-300 scroll-mt-20 ${
+          className={`lg:col-span-5 bg-slate-900 rounded-3xl p-5 sm:p-6 border transition-all duration-300 scroll-mt-20 ${
             loggerHighlighted
               ? 'border-emerald-400/70 ring-2 ring-emerald-500/35'
               : 'border-slate-800'
@@ -1259,24 +1322,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <Calculator className="w-5 h-5 text-emerald-400" />
               <span>Registrar Alimento</span>
             </h3>
-            <div className="flex items-center gap-1.5">
-              {customFoods.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setCustomFoodsOpen(true)}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-1.5 min-h-[34px] rounded-xl transition whitespace-nowrap"
-                >
-                  <ListChecks className="w-3.5 h-3.5" /> Salvos ({customFoods.length})
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setCompareModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-[11px] font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-2.5 py-1.5 min-h-[34px] rounded-xl transition whitespace-nowrap"
-              >
-                <ArrowLeftRight className="w-3.5 h-3.5" /> Comparar 2
-              </button>
-            </div>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {formatDateBR(selectedDate)}
+            </span>
           </div>
 
           <form onSubmit={handleAddFoodSubmit} className="space-y-4">
@@ -1287,7 +1335,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   title="Qual refeição?"
                   ariaLabel="Qual refeição?"
                   value={mealCategory}
-                  onChange={(val) => setMealCategory(val as MealCategory)}
+                  onChange={(val) => {
+                    mealManuallyEditedRef.current = true;
+                    setMealCategory(val as MealCategory);
+                  }}
                   options={MEAL_CATEGORIES.map((m) => ({
                     value: m.value,
                     label: m.label,
@@ -1658,26 +1709,48 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               )}
 
               {loggerMode === 'catalog' && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex flex-wrap gap-1.5">
                     {CATEGORY_FILTERS.map((cat) => {
                       const active = categoryFilter === cat.id;
+                      const label =
+                        cat.id === 'salvos' && customFoods.length > 0
+                          ? `Salvos (${customFoods.length})`
+                          : cat.label;
                       return (
                         <button
                           key={cat.id}
                           type="button"
                           onClick={() => handleCategoryFilterChange(cat.id)}
-                          className={`text-[11px] font-bold px-2.5 py-1.5 rounded-xl border transition ${
+                          className={`text-xs font-bold px-3 py-1.5 min-h-[38px] rounded-xl border transition ${
                             active
-                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300'
-                              : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-slate-200'
+                              ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                              : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:text-white'
                           }`}
                         >
-                          {cat.label}
+                          {label}
                         </button>
                       );
                     })}
                   </div>
+                  {categoryFilter === 'salvos' && (
+                    <div className="flex items-center justify-between gap-2 bg-slate-950/60 border border-slate-800 rounded-xl px-3 py-2">
+                      <span className="text-[11px] text-slate-300 tabular-nums">
+                        {customFoods.length > 0
+                          ? `${customFoods.length} alimentos salvos neste dispositivo`
+                          : 'Nenhum alimento personalizado salvo ainda'}
+                      </span>
+                      {customFoods.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setCustomFoodsOpen(true)}
+                          className="text-xs font-bold text-emerald-300 hover:text-emerald-200 underline underline-offset-2 shrink-0"
+                        >
+                          Editar ou excluir
+                        </button>
+                      )}
+                    </div>
+                  )}
                   <div className="relative">
                     <Search className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
                     <input
@@ -1825,36 +1898,25 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             {loggerMode !== 'smart' && (
               <>
                 <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                    <label className="block text-xs font-semibold text-slate-300">{qtyUnitLabel}</label>
-                    <div className="flex flex-wrap gap-1">
-                      {(activeTemplate.quick || [50, 100, 150]).map((val) => (
-                        <button
-                          key={val}
-                          type="button"
-                          onClick={() => setQuantity(String(val))}
-                          className="text-[11px] font-bold bg-slate-800 hover:bg-emerald-500/20 hover:text-emerald-300 text-slate-300 px-2 py-1 min-h-[30px] rounded-md transition tabular-nums"
-                        >
-                          {activeTemplate.unit === 'un' ? `${val}un` : `${val}${activeTemplate.unit}`}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">{qtyUnitLabel}</label>
                   <div className="flex flex-wrap gap-1.5 mb-2">
-                    {getHouseholdMeasures(activeTemplate.name, activeTemplate.unit).map((m) => (
-                      <button
-                        key={m.label}
-                        type="button"
-                        onClick={() => setQuantity(String(m.value))}
-                        className={`text-[11px] font-semibold px-2.5 py-1 min-h-[30px] rounded-lg border transition tabular-nums ${
-                          Number(quantity) === m.value
-                            ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
-                            : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700 hover:text-white'
-                        }`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
+                    {portionChips.map((chip) => {
+                      const selectedChip = Number(quantity) === chip.value;
+                      return (
+                        <button
+                          key={`${chip.label}-${chip.value}`}
+                          type="button"
+                          onClick={() => setQuantity(String(chip.value))}
+                          className={`text-xs font-semibold px-3 py-1.5 min-h-[38px] rounded-xl border transition tabular-nums ${
+                            selectedChip
+                              ? 'bg-emerald-500/20 border-emerald-400/55 text-emerald-200'
+                              : 'bg-slate-950/75 border-slate-800 text-slate-200 hover:border-slate-600 hover:text-white'
+                          }`}
+                        >
+                          {chip.label}
+                        </button>
+                      );
+                    })}
                   </div>
                   <input
                     type="number"
@@ -1862,6 +1924,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     min={0.5}
                     max={3000}
                     step="any"
+                    aria-label={qtyUnitLabel}
                     value={quantity}
                     onChange={(e) => setQuantity(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
@@ -1871,33 +1934,44 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 <div className="bg-slate-950 border border-emerald-500/30 rounded-2xl p-3.5 flex items-center justify-between gap-3">
                   <div>
                     <span className="text-[11px] font-bold text-slate-400 block">Cálculo Automático do Item</span>
-                    <div className="flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-300 tabular-nums">
-                      <span className="text-rose-400">Prot: {previewProt}g</span>
+                    <div className="flex items-center gap-2.5 mt-1 text-xs font-semibold text-slate-200 tabular-nums">
+                      <span className="text-rose-300">Prot: {previewProt}g</span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-amber-400">Carb: {previewCarb}g</span>
+                      <span className="text-amber-300">Carb: {previewCarb}g</span>
                       <span className="text-slate-600">·</span>
-                      <span className="text-teal-400">Gord: {previewFat}g</span>
+                      <span className="text-teal-300">Gord: {previewFat}g</span>
                     </div>
                   </div>
                   <div className="text-right shrink-0">
                     <span className="text-2xl font-black text-emerald-400 tabular-nums">{previewKcal}</span>
-                    <span className="text-xs font-bold text-emerald-500 block leading-none">kcal</span>
+                    <span className="text-xs font-bold text-emerald-400 block leading-none">kcal</span>
                   </div>
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2"
+                  className="w-full bg-emerald-500 hover:bg-emerald-600 active:scale-[0.99] text-white font-extrabold text-sm py-3 min-h-[48px] rounded-xl transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20"
                 >
-                  <PlusCircle className="w-4 h-4" /> Adicionar Alimento à Refeição
+                  <PlusCircle className="w-4 h-4" /> Adicionar à Refeição
                 </button>
               </>
             )}
+
+            <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-slate-400">Dúvida entre opções?</span>
+              <button
+                type="button"
+                onClick={() => setCompareModalOpen(true)}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-sky-300 px-2.5 min-h-[38px] rounded-xl hover:bg-slate-800/70 transition whitespace-nowrap"
+              >
+                <ArrowLeftRight className="w-3.5 h-3.5" /> Comparar 2 alimentos
+              </button>
+            </div>
           </form>
         </div>
 
-        <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-6 border border-slate-800">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <div className="lg:col-span-7 bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h3 className="text-base font-bold text-white flex items-center gap-2">
                 <Utensils className="w-5 h-5 text-emerald-400" />
@@ -1913,7 +1987,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFavoritesOpen(true)}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 py-2 min-h-[38px] rounded-xl transition"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-3 min-h-[44px] rounded-xl transition"
               >
                 <Bookmark className="w-3.5 h-3.5" />
                 <span>Favoritos{favoriteMeals.length > 0 ? ` (${favoriteMeals.length})` : ''}</span>
@@ -1921,40 +1995,60 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <button
                 type="button"
                 onClick={() => setCopyMealState({ open: true, initialMeal: null })}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 py-2 min-h-[38px] rounded-xl transition"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 min-h-[44px] rounded-xl transition"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copiar refeição</span>
               </button>
-              <button
-                type="button"
-                onClick={onCopyFromYesterday}
-                title={
-                  yesterdayFoodsCount > 0
-                    ? `Copiar ${yesterdayFoodsCount} itens do dia anterior`
-                    : 'Copiar refeições do dia anterior'
-                }
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 px-3 py-2 min-h-[38px] rounded-xl transition"
-              >
-                <Copy className="w-3.5 h-3.5" />
-                <span>Dia inteiro de ontem</span>
-              </button>
-              {dayData.foods.length > 0 && (
+              <div ref={foodsOverflowRef} className="relative">
                 <button
                   type="button"
-                  onClick={onRequestClearTodayFoods}
-                  className="text-xs text-rose-400 hover:text-rose-300 font-semibold bg-rose-500/10 border border-rose-500/20 px-3 py-2 min-h-[38px] rounded-xl transition"
+                  aria-label="Mais ações do dia"
+                  title="Mais ações do dia"
+                  aria-expanded={foodsOverflowOpen}
+                  onClick={() => setFoodsOverflowOpen((v) => !v)}
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 rounded-xl transition"
                 >
-                  Limpar Dia
+                  <MoreHorizontal className="w-4 h-4" />
                 </button>
-              )}
+                {foodsOverflowOpen && (
+                  <div className="absolute right-0 mt-2 w-56 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl p-1.5 z-30 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFoodsOverflowOpen(false);
+                        onCopyFromYesterday();
+                      }}
+                      className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-sky-300 hover:bg-slate-800 transition flex items-center gap-2"
+                    >
+                      <Copy className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        Dia inteiro de ontem{yesterdayFoodsCount > 0 ? ` (${yesterdayFoodsCount})` : ''}
+                      </span>
+                    </button>
+                    {dayData.foods.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFoodsOverflowOpen(false);
+                          onRequestClearTodayFoods();
+                        }}
+                        className="w-full text-left px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/15 transition flex items-center gap-2"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Limpar Dia</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
           {dayData.foods.length === 0 ? (
-            <div className="text-center py-10 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl">
-              <p className="text-sm font-semibold text-slate-300">Nenhum alimento registrado neste dia</p>
-              <p className="text-xs text-slate-500 mt-1">
+            <div className="text-center py-8 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl">
+              <p className="text-sm font-semibold text-slate-200">Nenhum alimento registrado neste dia</p>
+              <p className="text-xs text-slate-400 mt-1">
                 Use o formulário ao lado, Favoritos ou Copiar refeição para preencher o dia.
               </p>
             </div>
@@ -1966,24 +2060,30 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 const mealKcal = Math.round(items.reduce((acc, i) => acc + (Number(i.calories) || 0), 0));
                 return (
                   <div key={mealName} className="bg-slate-950/60 border border-slate-800 rounded-2xl p-4 space-y-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
-                      <span className="text-xs font-bold text-emerald-400">{mealName}</span>
-                      <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-800/80 pb-2">
+                      <span className="text-xs font-extrabold text-emerald-400">{mealName}</span>
+                      <div className="flex items-center gap-1">
                         <button
                           type="button"
                           onClick={() => setCopyMealState({ open: true, initialMeal: mealName })}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-sky-300 hover:text-sky-200 bg-sky-500/10 px-2 py-1 rounded-lg transition"
+                          title={`Repetir ${mealName} de outro dia`}
+                          aria-label={`Repetir ${mealName} de outro dia`}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-sky-300 hover:text-sky-200 hover:bg-sky-500/15 rounded-xl transition"
                         >
-                          <Copy className="w-3 h-3" /> Repetir de outro dia
+                          <Copy className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
                           onClick={() => setSavingFavoriteMeal(mealName)}
-                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/10 px-2 py-1 rounded-lg transition"
+                          title={`Salvar ${mealName} como favorito`}
+                          aria-label={`Salvar ${mealName} como favorito`}
+                          className="min-h-[44px] min-w-[44px] flex items-center justify-center text-amber-300 hover:text-amber-200 hover:bg-amber-500/15 rounded-xl transition"
                         >
-                          <BookmarkPlus className="w-3 h-3" /> Favoritar
+                          <BookmarkPlus className="w-4 h-4" />
                         </button>
-                        <span className="text-xs font-bold text-slate-300 tabular-nums">{mealKcal} kcal</span>
+                        <span className="text-xs font-extrabold text-white tabular-nums pl-1">
+                          {mealKcal} kcal
+                        </span>
                       </div>
                     </div>
                     <div className="space-y-2">
@@ -1993,17 +2093,21 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         return (
                           <div
                             key={item.id}
-                            className="flex items-center justify-between gap-3 bg-slate-900/90 border border-slate-800/80 rounded-xl px-3 py-2.5"
+                            className="flex items-center justify-between gap-3 bg-slate-900/95 border border-slate-800 rounded-xl px-3.5 py-2.5"
                           >
                             <div className="min-w-0">
-                              <p className="text-xs font-bold text-white truncate">{item.name}</p>
-                              <p className="text-[11px] text-slate-400 tabular-nums">
-                                {item.time ? `${item.time} · ` : ''}
-                                {qtyLabel} · P: {item.protein}g · C: {item.carbs}g · G: {item.fat}g
+                              <p className="text-xs sm:text-sm font-bold text-white truncate">{item.name}</p>
+                              <p className="text-xs text-slate-300 tabular-nums mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                                {item.time && <span className="text-slate-400">{item.time} ·</span>}
+                                <span className="font-semibold text-slate-200">{qtyLabel}</span>
+                                <span className="text-slate-600">·</span>
+                                <span className="text-rose-300 font-semibold">P {item.protein}g</span>
+                                <span className="text-amber-300 font-semibold">C {item.carbs}g</span>
+                                <span className="text-teal-300 font-semibold">G {item.fat}g</span>
                               </p>
                             </div>
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              <span className="text-xs font-extrabold text-emerald-400 tabular-nums mr-1">
+                            <div className="flex items-center gap-0.5 shrink-0">
+                              <span className="text-xs font-extrabold text-emerald-400 tabular-nums mr-1.5">
                                 {item.calories} kcal
                               </span>
                               <button
@@ -2011,18 +2115,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                                 onClick={() => setEditingLoggedItem(item)}
                                 title="Editar quantidade ou mover refeição"
                                 aria-label={`Editar ${item.name}`}
-                                className="text-slate-400 hover:text-sky-400 transition min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
+                                className="text-slate-300 hover:text-sky-400 hover:bg-sky-500/10 transition min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
                               >
-                                <Pencil className="w-3.5 h-3.5" />
+                                <Pencil className="w-4 h-4" />
                               </button>
                               <button
                                 type="button"
                                 onClick={() => onRequestRemoveFood(item)}
                                 title="Remover item"
                                 aria-label={`Remover ${item.name}`}
-                                className="text-slate-500 hover:text-rose-400 transition min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg"
+                                className="text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
+                                <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
                           </div>

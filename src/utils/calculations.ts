@@ -761,6 +761,35 @@ export function getHouseholdMeasures(
   ];
 }
 
+export function getDeduplicatedPortionChips(item: FoodCatalogItem): HouseholdMeasure[] {
+  const household = getHouseholdMeasures(item.name, item.unit);
+  const seenValues = new Set<number>(household.map((m) => Number(m.value)));
+  const extras: HouseholdMeasure[] = [];
+
+  for (const val of item.quick || []) {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0 || seenValues.has(num)) continue;
+    seenValues.add(num);
+    extras.push({
+      label: item.unit === 'un' ? `${num} un.` : `${num}${item.unit}`,
+      value: num,
+    });
+  }
+
+  return [...household, ...extras]
+    .sort((a, b) => a.value - b.value)
+    .slice(0, 6);
+}
+
+export function getDefaultMealByLocalHour(date: Date = new Date()): MealCategory {
+  const hour = date.getHours();
+  if (hour >= 11 && hour < 15) return 'Almoço';
+  if (hour >= 15 && hour < 18) return 'Lanches';
+  if (hour >= 18 && hour < 22) return 'Jantar';
+  if (hour >= 22) return 'Lanches';
+  return 'Café da Manhã';
+}
+
 export function getFoodCatalogCategory(
   item: FoodCatalogItem,
 ): Exclude<FoodCategoryFilter, 'todos' | 'salvos'> {
@@ -1035,16 +1064,45 @@ function getLongestConsecutiveStreak(sortedIsoDates: string[]): number {
   return best;
 }
 
+export function assertConsistencyAchievementsValid(
+  list: ConsistencyAchievement[],
+): void {
+  for (const item of list) {
+    if (!Number.isFinite(item.target) || item.target < 1) {
+      throw new Error(`Conquista "${item.id}" com meta inválida: ${item.target}`);
+    }
+    if (item.current < 0 || item.current > item.target) {
+      throw new Error(
+        `Conquista "${item.id}" com progresso fora do intervalo [0, ${item.target}]: ${item.current}`,
+      );
+    }
+    const expectedUnlocked = item.current >= item.target;
+    if (item.unlocked !== expectedUnlocked) {
+      throw new Error(
+        `Conquista "${item.id}" com unlocked=${item.unlocked} inconsistente com ${item.current}/${item.target}`,
+      );
+    }
+    const descMatch = /\b(\d+)\s+(?:dia|dias|pesagens)\b/i.exec(item.description);
+    if (!descMatch || Number(descMatch[1]) !== item.target) {
+      throw new Error(
+        `Conquista "${item.id}" (${item.title}) diverge entre meta=${item.target} e descrição="${item.description}"`,
+      );
+    }
+  }
+}
+
 export function computeConsistencyAchievements(state: AppState): ConsistencyAchievement[] {
   const targets = calculateNutritionTargets(state.profile);
-  const foodDates: string[] = [];
-  const waterGoalDates: string[] = [];
+  const useWorkoutCredit = Boolean(state.profile.workoutCalorieCredit);
+  const foodDatesSet = new Set<string>();
+  const waterGoalDatesSet = new Set<string>();
   let proteinHitDays = 0;
   let perfectDays = 0;
 
-  for (const [iso, day] of Object.entries(state.days)) {
-    if (!day) continue;
+  for (const [iso, day] of Object.entries(state.days || {})) {
+    if (!day || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) continue;
     const foods = Array.isArray(day.foods) ? day.foods : [];
+    const workouts = Array.isArray(day.workouts) ? day.workouts : [];
     const water = Math.max(0, Number(day.water) || 0);
 
     let dayKcal = 0;
@@ -1055,18 +1113,23 @@ export function computeConsistencyAchievements(state: AppState): ConsistencyAchi
     }
 
     if (foods.length > 0) {
-      foodDates.push(iso);
+      foodDatesSet.add(iso);
     }
+
+    const burnedKcal = useWorkoutCredit
+      ? workouts.reduce((sum, w) => sum + Math.max(0, Number(w.caloriesBurned) || 0), 0)
+      : 0;
+    const effCalTarget = Math.max(1, targets.targetCalories + burnedKcal);
 
     const calHit =
       dayKcal > 0 &&
-      dayKcal >= targets.targetCalories * 0.9 &&
-      dayKcal <= targets.targetCalories * 1.1;
+      dayKcal >= effCalTarget * 0.9 &&
+      dayKcal <= effCalTarget * 1.1;
     const protHit = targets.proteinGrams > 0 && dayProt >= targets.proteinGrams;
     const waterHit = targets.waterTarget > 0 && water >= targets.waterTarget;
 
     if (waterHit) {
-      waterGoalDates.push(iso);
+      waterGoalDatesSet.add(iso);
     }
     if (protHit) {
       proteinHitDays += 1;
@@ -1076,95 +1139,120 @@ export function computeConsistencyAchievements(state: AppState): ConsistencyAchi
     }
   }
 
-  foodDates.sort();
-  waterGoalDates.sort();
+  const foodDates = Array.from(foodDatesSet).sort();
+  const waterGoalDates = Array.from(waterGoalDatesSet).sort();
 
   const bestWaterStreak = getLongestConsecutiveStreak(waterGoalDates);
   const bestFoodStreak = getLongestConsecutiveStreak(foodDates);
-  const weightCount = state.weightLogs.length;
+  const weightCount = (state.weightLogs || []).filter(
+    (w) => Number.isFinite(Number(w?.weight)) && Number(w.weight) > 0,
+  ).length;
 
-  return [
+  interface AchievementDefinition {
+    id: string;
+    title: string;
+    description: string;
+    target: number;
+    unitLabel: string;
+    tone: ConsistencyAchievement['tone'];
+    rawProgress: number;
+  }
+
+  const definitions: AchievementDefinition[] = [
     {
       id: 'first_day',
       title: 'Primeiro Registro',
       description: 'Registre suas refeições em pelo menos 1 dia.',
-      current: Math.min(1, foodDates.length),
       target: 1,
       unitLabel: 'dia',
-      unlocked: foodDates.length >= 1,
       tone: 'emerald',
+      rawProgress: foodDates.length,
     },
     {
       id: 'water_first',
       title: 'Meta de Água Batida',
-      description: 'Complete 100% da sua meta diária de água em um dia.',
-      current: Math.min(1, waterGoalDates.length),
+      description: 'Bata 100% da meta diária de água em 1 dia.',
       target: 1,
       unitLabel: 'dia',
-      unlocked: waterGoalDates.length >= 1,
       tone: 'sky',
+      rawProgress: waterGoalDates.length,
     },
     {
       id: 'water_streak_5',
-      title: '5 Dias Seguidos de Água',
-      description: 'Bata 100% da hidratação por 5 dias consecutivos.',
-      current: Math.min(5, bestWaterStreak),
+      title: '5 Dias de Água',
+      description: 'Bata 100% da hidratação por 5 dias seguidos.',
       target: 5,
       unitLabel: 'dias',
-      unlocked: bestWaterStreak >= 5,
       tone: 'sky',
+      rawProgress: bestWaterStreak,
     },
     {
       id: 'protein_3',
       title: 'Proteína em Dia',
       description: 'Atinja a meta diária de proteína em 3 dias.',
-      current: Math.min(3, proteinHitDays),
       target: 3,
       unitLabel: 'dias',
-      unlocked: proteinHitDays >= 3,
       tone: 'rose',
+      rawProgress: proteinHitDays,
     },
     {
       id: 'food_streak_7',
-      title: 'Semana Completa',
+      title: 'Semana de Foco',
       description: 'Registre refeições por 7 dias seguidos sem falhar.',
-      current: Math.min(7, bestFoodStreak),
       target: 7,
       unitLabel: 'dias',
-      unlocked: bestFoodStreak >= 7,
       tone: 'emerald',
+      rawProgress: bestFoodStreak,
     },
     {
       id: 'days_14',
-      title: 'Rotina Firme (14 Dias)',
-      description: 'Alcance 14 dias totais com refeições registradas.',
-      current: Math.min(14, foodDates.length),
+      title: 'Rotina Forte',
+      description: 'Mantenha refeições registradas por 14 dias seguidos.',
       target: 14,
       unitLabel: 'dias',
-      unlocked: foodDates.length >= 14,
       tone: 'emerald',
+      rawProgress: bestFoodStreak,
     },
     {
       id: 'weigh_3',
       title: 'Acompanhando o Peso',
       description: 'Registre pelo menos 3 pesagens na aba Evolução.',
-      current: Math.min(3, weightCount),
       target: 3,
       unitLabel: 'pesagens',
-      unlocked: weightCount >= 3,
       tone: 'amber',
+      rawProgress: weightCount,
     },
     {
       id: 'perfect_day',
-      title: 'Dia Perfeito (3/3)',
-      description: 'Bata calorias, proteína e água no mesmo dia.',
-      current: Math.min(1, perfectDays),
+      title: 'Dia Perfeito',
+      description: 'Bata calorias, proteína e água em 1 dia completo.',
       target: 1,
       unitLabel: 'dia',
-      unlocked: perfectDays >= 1,
       tone: 'amber',
+      rawProgress: perfectDays,
     },
   ];
+
+  const entries: ConsistencyAchievement[] = definitions.map((def) => {
+    const safeCurrent = Math.max(0, Math.min(def.target, Math.floor(def.rawProgress)));
+    return {
+      id: def.id,
+      title: def.title,
+      description: def.description,
+      current: safeCurrent,
+      target: def.target,
+      unitLabel: def.unitLabel,
+      unlocked: safeCurrent >= def.target,
+      tone: def.tone,
+    };
+  });
+
+  const isDev = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV);
+  if (isDev) {
+    assertConsistencyAchievementsValid(entries);
+  }
+
+  return entries;
 }
 
 export interface ActiveStreaksSummary {
@@ -1272,14 +1360,85 @@ function buildSmartFoodEntry(
 
 function clampSuggestionQty(item: FoodCatalogItem, rawQty: number): number {
   if (item.unit === 'un') {
-    return Math.max(1, Math.min(4, Math.round(rawQty)));
+    return Math.max(1, Math.min(3, Math.round(rawQty)));
   }
   if (item.unit === 'ml') {
     const step = 50;
-    return Math.max(100, Math.min(400, Math.round(rawQty / step) * step));
+    return Math.max(100, Math.min(350, Math.round(rawQty / step) * step));
   }
   const step = item.calPer100 > 350 ? 10 : 25;
-  return Math.max(step, Math.min(250, Math.round(rawQty / step) * step));
+  return Math.max(step, Math.min(180, Math.round(rawQty / step) * step));
+}
+
+export function computeSimpleRemainingFoodSuggestions(params: {
+  remKcal: number;
+  remProt: number;
+  remCarb: number;
+}): string[] {
+  const protRem = Math.round(params.remProt * 10) / 10;
+  const carbRem = Math.round(params.remCarb * 10) / 10;
+  const calDiff = Math.round(params.remKcal);
+  const suggestions: string[] = [];
+
+  if (protRem >= 6) {
+    const mealProtTarget = Math.min(protRem, 36);
+    const chickenG = Math.min(
+      150,
+      Math.max(40, Math.round(((mealProtTarget / 32) * 100) / 10) * 10),
+    );
+    const eggs = Math.min(3, Math.max(1, Math.round(mealProtTarget / 6.3)));
+    const soyG = Math.min(60, Math.max(25, Math.round(((mealProtTarget / 50) * 100) / 5) * 5));
+
+    if (protRem >= 24) {
+      suggestions.push(
+        `Proteína (faltam ${protRem}g — porção por refeição): ${chickenG}g de frango, 1 lata de sardinha (125g), ${soyG}g de proteína de soja ou ${eggs} ovos`,
+      );
+    } else if (protRem >= 12) {
+      suggestions.push(
+        `Proteína (${protRem}g): ${chickenG}g de frango, ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'} + 250 ml de leite ou 1 lata de sardinha`,
+      );
+    } else {
+      suggestions.push(
+        `Proteína (${protRem}g): ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'}, 250 ml de leite ou ${chickenG}g de frango`,
+      );
+    }
+  }
+
+  if (carbRem >= 15 && calDiff > 60) {
+    const mealCarbTarget = Math.min(carbRem, 45);
+    const riceG = Math.min(
+      150,
+      Math.max(50, Math.round(((mealCarbTarget / 28) * 100) / 10) * 10),
+    );
+    const riceSpoons = Math.min(6, Math.max(2, Math.round(riceG / 25)));
+    const bananas = Math.min(2, Math.max(1, Math.round(mealCarbTarget / 17)));
+
+    if (carbRem > 45) {
+      suggestions.push(
+        `Carbo (faltam ${carbRem}g — porção prática): ${riceSpoons} col. sopa de arroz (${riceG}g), 1 pão francês ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
+      );
+    } else {
+      suggestions.push(
+        `Carbo (${carbRem}g): ${riceSpoons} col. sopa de arroz (${riceG}g) ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
+      );
+    }
+  }
+
+  if (suggestions.length === 0 && calDiff >= 120) {
+    suggestions.push(
+      calDiff <= 220
+        ? `Ainda cabem ${calDiff} kcal: 1 pão francês com ovo ou 1 banana com 200 ml de leite`
+        : `Ainda cabem ${calDiff} kcal: 1 pão com 2 ovos (~280 kcal) ou 1 banana com aveia e leite`,
+    );
+  }
+
+  if (suggestions.length === 0 && calDiff < -120) {
+    suggestions.push(
+      `Você passou ${Math.abs(calDiff)} kcal da meta; priorize água e saladas leves até o fim do dia.`,
+    );
+  }
+
+  return suggestions;
 }
 
 export function computeMacroCompletionSuggestions(

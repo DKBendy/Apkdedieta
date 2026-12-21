@@ -13,7 +13,7 @@ import {
   type CloudSyncStatus,
 } from './components/ProfileTab';
 import { SplashScreen } from './components/SplashScreen';
-import { WeightTab } from './components/WeightTab';
+import { WeightTab, type EvolutionAnchorSection } from './components/WeightTab';
 import { isQuotaExceededError } from './firebase';
 import {
   type CloudKnownDocs,
@@ -72,6 +72,7 @@ import {
   calculateNutritionTargets,
   computeConsistencyAchievements,
   formatDateBR,
+  getCurrentTimeHHMM,
   getDefaultState,
   getPreviousDateISO,
   getTodayISO,
@@ -109,6 +110,34 @@ interface ConfirmState {
   onConfirm: (() => void) | null;
 }
 
+const SUPP_TIMES_STORAGE_KEY = 'nutriflow_supp_times_v1';
+
+function loadSupplementTimesMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(SUPP_TIMES_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    const clean: Record<string, string> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'string' && v.length <= 10) {
+        clean[k] = v;
+      }
+    }
+    return clean;
+  } catch {
+    return {};
+  }
+}
+
+function saveSupplementTimesMap(map: Record<string, string>): void {
+  try {
+    localStorage.setItem(SUPP_TIMES_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors for optional local timestamps
+  }
+}
+
 export default function App() {
   const [appState, setRawAppState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
@@ -139,6 +168,14 @@ export default function App() {
   const [closeModalsSignal, setCloseModalsSignal] = useState(0);
   const [photosRefreshNonce, setPhotosRefreshNonce] = useState(0);
   const [autoBackupConfig, setAutoBackupConfig] = useState(() => loadAutoBackupConfig());
+  const [suppTimesMap, setSuppTimesMap] = useState<Record<string, string>>(() =>
+    loadSupplementTimesMap(),
+  );
+  const [waterUndoStackByDate, setWaterUndoStackByDate] = useState<Record<string, number[]>>({});
+  const [evolucaoFocusSignal, setEvolucaoFocusSignal] = useState<{
+    section: EvolutionAnchorSection;
+    nonce: number;
+  } | null>(null);
 
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [authSession, setAuthSession] = useState<{
@@ -321,9 +358,10 @@ export default function App() {
       if (alertTimerRef.current) {
         window.clearTimeout(alertTimerRef.current);
       }
+      const timeoutMs = mode === 'water' || mode === 'error' ? 7500 : 4000;
       alertTimerRef.current = window.setTimeout(() => {
         setAlert((prev) => ({ ...prev, visible: false }));
-      }, 8000);
+      }, timeoutMs);
     },
     [],
   );
@@ -899,6 +937,23 @@ export default function App() {
   };
   const todayWater = appState.days[todayISO]?.water || 0;
 
+  const selectedDateSuppTimes = useMemo(() => {
+    const prefix = `${appState.selectedDate}::`;
+    const result: Record<string, string> = {};
+    for (const [key, val] of Object.entries(suppTimesMap)) {
+      if (key.startsWith(prefix)) {
+        result[key.slice(prefix.length)] = val;
+      }
+    }
+    return result;
+  }, [suppTimesMap, appState.selectedDate]);
+
+  const currentWaterUndoStack = waterUndoStackByDate[appState.selectedDate] || [];
+  const lastWaterAddedMl =
+    currentWaterUndoStack.length > 0
+      ? currentWaterUndoStack[currentWaterUndoStack.length - 1]
+      : 0;
+
   const achievements = useMemo(
     () => computeConsistencyAchievements(appState),
     [appState],
@@ -1203,13 +1258,25 @@ export default function App() {
   const handleAddWater = (ml: number) => {
     const amount = Math.round(Number(ml) || 0);
     if (amount <= 0) return;
+    const targetDate = appStateRef.current.selectedDate;
+    const prevWater = Number(appStateRef.current.days[targetDate]?.water) || 0;
+    const nextWater = Math.max(0, prevWater + amount);
+
+    setWaterUndoStackByDate((prev) => {
+      const stack = prev[targetDate] || [];
+      return {
+        ...prev,
+        [targetDate]: [...stack.slice(-24), amount],
+      };
+    });
+
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             water: Math.max(0, (Number(current.water) || 0) + amount),
           },
@@ -1217,18 +1284,66 @@ export default function App() {
       };
     });
     playNotificationTone('water');
+    showBanner(
+      'Hidratação Atualizada',
+      `+${amount} ml registrados (${nextWater} ml em ${targetDate === todayISO ? 'hoje' : formatDateBR(targetDate)}).`,
+      'success',
+    );
   };
 
-  const handleResetWater = () => {
+  const handleUndoLastWater = () => {
+    const targetDate = appStateRef.current.selectedDate;
+    const stack = waterUndoStackByDate[targetDate] || [];
+    if (stack.length === 0) return;
+    const lastMl = stack[stack.length - 1];
+
+    setWaterUndoStackByDate((prev) => ({
+      ...prev,
+      [targetDate]: (prev[targetDate] || []).slice(0, -1),
+    }));
+
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: { ...current, water: 0 },
+          [targetDate]: {
+            ...current,
+            water: Math.max(0, (Number(current.water) || 0) - lastMl),
+          },
         },
       };
+    });
+    showBanner('Hidratação Atualizada', `-${lastMl} ml desfeitos.`, 'info');
+  };
+
+  const handleResetWater = () => {
+    const targetDate = appStateRef.current.selectedDate;
+    const currentWater = Number(appStateRef.current.days[targetDate]?.water) || 0;
+    if (currentWater <= 0) return;
+
+    setConfirmState({
+      open: true,
+      title: 'Zerar hidratação?',
+      message: `Deseja zerar os ${currentWater} ml de água registrados em ${formatDateBR(targetDate)}?`,
+      onConfirm: () => {
+        setWaterUndoStackByDate((prev) => ({
+          ...prev,
+          [targetDate]: [],
+        }));
+        setAppState((prev) => {
+          const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
+          return {
+            ...prev,
+            days: {
+              ...prev.days,
+              [targetDate]: { ...current, water: 0 },
+            },
+          };
+        });
+        showBanner('Hidratação Zerada', `Registro de água de ${formatDateBR(targetDate)} zerado.`, 'info');
+      },
     });
   };
 
@@ -1267,8 +1382,26 @@ export default function App() {
   };
 
   const handleToggleSupplementTaken = (id: string) => {
+    const targetDate = appStateRef.current.selectedDate;
+    const existingList = appStateRef.current.days[targetDate]?.takenSupplements || [];
+    const wasTaken = existingList.includes(id);
+    const supName =
+      appStateRef.current.supplements.find((s) => s.id === id)?.name || 'Suplemento';
+    const timeKey = `${targetDate}::${id}`;
+
+    setSuppTimesMap((prev) => {
+      const next = { ...prev };
+      if (wasTaken) {
+        delete next[timeKey];
+      } else {
+        next[timeKey] = getCurrentTimeHHMM();
+      }
+      saveSupplementTimesMap(next);
+      return next;
+    });
+
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [], takenSupplements: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
       const existing = current.takenSupplements || [];
       const exists = existing.includes(id);
       const nextTaken = exists ? existing.filter((x) => x !== id) : [...existing, id];
@@ -1276,13 +1409,19 @@ export default function App() {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             takenSupplements: nextTaken,
           },
         },
       };
     });
+
+    if (wasTaken) {
+      showBanner('Marcação Removida', `"${supName}" desmarcado.`, 'info');
+    } else {
+      showBanner('Suplemento Marcado', `"${supName}" marcado como tomado.`, 'success');
+    }
   };
 
   const handlePendingFoodSelectionConsumed = useCallback(() => {
@@ -1428,6 +1567,11 @@ export default function App() {
         },
       };
     });
+    showBanner(
+      'Alimento Adicionado',
+      `${item.name} (${item.calories} kcal) salvo em ${item.meal}.`,
+      'success',
+    );
   };
 
   const handleAddMultipleFoods = (items: LoggedFoodItem[]) => {
@@ -1783,18 +1927,19 @@ export default function App() {
     );
   };
 
-  const handleAddWorkout = (entry: Omit<WorkoutLog, 'id'>) => {
+  const handleAddWorkout = (entry: Omit<WorkoutLog, 'id'>, targetDateISO?: string) => {
     const newWorkout: WorkoutLog = {
       ...entry,
       id: `wk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     };
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const dateKey = targetDateISO || prev.selectedDate;
+      const current = prev.days[dateKey] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [dateKey]: {
             ...current,
             workouts: [...(current.workouts || []), newWorkout],
           },
@@ -1808,14 +1953,15 @@ export default function App() {
     );
   };
 
-  const handleUpdateWorkout = (updated: WorkoutLog) => {
+  const handleUpdateWorkout = (updated: WorkoutLog, targetDateISO?: string) => {
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const dateKey = targetDateISO || prev.selectedDate;
+      const current = prev.days[dateKey] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [dateKey]: {
             ...current,
             workouts: (current.workouts || []).map((w) => (w.id === updated.id ? updated : w)),
           },
@@ -1829,14 +1975,15 @@ export default function App() {
     );
   };
 
-  const handleRemoveWorkout = (id: string) => {
+  const handleRemoveWorkout = (id: string, targetDateISO?: string) => {
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const dateKey = targetDateISO || prev.selectedDate;
+      const current = prev.days[dateKey] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [dateKey]: {
             ...current,
             workouts: (current.workouts || []).filter((w) => w.id !== id),
           },
@@ -1993,6 +2140,9 @@ export default function App() {
       onConfirm: () => {
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(SYNC_META_STORAGE_KEY);
+        localStorage.removeItem(SUPP_TIMES_STORAGE_KEY);
+        setSuppTimesMap({});
+        setWaterUndoStackByDate({});
         syncMetaRef.current = createEmptySyncMeta();
         void clearAllProgressPhotos();
         const fresh = getDefaultState();
@@ -2056,7 +2206,20 @@ export default function App() {
             favoriteMeals={appState.favoriteMeals}
             waterPresets={appState.waterPresets}
             supplements={appState.supplements}
+            supplementTakenTimes={selectedDateSuppTimes}
+            lastWaterAddedMl={lastWaterAddedMl}
             workoutCalorieCredit={Boolean(appState.profile.workoutCalorieCredit)}
+            cloudConnected={Boolean(cloudAccountInfo)}
+            cloudSyncStatus={cloudSyncStatus}
+            cloudSyncError={cloudSyncError}
+            cloudLastSyncedLabel={cloudLastSyncedLabel}
+            cloudHydrating={Boolean(
+              firebaseUser &&
+                authSession.verified &&
+                !cloudSessionReady &&
+                cloudSyncStatus === 'connecting',
+            )}
+            onForceCloudSync={handleForceCloudSync}
             pendingFoodSelection={pendingFoodSelection}
             onPendingFoodSelectionConsumed={handlePendingFoodSelectionConsumed}
             pendingShortcutAction={pendingShortcutAction}
@@ -2067,6 +2230,7 @@ export default function App() {
             onUpdateCustomFood={handleUpdateCustomFood}
             onDeleteCustomFood={handleDeleteCustomFood}
             onAddWater={handleAddWater}
+            onUndoLastWater={handleUndoLastWater}
             onResetWater={handleResetWater}
             onUpdateWaterPresets={handleUpdateWaterPresets}
             onAddSupplement={handleAddSupplement}
@@ -2104,10 +2268,13 @@ export default function App() {
             targets={targets}
             profile={appState.profile}
             supplements={appState.supplements}
+            achievements={achievements}
             heightCm={appState.profile.height}
             targetWeight={appState.profile.targetWeight}
+            workoutCalorieCredit={Boolean(appState.profile.workoutCalorieCredit)}
             cloudConnected={Boolean(cloudAccountInfo)}
             photosRefreshNonce={photosRefreshNonce}
+            focusSectionSignal={evolucaoFocusSignal}
             onSyncPhotoUpload={handleSyncPhotoUpload}
             onSyncPhotoDelete={handleSyncPhotoDelete}
             onUpdateTargetWeight={handleUpdateTargetWeight}
@@ -2116,6 +2283,10 @@ export default function App() {
             onDeleteWeightLog={handleDeleteWeightLog}
             onAddBodyMeasurement={handleAddBodyMeasurement}
             onDeleteBodyMeasurement={handleDeleteBodyMeasurement}
+            onToggleWorkoutCalorieCredit={handleToggleWorkoutCalorieCredit}
+            onAddWorkout={handleAddWorkout}
+            onUpdateWorkout={handleUpdateWorkout}
+            onRemoveWorkout={handleRemoveWorkout}
             onOpenDay={(isoDate) => {
               handleChangeDate(isoDate);
               setActiveTab('dashboard');
@@ -2147,6 +2318,10 @@ export default function App() {
             onToggleAutoBackup={handleToggleAutoBackup}
             onDownloadAutoBackup={handleDownloadAutoBackup}
             onRestoreAutoBackup={handleRestoreAutoBackup}
+            onOpenAchievements={() => {
+              setActiveTab('weight');
+              setEvolucaoFocusSignal({ section: 'achievements', nonce: Date.now() });
+            }}
             onRequestResetAll={handleRequestResetAll}
             onFeedback={(title, message, mode) => showBanner(title, message, mode ?? 'info')}
           />

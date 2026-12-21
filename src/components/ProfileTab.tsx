@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Award,
+  AlertTriangle,
   CheckCircle2,
+  ChevronRight,
   Cloud,
   CloudOff,
   Download,
   HardDrive,
-  Lock,
   LogOut,
   Pencil,
   RefreshCw,
@@ -60,6 +60,7 @@ interface ProfileTabProps {
   onToggleAutoBackup: (enabled: boolean) => void;
   onDownloadAutoBackup: () => void;
   onRestoreAutoBackup: () => void;
+  onOpenAchievements?: () => void;
   onRequestResetAll: () => void;
   onFeedback?: FeedbackCallback;
 }
@@ -86,6 +87,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   onToggleAutoBackup,
   onDownloadAutoBackup,
   onRestoreAutoBackup,
+  onOpenAchievements,
   onRequestResetAll,
   onFeedback,
 }) => {
@@ -245,8 +247,10 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 <h2 className="text-lg font-extrabold text-white">Seu Perfil e Metas</h2>
                 <p className="text-xs text-slate-400">
                   {isEditing
-                    ? 'Edite suas informações e salve para recalcular suas metas.'
-                    : 'Resumo dos seus dados e cálculo diário automático.'}
+                    ? 'Edite suas informações e salve para atualizar suas metas.'
+                    : currentTargets.isManualMacros
+                      ? 'Resumo dos seus dados com metas manuais ativas.'
+                      : 'Resumo dos seus dados e cálculo diário automático.'}
                 </p>
               </div>
             </div>
@@ -255,7 +259,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
               <button
                 type="button"
                 onClick={() => setIsEditing(true)}
-                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 min-h-[42px] rounded-xl transition shrink-0"
+                className="inline-flex items-center gap-1.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition shrink-0"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Editar</span>
@@ -266,9 +270,9 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
           {!isEditing ? (
             <div className="space-y-5">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
+                <div className="col-span-2 sm:col-span-1 bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
                   <span className="text-[11px] font-medium text-slate-400 block">Nome</span>
-                  <span className="text-sm font-bold text-white mt-0.5 block truncate">{profile.name}</span>
+                  <span className="text-sm font-bold text-white mt-0.5 block break-words">{profile.name}</span>
                 </div>
                 <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-3.5">
                   <span className="text-[11px] font-medium text-slate-400 block">Sexo / Idade</span>
@@ -664,40 +668,29 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 </div>
               </div>
 
-              <div className="pt-2 flex flex-wrap items-center justify-between gap-3">
+              <div className="pt-2 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  onClick={onRequestResetAll}
-                  className="text-xs font-semibold text-rose-400 hover:text-rose-300 px-3 py-2 min-h-[44px] rounded-xl hover:bg-rose-500/10 transition"
+                  onClick={handleCancelEdit}
+                  className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm px-4 py-3 min-h-[44px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
                 >
-                  Resetar todos os dados
+                  <X className="w-4 h-4" /> Cancelar
                 </button>
-                <div className="flex flex-wrap items-center gap-2 ml-auto">
-                  <button
-                    type="button"
-                    onClick={handleCancelEdit}
-                    className="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm px-4 py-3 min-h-[44px] rounded-xl transition flex items-center gap-1.5 whitespace-nowrap"
-                  >
-                    <X className="w-4 h-4" /> Cancelar
-                  </button>
-                  <button
-                    type="submit"
-                    className="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
-                  >
-                    <CheckCircle2 className="w-4 h-4" /> Salvar Perfil e Metas
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  className="bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-sm px-6 py-3 min-h-[44px] rounded-xl transition flex items-center gap-2 whitespace-nowrap"
+                >
+                  <CheckCircle2 className="w-4 h-4" /> Salvar Perfil e Metas
+                </button>
               </div>
             </form>
           )}
         </div>
 
-        {/* Coluna Direita: APK/Atualizações + Conta Google + Backup Local */}
+        {/* Coluna Direita: Conta Google + Backup Local + APK + Resumo de Conquistas */}
         <div className="lg:col-span-5 space-y-5">
-          <ApkUpdateCard variant="full" onFeedback={onFeedback} />
-
           {/* Conta Google e Sincronização na Nuvem */}
-          <div className="bg-slate-900 rounded-3xl p-6 border border-slate-800 space-y-4">
+          <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
             <div className="flex items-start gap-3">
               <div
                 className={`p-3 rounded-2xl shrink-0 ${
@@ -918,96 +911,63 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   type="button"
                   onClick={onRestoreAutoBackup}
                   disabled={!lastAutoBackupAt}
-                  className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-slate-200 border border-slate-700 font-bold text-[11px] px-3 py-2 min-h-[38px] rounded-xl transition whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-slate-200 border border-slate-700 font-bold text-xs px-3 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-emerald-400" /> Restaurar Auto-Backup
                 </button>
               </div>
             </div>
           </div>
+
+          <ApkUpdateCard variant="full" onFeedback={onFeedback} />
+
+          {/* Resumo compacto de Conquistas (detalhes completos em Evolução) */}
+          <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="bg-amber-500/15 text-amber-400 p-2.5 rounded-2xl shrink-0">
+                <Trophy className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-extrabold text-white">Desafios e Medalhas</h3>
+                <p className="text-xs text-amber-300 font-bold tabular-nums mt-0.5">
+                  {unlockedCount} de {achievements.length} conquistadas
+                </p>
+              </div>
+            </div>
+            {onOpenAchievements && (
+              <button
+                type="button"
+                onClick={onOpenAchievements}
+                className="inline-flex items-center gap-1.5 bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/35 font-bold text-xs px-3.5 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
+              >
+                <span>Ver em Evolução</span>
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Desafios e Medalhas de Consistência */}
-      <div className="bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-800 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="bg-amber-500/15 text-amber-400 p-2.5 rounded-2xl shrink-0">
-              <Trophy className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="text-base font-extrabold text-white">Desafios e Medalhas de Consistência</h3>
-              <p className="text-xs text-slate-400">
-                Conquistas desbloqueadas pelo seu histórico real de refeições, água e pesagens.
-              </p>
-            </div>
+      {/* Zona de perigo separada no fim */}
+      <div className="bg-rose-950/20 rounded-3xl p-5 sm:p-6 border border-rose-500/30 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="bg-rose-500/15 text-rose-400 p-2.5 rounded-2xl shrink-0">
+            <AlertTriangle className="w-5 h-5" />
           </div>
-          <span className="text-xs font-extrabold text-amber-300 tabular-nums">
-            {unlockedCount} de {achievements.length} conquistadas
-          </span>
+          <div>
+            <h3 className="text-sm font-extrabold text-rose-200">Zona de Perigo</h3>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Apague todos os registros locais deste dispositivo caso queira recomeçar do zero.
+            </p>
+          </div>
         </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-          {achievements.map((item) => {
-            const pct = Math.min(100, Math.round((item.current / Math.max(1, item.target)) * 100));
-            const barColor =
-              item.tone === 'sky'
-                ? 'bg-sky-400'
-                : item.tone === 'rose'
-                  ? 'bg-rose-400'
-                  : item.tone === 'amber'
-                    ? 'bg-amber-400'
-                    : 'bg-emerald-400';
-
-            return (
-              <div
-                key={item.id}
-                className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 transition ${
-                  item.unlocked
-                    ? 'bg-slate-950/90 border-emerald-500/40'
-                    : 'bg-slate-950/45 border-slate-800/80'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div
-                    className={`p-2 rounded-xl shrink-0 ${
-                      item.unlocked
-                        ? 'bg-amber-500/20 text-amber-300'
-                        : 'bg-slate-900 text-slate-500'
-                    }`}
-                  >
-                    {item.unlocked ? <Award className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
-                  </div>
-                  <span
-                    className={`text-[11px] font-bold tabular-nums ${
-                      item.unlocked ? 'text-emerald-400' : 'text-slate-400'
-                    }`}
-                  >
-                    {item.unlocked ? 'Conquistada' : `${item.current}/${item.target} ${item.unitLabel}`}
-                  </span>
-                </div>
-
-                <div>
-                  <h4 className={`text-sm font-extrabold leading-tight ${item.unlocked ? 'text-white' : 'text-slate-300'}`}>
-                    {item.title}
-                  </h4>
-                  <p className="text-[11px] text-slate-400 mt-1 leading-snug">
-                    {item.description}
-                  </p>
-                </div>
-
-                <div className="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${
-                      item.unlocked ? 'bg-emerald-400' : barColor
-                    }`}
-                    style={{ width: `${pct}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <button
+          type="button"
+          onClick={onRequestResetAll}
+          className="inline-flex items-center justify-center gap-1.5 bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/40 font-bold text-xs px-4 py-2.5 min-h-[44px] rounded-xl transition whitespace-nowrap"
+        >
+          Resetar todos os dados
+        </button>
       </div>
     </section>
   );
