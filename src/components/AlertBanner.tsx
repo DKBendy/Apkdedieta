@@ -1,16 +1,18 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Cloud, Download, Droplets, Info } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Cloud, Download, Droplets, Info, Undo2 } from 'lucide-react';
 import type { AlertBannerState } from '../types/nutriflow';
 
 interface AlertBannerProps {
   alert: AlertBannerState;
   onQuickAddWater: (ml: number) => void;
+  onUndo?: () => void;
   onDismiss: () => void;
 }
 
 export const AlertBanner: React.FC<AlertBannerProps> = ({
   alert,
   onQuickAddWater,
+  onUndo,
   onDismiss,
 }) => {
   const mode = alert.mode;
@@ -73,20 +75,30 @@ export const AlertBanner: React.FC<AlertBannerProps> = ({
         <div className="flex-1 min-w-0">
           <h4 className="font-bold text-slate-100 text-sm">{alert.title}</h4>
           <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{alert.message}</p>
-          <div className="mt-2.5 flex gap-2">
+          <div className="mt-2.5 flex flex-wrap gap-2">
             {isWater && (
               <button
                 type="button"
                 onClick={() => onQuickAddWater(200)}
-                className="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 rounded-lg transition whitespace-nowrap"
+                className="text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold px-3 py-1.5 min-h-[36px] rounded-lg transition whitespace-nowrap"
               >
                 +200ml agora
+              </button>
+            )}
+            {alert.undoLabel && onUndo && (
+              <button
+                type="button"
+                onClick={onUndo}
+                className="inline-flex items-center gap-1.5 text-xs bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/45 text-emerald-200 font-bold px-3 py-1.5 min-h-[36px] rounded-lg transition whitespace-nowrap"
+              >
+                <Undo2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{alert.undoLabel}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onDismiss}
-              className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-3 py-1.5 rounded-lg transition whitespace-nowrap"
+              className="text-xs bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium px-3 py-1.5 min-h-[36px] rounded-lg transition whitespace-nowrap"
             >
               Dispensar
             </button>

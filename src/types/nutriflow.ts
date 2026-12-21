@@ -243,4 +243,5 @@ export interface AlertBannerState {
   title: string;
   message: string;
   mode: BannerMode;
+  undoLabel?: string;
 }

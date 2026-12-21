@@ -17,6 +17,7 @@ export interface ThemedSelectOption {
   label: string;
   sublabel?: string;
   badge?: string;
+  tag?: string;
 }
 
 interface ThemedSelectProps {
@@ -206,9 +207,16 @@ export const ThemedSelect: React.FC<ThemedSelectProps> = ({
                         }`}
                       >
                         <div className="min-w-0 flex-1">
-                          <span className="block text-xs sm:text-sm font-bold leading-snug">
-                            {opt.label}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="text-xs sm:text-sm font-bold leading-snug">
+                              {opt.label}
+                            </span>
+                            {opt.tag && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
+                                {opt.tag}
+                              </span>
+                            )}
+                          </div>
                           {opt.sublabel && (
                             <span className="block text-[11px] text-slate-400 mt-0.5 leading-snug">
                               {opt.sublabel}
@@ -363,7 +371,7 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
         onClick={() => setOpen(true)}
         className={
           compact
-            ? `inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 min-h-[38px] text-[11px] sm:text-xs font-semibold text-slate-100 hover:bg-slate-700/50 transition tabular-nums whitespace-nowrap ${className}`
+            ? `inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 min-h-[40px] sm:min-h-[44px] text-[11px] sm:text-xs font-semibold text-slate-100 hover:bg-slate-700/50 transition tabular-nums whitespace-nowrap ${className}`
             : `w-full bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-medium text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500 transition flex items-center justify-between gap-2 ${className}`
         }
       >
@@ -378,11 +386,11 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
             aria-modal="true"
             aria-label={title}
             onClick={() => setOpen(false)}
-            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 touch-none overscroll-contain"
+            className="fixed inset-0 z-[70] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 touch-none overscroll-contain"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto overscroll-contain touch-pan-y"
+              className="bg-slate-900 border border-slate-800 w-full max-w-sm rounded-3xl p-4 sm:p-5 shadow-2xl space-y-3.5 max-h-[88vh] overflow-y-auto overscroll-contain touch-pan-y"
             >
               <div className="flex items-center justify-between pb-3 border-b border-slate-800">
                 <div className="flex items-center gap-2">
@@ -474,25 +482,45 @@ export const ThemedDatePicker: React.FC<ThemedDatePickerProps> = ({
                           key={cell.iso}
                           type="button"
                           onClick={() => chooseDate(cell.iso!)}
+                          aria-label={`${formatDateBR(cell.iso!)}${isToday ? ' (Hoje)' : ''}${hasMark ? ' · Com registros' : ''}`}
                           className={`min-h-[42px] rounded-xl text-xs font-bold tabular-nums flex flex-col items-center justify-center relative transition border ${
-                            isSelected
-                              ? 'bg-emerald-500 border-emerald-400 text-white font-extrabold'
-                              : isToday
-                                ? 'bg-slate-950 border-emerald-500/50 text-emerald-300 hover:bg-slate-800'
-                                : 'bg-slate-950/60 border-transparent text-slate-200 hover:bg-slate-800 hover:border-slate-700'
+                            isSelected && isToday
+                              ? 'bg-emerald-500 border-emerald-300 ring-2 ring-sky-400/75 text-white font-extrabold'
+                              : isSelected
+                                ? 'bg-emerald-500 border-emerald-400 text-white font-extrabold'
+                                : isToday
+                                  ? 'bg-sky-500/15 border-sky-400/80 text-sky-200 font-extrabold hover:bg-sky-500/25'
+                                  : 'bg-slate-950/60 border-transparent text-slate-200 hover:bg-slate-800 hover:border-slate-700'
                           }`}
                         >
                           <span>{cell.day}</span>
-                          {hasMark && (
-                            <span
-                              className={`w-1 h-1 rounded-full mt-0.5 ${
-                                isSelected ? 'bg-white' : 'bg-emerald-400'
-                              }`}
-                            />
-                          )}
+                          <span
+                            aria-hidden="true"
+                            className={`w-1.5 h-1.5 rounded-full mt-0.5 ${
+                              hasMark
+                                ? isSelected
+                                  ? 'bg-white'
+                                  : 'bg-emerald-400'
+                                : 'bg-transparent'
+                            }`}
+                          />
                         </button>
                       );
                     })}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1 text-[11px] text-slate-400 pt-0.5">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded border border-sky-400/80 bg-sky-500/20 inline-block" />
+                      Hoje
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded bg-emerald-500 inline-block" />
+                      Selecionado
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                      Com registro
+                    </span>
                   </div>
                 </>
               )}

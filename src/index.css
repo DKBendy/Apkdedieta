@@ -40,13 +40,23 @@
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
   html {
     color-scheme: dark;
     background-color: #13151a;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   body {
     padding-bottom: 0;
+    overflow-x: hidden;
+    max-width: 100%;
   }
 
   :is(button, a, input, select, textarea, [tabindex]):focus-visible {

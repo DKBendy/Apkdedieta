@@ -794,12 +794,12 @@ export const WeightTab: React.FC<WeightTabProps> = ({
   return (
     <section className="space-y-6">
       {/* Seletor principal de sub-visão */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl p-2 border border-slate-800">
-        <div className="grid grid-cols-3 gap-1.5 w-full sm:w-auto">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 rounded-2xl p-1.5 sm:p-2 border border-slate-800">
+        <div className="grid grid-cols-3 gap-1 sm:gap-1.5 w-full sm:w-auto">
           <button
             type="button"
             onClick={() => setSubView('charts')}
-            className={`px-3 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            className={`px-1.5 sm:px-4 py-2 min-h-[44px] rounded-xl text-[11px] sm:text-xs font-extrabold transition leading-tight text-center ${
               subView === 'charts'
                 ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -810,7 +810,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           <button
             type="button"
             onClick={() => setSubView('photos')}
-            className={`px-3 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            className={`px-1.5 sm:px-4 py-2 min-h-[44px] rounded-xl text-[11px] sm:text-xs font-extrabold transition leading-tight text-center ${
               subView === 'photos'
                 ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -821,7 +821,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           <button
             type="button"
             onClick={() => setSubView('monthly')}
-            className={`px-3 sm:px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold transition whitespace-nowrap ${
+            className={`px-1.5 sm:px-4 py-2 min-h-[44px] rounded-xl text-[11px] sm:text-xs font-extrabold transition leading-tight text-center ${
               subView === 'monthly'
                 ? 'bg-emerald-500 text-white'
                 : 'text-slate-300 hover:text-white hover:bg-slate-800/70'
@@ -876,8 +876,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           onFeedback={onFeedback}
         />
       ) : subView === 'monthly' ? (
-        <div className="space-y-6">
-          <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-5">
+        <div className="space-y-6 min-w-0">
+          <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-5 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
               <div>
                 <h2 className="text-base font-extrabold text-white">Relatório Mensal de Evolução</h2>
@@ -1000,28 +1000,28 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <Download className="w-4 h-4 text-emerald-400" /> Exportar Relatório Mensal:
                 </span>
-                <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+                <div className="flex flex-wrap rounded-xl bg-slate-950 p-1 border border-slate-800 w-full sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setExportMode('save_and_share')}
-                    className={`inline-flex items-center gap-1 px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold transition ${
+                    className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 min-h-[40px] rounded-lg text-xs font-bold transition whitespace-nowrap ${
                       exportMode === 'save_and_share'
                         ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
                         : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
-                    <Share2 className="w-3.5 h-3.5" /> Salvar e Compartilhar
+                    <Share2 className="w-3.5 h-3.5 shrink-0" /> Salvar e Compartilhar
                   </button>
                   <button
                     type="button"
                     onClick={() => setExportMode('save_only')}
-                    className={`inline-flex items-center gap-1 px-3 py-2 min-h-[38px] rounded-lg text-xs font-bold transition ${
+                    className={`flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 min-h-[40px] rounded-lg text-xs font-bold transition whitespace-nowrap ${
                       exportMode === 'save_only'
                         ? 'bg-sky-500/20 text-sky-300 border border-sky-500/35'
                         : 'text-slate-400 hover:text-slate-200 border border-transparent'
                     }`}
                   >
-                    <Download className="w-3.5 h-3.5" /> Só Salvar
+                    <Download className="w-3.5 h-3.5 shrink-0" /> Só Salvar
                   </button>
                 </div>
               </div>
@@ -1050,9 +1050,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       ) : (
         <div className="space-y-6">
           {/* SEÇÃO 1: RESUMO & CONSUMO */}
-          <div ref={summaryRef} id="sec-resumo" className="scroll-mt-20 space-y-6">
+          <div ref={summaryRef} id="sec-resumo" className="scroll-mt-20 space-y-6 min-w-0">
             {/* Resumo Automático da Semana (7 dias) */}
-            <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-emerald-500/25 space-y-4">
+            <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-emerald-500/25 space-y-4 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-extrabold text-white flex items-center gap-2">
@@ -1128,7 +1128,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             </div>
 
             {/* Comparativo Semanal: Esta semana vs Semana passada */}
-            <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+            <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-4 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-bold text-white">Esta Semana vs Semana Passada</h2>
@@ -1226,7 +1226,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
             </div>
 
             {/* Consumo diário ao longo dos dias */}
-            <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-5">
+            <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-5 min-w-0">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
@@ -1331,8 +1331,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           </div>
 
           {/* SEÇÃO 2: PESO */}
-          <div ref={weightRef} id="sec-peso" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <div className="lg:col-span-4 bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800">
+          <div ref={weightRef} id="sec-peso" className="scroll-mt-20 grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+            <div className="lg:col-span-4 bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 min-w-0">
               <h2 className="text-base font-bold text-white mb-1 flex items-center gap-2">
                 <Scale className="w-5 h-5 text-emerald-400" />
                 <span>Registrar Peso</span>
@@ -1449,9 +1449,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
               })()}
             </div>
 
-            <div className="lg:col-span-8 space-y-6">
+            <div className="lg:col-span-8 space-y-5 sm:space-y-6 min-w-0">
               {/* Meta de Peso Desejado */}
-              <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+              <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-4 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
                     <div className="bg-sky-500/15 text-sky-400 p-2.5 rounded-xl">
@@ -1547,7 +1547,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 ) : null}
               </div>
 
-              <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800">
+              <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 min-w-0">
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                   <div>
                     <h3 className="text-base font-bold text-white">Gráfico de Peso & Média 7 Dias (kg)</h3>
@@ -1568,7 +1568,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 </div>
               </div>
 
-              <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800">
+              <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 min-w-0">
                 <h3 className="text-base font-bold text-white mb-4">Histórico de Pesagens</h3>
                 {weightLogs.length === 0 ? (
                   <p className="text-xs text-slate-400">Nenhuma pesagem registrada ainda.</p>
@@ -1720,7 +1720,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           </div>
 
           {/* SEÇÃO 3: TREINOS */}
-          <div ref={workoutsRef} id="sec-treinos" className="scroll-mt-20 bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+          <div ref={workoutsRef} id="sec-treinos" className="scroll-mt-20 bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <div className="bg-amber-500/15 text-amber-400 p-2.5 rounded-xl">
@@ -1976,18 +1976,18 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                       </div>
                     )}
 
-                    <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-4">
+                    <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-4 min-w-0">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h2 className="text-base font-bold text-white flex items-center gap-2">
-                            <Ruler className="w-5 h-5 text-emerald-400" />
+                            <Ruler className="w-5 h-5 text-emerald-400 shrink-0" />
                             <span>Evolução das Medidas Corporais</span>
                           </h2>
                           <p className="text-xs text-slate-400 mt-0.5">
                             Destaque na cintura, abdômen e quadril em centímetros.
                           </p>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           {latestWaist !== null && (
                             <span className="text-xs font-extrabold text-emerald-300 tabular-nums">
                               Cintura atual: {latestWaist.toFixed(1)} cm
@@ -2044,7 +2044,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                       </div>
                     </div>
 
-                    <div className="bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800">
+                    <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 min-w-0">
                       <h3 className="text-base font-bold text-white mb-4">Histórico de Medidas</h3>
                       <div className="divide-y divide-slate-800">
                         {sortedMeasurements
@@ -2090,7 +2090,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           <div
             ref={achievementsRef}
             id="sec-conquistas"
-            className="scroll-mt-20 bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-800 space-y-5"
+            className="scroll-mt-20 bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-5 min-w-0"
           >
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800">
               <div className="flex items-center gap-3">

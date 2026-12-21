@@ -188,8 +188,12 @@ export default function App() {
   const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
   const [cloudLastSyncedLabel, setCloudLastSyncedLabel] = useState<string | undefined>(undefined);
   const [cloudAuthBusy, setCloudAuthBusy] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false,
+  );
 
   const alertTimerRef = useRef<number | null>(null);
+  const undoCallbackRef = useRef<(() => void) | null>(null);
   const lastBackPressRef = useRef<number>(0);
   const [todayISO, setTodayISO] = useState<string>(() => getTodayISO());
   const todayISORef = useRef<string>(todayISO);
@@ -204,6 +208,7 @@ export default function App() {
   const retryAttemptRef = useRef(0);
   const isFlushingRef = useRef(false);
   const flushAgainRef = useRef(false);
+  const hasUserNavigatedDateRef = useRef(false);
   const [localMutationNonce, setLocalMutationNonce] = useState(0);
 
   const setAppState = useCallback((updater: SetStateAction<AppState>) => {
@@ -353,14 +358,29 @@ export default function App() {
   }, [appState]);
 
   const showBanner = useCallback(
-    (title: string, message: string, mode: BannerMode = 'info') => {
-      setAlert({ visible: true, title, message, mode });
+    (
+      title: string,
+      message: string,
+      mode: BannerMode = 'info',
+      options?: { undoLabel?: string; onUndo?: () => void; durationMs?: number },
+    ) => {
+      const hasUndo = Boolean(options?.onUndo);
+      undoCallbackRef.current = options?.onUndo ?? null;
+      setAlert({
+        visible: true,
+        title,
+        message,
+        mode,
+        undoLabel: hasUndo ? options?.undoLabel || 'Desfazer' : undefined,
+      });
       if (alertTimerRef.current) {
         window.clearTimeout(alertTimerRef.current);
       }
-      const timeoutMs = mode === 'water' || mode === 'error' ? 7500 : 4000;
+      const timeoutMs =
+        options?.durationMs ?? (hasUndo ? 6000 : mode === 'water' || mode === 'error' ? 7500 : 4000);
       alertTimerRef.current = window.setTimeout(() => {
-        setAlert((prev) => ({ ...prev, visible: false }));
+        undoCallbackRef.current = null;
+        setAlert((prev) => ({ ...prev, visible: false, undoLabel: undefined }));
       }, timeoutMs);
     },
     [],
@@ -370,13 +390,29 @@ export default function App() {
     if (alertTimerRef.current) {
       window.clearTimeout(alertTimerRef.current);
     }
-    setAlert((prev) => ({ ...prev, visible: false }));
+    undoCallbackRef.current = null;
+    setAlert((prev) => ({ ...prev, visible: false, undoLabel: undefined }));
+  }, []);
+
+  const handleBannerUndo = useCallback(() => {
+    const cb = undoCallbackRef.current;
+    if (!cb) return;
+    undoCallbackRef.current = null;
+    if (alertTimerRef.current) {
+      window.clearTimeout(alertTimerRef.current);
+      alertTimerRef.current = null;
+    }
+    cb();
+    setAlert((prev) => ({ ...prev, visible: false, undoLabel: undefined }));
   }, []);
 
   const reportNonBlockingSyncError = useCallback(
     (message: string, forceBanner = false) => {
       setCloudSyncStatus('error');
       setCloudSyncError(message);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false && !forceBanner) {
+        return;
+      }
       const now = Date.now();
       if (forceBanner || now - lastSyncErrorToastAtRef.current > 30000) {
         lastSyncErrorToastAtRef.current = now;
@@ -524,11 +560,17 @@ export default function App() {
 
         // Se o usuário clicou em algo durante o carregamento inicial, preserva o campo sujo local
         const liveMeta = syncMetaRef.current;
-        const resolvedState = overlayDirtyLocalFields(
-          session.mergedState,
-          appStateRef.current,
-          liveMeta,
-        );
+        const pinnedSelectedDate = hasUserNavigatedDateRef.current
+          ? appStateRef.current.selectedDate
+          : getTodayISO();
+        const resolvedState: AppState = {
+          ...overlayDirtyLocalFields(
+            session.mergedState,
+            appStateRef.current,
+            liveMeta,
+          ),
+          selectedDate: pinnedSelectedDate,
+        };
         const resolvedMeta = overlayDirtySyncMeta(session.nextSyncMeta, liveMeta);
         syncMetaRef.current = resolvedMeta;
         saveSyncMeta(resolvedMeta);
@@ -589,6 +631,7 @@ export default function App() {
               const next = normalizeParsedAppState({
                 ...prev,
                 ...mergedPatch,
+                selectedDate: prev.selectedDate,
               });
               if (JSON.stringify(next) !== JSON.stringify(prev)) {
                 appStateRef.current = next;
@@ -743,9 +786,14 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [localMutationNonce, firebaseUser, cloudSessionReady, authSession.verified, flushPendingToCloud]);
 
-  // Reconexão automática quando o dispositivo volta a ficar online
+  // Monitoramento de rede (offline sem pânico + reconexão automática)
   useEffect(() => {
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+
     const handleOnline = () => {
+      setIsOnline(true);
       if (!authSession.user || !authSession.verified) return;
       retryAttemptRef.current = 0;
       if (!cloudSessionReady) {
@@ -757,8 +805,12 @@ export default function App() {
       }
     };
 
+    window.addEventListener('offline', handleOffline);
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
   }, [authSession.user, authSession.verified, cloudSessionReady, cloudSyncStatus, flushPendingToCloud]);
 
   const handleGoogleSignIn = useCallback(async () => {
@@ -815,11 +867,17 @@ export default function App() {
           syncMetaRef.current,
         );
         knownDocsRef.current = session.knownDocs;
-        const resolvedState = overlayDirtyLocalFields(
-          session.mergedState,
-          appStateRef.current,
-          syncMetaRef.current,
-        );
+        const pinnedSelectedDate = hasUserNavigatedDateRef.current
+          ? appStateRef.current.selectedDate
+          : getTodayISO();
+        const resolvedState: AppState = {
+          ...overlayDirtyLocalFields(
+            session.mergedState,
+            appStateRef.current,
+            syncMetaRef.current,
+          ),
+          selectedDate: pinnedSelectedDate,
+        };
         const resolvedMeta = overlayDirtySyncMeta(session.nextSyncMeta, syncMetaRef.current);
         syncMetaRef.current = resolvedMeta;
         saveSyncMeta(resolvedMeta);
@@ -962,12 +1020,23 @@ export default function App() {
   const loggedDatesSet = useMemo(() => {
     const set = new Set<string>();
     Object.entries(appState.days).forEach(([iso, day]) => {
-      if ((day.foods?.length || 0) > 0 || (Number(day.water) || 0) > 0) {
+      if (
+        (day.foods?.length || 0) > 0 ||
+        (Number(day.water) || 0) > 0 ||
+        (day.workouts?.length || 0) > 0 ||
+        (day.takenSupplements?.length || 0) > 0
+      ) {
         set.add(iso);
       }
     });
+    appState.weightLogs.forEach((w) => {
+      if (w.date) set.add(w.date);
+    });
+    appState.bodyMeasurements.forEach((m) => {
+      if (m.date) set.add(m.date);
+    });
     return set;
-  }, [appState.days]);
+  }, [appState.days, appState.weightLogs, appState.bodyMeasurements]);
 
   const yesterdayDate = useMemo(
     () => getPreviousDateISO(appState.selectedDate),
@@ -1165,6 +1234,7 @@ export default function App() {
 
     todayISORef.current = nextToday;
     setTodayISO(nextToday);
+    hasUserNavigatedDateRef.current = false;
     setAppState((prev) => {
       if (prev.selectedDate === nextToday) return prev;
       return {
@@ -1249,6 +1319,7 @@ export default function App() {
       setTodayISO(currentToday);
     }
     const nextDate = date || currentToday;
+    hasUserNavigatedDateRef.current = nextDate !== currentToday;
     setAppState((prev) => ({
       ...prev,
       selectedDate: nextDate,
@@ -1288,6 +1359,34 @@ export default function App() {
       'Hidratação Atualizada',
       `+${amount} ml registrados (${nextWater} ml em ${targetDate === todayISO ? 'hoje' : formatDateBR(targetDate)}).`,
       'success',
+      {
+        undoLabel: 'Desfazer',
+        durationMs: 6000,
+        onUndo: () => {
+          setWaterUndoStackByDate((prev) => {
+            const stack = prev[targetDate] || [];
+            if (stack.length === 0) return prev;
+            const idx = stack.lastIndexOf(amount);
+            const nextStack =
+              idx >= 0 ? [...stack.slice(0, idx), ...stack.slice(idx + 1)] : stack.slice(0, -1);
+            return { ...prev, [targetDate]: nextStack };
+          });
+          setAppState((prev) => {
+            const current = prev.days[targetDate];
+            if (!current) return prev;
+            return {
+              ...prev,
+              days: {
+                ...prev.days,
+                [targetDate]: {
+                  ...current,
+                  water: Math.max(0, (Number(current.water) || 0) - amount),
+                },
+              },
+            };
+          });
+        },
+      },
     );
   };
 
@@ -1554,13 +1653,14 @@ export default function App() {
   };
 
   const handleAddFood = (item: LoggedFoodItem) => {
+    const targetDate = appStateRef.current.selectedDate;
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             foods: [...current.foods, item],
           },
@@ -1571,18 +1671,42 @@ export default function App() {
       'Alimento Adicionado',
       `${item.name} (${item.calories} kcal) salvo em ${item.meal}.`,
       'success',
+      {
+        undoLabel: 'Desfazer',
+        durationMs: 6000,
+        onUndo: () => {
+          setAppState((prev) => {
+            const current = prev.days[targetDate];
+            if (!current) return prev;
+            const nextFoods = current.foods.filter((f) => f.id !== item.id);
+            if (nextFoods.length === current.foods.length) return prev;
+            return {
+              ...prev,
+              days: {
+                ...prev.days,
+                [targetDate]: {
+                  ...current,
+                  foods: nextFoods,
+                },
+              },
+            };
+          });
+        },
+      },
     );
   };
 
   const handleAddMultipleFoods = (items: LoggedFoodItem[]) => {
     if (items.length === 0) return;
+    const targetDate = appStateRef.current.selectedDate;
+    const addedIds = new Set(items.map((i) => i.id));
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             foods: [...current.foods, ...items],
           },
@@ -1591,8 +1715,30 @@ export default function App() {
     });
     showBanner(
       'Itens Adicionados',
-      `${items.length} ${items.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${formatDateBR(appState.selectedDate)}.`,
+      `${items.length} ${items.length === 1 ? 'item adicionado' : 'itens adicionados'} em ${formatDateBR(targetDate)}.`,
       'success',
+      {
+        undoLabel: 'Desfazer',
+        durationMs: 6000,
+        onUndo: () => {
+          setAppState((prev) => {
+            const current = prev.days[targetDate];
+            if (!current) return prev;
+            const nextFoods = current.foods.filter((f) => !addedIds.has(f.id));
+            if (nextFoods.length === current.foods.length) return prev;
+            return {
+              ...prev,
+              days: {
+                ...prev.days,
+                [targetDate]: {
+                  ...current,
+                  foods: nextFoods,
+                },
+              },
+            };
+          });
+        },
+      },
     );
   };
 
@@ -1613,14 +1759,15 @@ export default function App() {
     showBanner('Item Atualizado', `"${updated.name}" foi atualizado.`, 'success');
   };
 
-  const handleRemoveFood = (foodId: string) => {
+  const handleRemoveFood = (foodId: string, targetDateOverride?: string) => {
+    const targetDate = targetDateOverride || appStateRef.current.selectedDate;
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             foods: current.foods.filter((f) => f.id !== foodId),
           },
@@ -1630,13 +1777,53 @@ export default function App() {
   };
 
   const handleRequestRemoveFood = (item: LoggedFoodItem) => {
+    const targetDate = appStateRef.current.selectedDate;
     setConfirmState({
       open: true,
       title: 'Excluir alimento?',
-      message: `Deseja remover "${item.name}" (${item.calories} kcal · ${item.meal}) do registro de ${formatDateBR(appState.selectedDate)}?`,
+      message: `Deseja remover "${item.name}" (${item.calories} kcal · ${item.meal}) do registro de ${formatDateBR(targetDate)}?`,
       onConfirm: () => {
-        handleRemoveFood(item.id);
-        showBanner('Alimento Removido', `"${item.name}" foi excluído da refeição.`, 'success');
+        const existingFoods = appStateRef.current.days[targetDate]?.foods || [];
+        const originalIndex = existingFoods.findIndex((f) => f.id === item.id);
+        handleRemoveFood(item.id, targetDate);
+        showBanner(
+          'Alimento Removido',
+          `"${item.name}" foi excluído da refeição.`,
+          'success',
+          {
+            undoLabel: 'Desfazer',
+            durationMs: 6000,
+            onUndo: () => {
+              setAppState((prev) => {
+                const current = prev.days[targetDate] || {
+                  water: 0,
+                  foods: [],
+                  takenSupplements: [],
+                  workouts: [],
+                };
+                if (current.foods.some((f) => f.id === item.id)) {
+                  return prev;
+                }
+                const nextFoods = [...current.foods];
+                const insertAt =
+                  originalIndex >= 0 && originalIndex <= nextFoods.length
+                    ? originalIndex
+                    : nextFoods.length;
+                nextFoods.splice(insertAt, 0, item);
+                return {
+                  ...prev,
+                  days: {
+                    ...prev.days,
+                    [targetDate]: {
+                      ...current,
+                      foods: nextFoods,
+                    },
+                  },
+                };
+              });
+            },
+          },
+        );
       },
     });
   };
@@ -2159,6 +2346,7 @@ export default function App() {
         <AlertBanner
           alert={alert}
           onQuickAddWater={() => dismissBanner()}
+          onUndo={handleBannerUndo}
           onDismiss={dismissBanner}
         />
         <OnboardingScreen
@@ -2171,7 +2359,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 md:pb-10">
+    <div className="min-h-screen bg-slate-950 text-slate-100 pb-24 md:pb-10 overflow-x-hidden w-full">
       {splashPhase !== 'hidden' && <SplashScreen fadingOut={splashPhase === 'fading'} />}
       <AlertBanner
         alert={alert}
@@ -2179,6 +2367,7 @@ export default function App() {
           handleAddWater(ml);
           dismissBanner();
         }}
+        onUndo={handleBannerUndo}
         onDismiss={dismissBanner}
       />
 
@@ -2191,13 +2380,14 @@ export default function App() {
         markedDates={loggedDatesSet}
       />
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-6">
+      <main className="max-w-6xl mx-auto px-3 sm:px-6 pt-4 sm:pt-6 min-w-0">
         {activeTab === 'dashboard' && (
           <DashboardTab
             selectedDate={appState.selectedDate}
             todayISO={todayISO}
             dayData={selectedDay}
             days={appState.days}
+            weightLogs={appState.weightLogs}
             yesterdayFoodsCount={yesterdayFoods.length}
             targets={targets}
             userWeightKg={appState.profile.weight}
@@ -2209,6 +2399,7 @@ export default function App() {
             supplementTakenTimes={selectedDateSuppTimes}
             lastWaterAddedMl={lastWaterAddedMl}
             workoutCalorieCredit={Boolean(appState.profile.workoutCalorieCredit)}
+            isOffline={!isOnline}
             cloudConnected={Boolean(cloudAccountInfo)}
             cloudSyncStatus={cloudSyncStatus}
             cloudSyncError={cloudSyncError}
@@ -2220,6 +2411,10 @@ export default function App() {
                 cloudSyncStatus === 'connecting',
             )}
             onForceCloudSync={handleForceCloudSync}
+            onGoToWeighIn={() => {
+              setActiveTab('weight');
+              setEvolucaoFocusSignal({ section: 'weight', nonce: Date.now() });
+            }}
             pendingFoodSelection={pendingFoodSelection}
             onPendingFoodSelectionConsumed={handlePendingFoodSelectionConsumed}
             pendingShortcutAction={pendingShortcutAction}
