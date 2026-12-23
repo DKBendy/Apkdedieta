@@ -2,6 +2,7 @@ import { FOOD_CATALOG, GOAL_CONFIG } from '../data/foods';
 import type {
   AppState,
   BodyMeasurementLog,
+  BottleSizeMl,
   DayData,
   FastingState,
   FavoriteMeal,
@@ -23,6 +24,22 @@ import type {
 } from '../types/nutriflow';
 
 export const STORAGE_KEY = 'nutriflow_data_v1';
+
+export const BOTTLE_SIZE_OPTIONS = [500, 750, 1000] as const;
+
+export function normalizeBottleSizeMl(val: unknown): BottleSizeMl {
+  const num = Number(val);
+  if (num === 750) return 750;
+  if (num === 1000) return 1000;
+  return 500;
+}
+
+export function getSupplementAutoWaterMl(supplementName: string): number {
+  const norm = normalizeSearchText(supplementName);
+  if (norm.includes('whey')) return 300;
+  if (norm.includes('creatina')) return 200;
+  return 0;
+}
 
 export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
   { ml: 200, label: 'Copo' },
@@ -123,6 +140,7 @@ export function getDefaultState(): AppState {
       activity: 1.55,
       goal: 'maintain',
       waterTarget: 2450,
+      bottleSizeMl: 500,
       workoutCalorieCredit: false,
     },
     reminder: {
@@ -484,6 +502,7 @@ export function normalizeParsedAppState(parsed: Partial<AppState>): AppState {
     activity: clampNumber(rawProfile?.activity, def.profile.activity, 1.0, 2.5),
     goal: safeGoal,
     waterTarget: Math.round(clampNumber(rawProfile?.waterTarget, def.profile.waterTarget, 300, 15000)),
+    bottleSizeMl: normalizeBottleSizeMl(rawProfile?.bottleSizeMl),
     workoutCalorieCredit: Boolean(rawProfile?.workoutCalorieCredit),
     manualTargetsEnabled,
   };

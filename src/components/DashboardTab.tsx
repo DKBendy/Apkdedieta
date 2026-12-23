@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { FOOD_CATALOG, MEAL_CATEGORIES } from '../data/foods';
 import type {
+  BottleSizeMl,
   DayData,
   FavoriteMeal,
   FeedbackCallback,
@@ -106,6 +107,7 @@ interface DashboardTabProps {
   customFoods: FoodCatalogItem[];
   favoriteMeals: FavoriteMeal[];
   waterPresets: WaterPreset[];
+  bottleSizeMl?: BottleSizeMl;
   supplements: SupplementItem[];
   supplementTakenTimes?: Record<string, string>;
   lastWaterAddedMl?: number;
@@ -178,6 +180,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   customFoods,
   favoriteMeals,
   waterPresets,
+  bottleSizeMl = 500,
   supplements,
   supplementTakenTimes = {},
   lastWaterAddedMl = 0,
@@ -267,7 +270,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setNativeUpdateNotice(null);
   };
   const activeTodayISO = todayISOProp || getTodayISO();
-  const [clockTick, setClockTick] = useState(0);
   const [dismissedWeighInDate, setDismissedWeighInDate] = useState<string>(() => {
     try {
       return localStorage.getItem('nutriflow_dismissed_weighin_chip_v1') || '';
@@ -283,13 +285,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const [showSimpleSuggestions, setShowSimpleSuggestions] = useState(false);
   const [foodsOverflowOpen, setFoodsOverflowOpen] = useState(false);
   const foodsOverflowRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setClockTick((t) => t + 1);
-    }, 60000);
-    return () => window.clearInterval(timer);
-  }, []);
 
   const handleDismissWeighInChip = () => {
     try {
@@ -562,7 +557,28 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const water = Number(dayData.water) || 0;
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
-  const waterRem = Math.max(0, targets.waterTarget - water);
+  const estimatedBottlesCount = water / bottleSizeMl;
+  const estimatedBottlesLabel = Number.isInteger(estimatedBottlesCount)
+    ? String(estimatedBottlesCount)
+    : estimatedBottlesCount.toFixed(1).replace('.', ',');
+
+  const secondaryWaterPresets = useMemo(
+    () =>
+      waterPresets.filter((btn) => {
+        if (btn.ml === bottleSizeMl) return false;
+        const normLabel = normalizeSearchText(btn.label);
+        if (
+          (btn.ml === 500 || btn.ml === 600) &&
+          (normLabel.startsWith('garraf') ||
+            normLabel === `${btn.ml}ml` ||
+            normLabel === `${btn.ml} ml`)
+        ) {
+          return false;
+        }
+        return true;
+      }),
+    [waterPresets, bottleSizeMl],
+  );
 
   const simpleSuggestions = useMemo(
     () =>
@@ -583,34 +599,6 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     () => computeActiveStreaks(days, targets.waterTarget, activeTodayISO),
     [days, targets.waterTarget, activeTodayISO],
   );
-
-  const waterRhythm = useMemo(() => {
-    if (selectedDate !== activeTodayISO || cloudHydrating || targets.waterTarget <= 0) {
-      return null;
-    }
-    void clockTick;
-    const now = new Date();
-    const hourDec = now.getHours() + now.getMinutes() / 60;
-    const ratio = Math.max(0, Math.min(1, (hourDec - 7) / 15));
-    const pct = Math.round(ratio * 100);
-    const expectedMl = Math.round((targets.waterTarget * ratio) / 50) * 50;
-    const showMarker = ratio > 0.03 && ratio < 0.98;
-    let statusText = '';
-    let toneClass = 'text-slate-400';
-    if (water < targets.waterTarget && hourDec >= 7.5) {
-      if (water >= expectedMl + 200) {
-        statusText = `Ritmo adiantado (~${expectedMl} ml esperado agora)`;
-        toneClass = 'text-emerald-300';
-      } else if (water >= expectedMl - 250) {
-        statusText = `Ritmo ok (~${expectedMl} ml esperado agora)`;
-        toneClass = 'text-sky-300';
-      } else {
-        statusText = `Um pouco atrás (~${expectedMl} ml esperado agora)`;
-        toneClass = 'text-amber-300/90';
-      }
-    }
-    return { pct, expectedMl, showMarker, statusText, toneClass };
-  }, [selectedDate, activeTodayISO, cloudHydrating, targets.waterTarget, water, clockTick]);
 
   const daysSinceLastWeighIn = useMemo(() => {
     if (!weightLogs || weightLogs.length === 0) return null;
@@ -1355,9 +1343,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       <span className="text-sky-400 text-sm font-semibold whitespace-nowrap">/ {targets.waterTarget} ml</span>
                     </div>
                     <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                      {waterRem > 0
-                        ? `Faltam ${waterRem} ml para sua meta (${waterPct}%)`
-                        : `Meta diária de ${targets.waterTarget} ml concluída!`}
+                      {water === 0
+                        ? `Estimativa pelas garrafas · referência ${targets.waterTarget} ml`
+                        : `Total estimado hoje (~${estimatedBottlesLabel} ${estimatedBottlesCount === 1 ? 'garrafa' : 'garrafas'}) · ${waterPct}% da referência`}
                     </p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
@@ -1379,7 +1367,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       disabled={water === 0}
                       title="Zerar água de hoje"
                       aria-label="Zerar água de hoje"
-                      className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 rounded-xl transition text-slate-400 hover:text-rose-300"
+                      className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-slate-950 hover:bg-slate-800 disabled:opacity-40 border border-slate-800 rounded-xl transition text-slate-400 hover:text-slate-200"
                     >
                       <RotateCcw className="w-4 h-4" />
                     </button>
@@ -1387,32 +1375,26 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 </div>
               )}
 
-              <div className="mb-5">
-                <div className="relative">
-                  <div className="w-full h-3 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
-                    <div
-                      className="h-full bg-sky-400 rounded-full transition-all duration-300"
-                      style={{ width: `${cloudHydrating ? 0 : waterPct}%` }}
-                    />
-                  </div>
-                  {waterRhythm?.showMarker && (
-                    <span
-                      aria-hidden="true"
-                      title={`Referência para o horário: ~${waterRhythm.expectedMl} ml`}
-                      className="absolute -top-0.5 w-0.5 h-4 bg-white/85 rounded-full pointer-events-none shadow-sm"
-                      style={{ left: `clamp(4px, ${waterRhythm.pct}%, calc(100% - 4px))` }}
-                    />
-                  )}
+              <div className="mb-4">
+                <div className="w-full h-2.5 bg-slate-950 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                  <div
+                    className="h-full bg-sky-400 rounded-full transition-all duration-300"
+                    style={{ width: `${cloudHydrating ? 0 : waterPct}%` }}
+                  />
                 </div>
-                {waterRhythm?.statusText && (
-                  <p className={`text-[11px] font-medium mt-1.5 tabular-nums ${waterRhythm.toneClass}`}>
-                    {waterRhythm.statusText}
-                  </p>
-                )}
               </div>
 
+              <button
+                type="button"
+                onClick={() => onAddWater(bottleSizeMl)}
+                className="w-full min-h-[48px] mb-3 px-4 py-2.5 rounded-2xl bg-sky-400 hover:bg-sky-300 active:scale-[0.99] text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm shadow-sky-500/20 transition"
+              >
+                <Droplets className="w-4 h-4 shrink-0" />
+                <span className="tabular-nums">+1 garrafa ({bottleSizeMl} ml)</span>
+              </button>
+
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-xs font-semibold text-slate-400">Atalhos rápidos</span>
+                <span className="text-xs font-semibold text-slate-400">Outros atalhos</span>
                 <button
                   type="button"
                   onClick={() => setWaterPresetsOpen(true)}
@@ -1421,19 +1403,29 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <SlidersHorizontal className="w-3.5 h-3.5" /> Ajustar copos
                 </button>
               </div>
-              <div className="grid grid-cols-3 gap-2 mb-3">
-                {waterPresets.map((btn, idx) => (
-                  <button
-                    key={`${btn.label}-${idx}`}
-                    type="button"
-                    onClick={() => onAddWater(btn.ml)}
-                    className="bg-slate-950/80 hover:bg-sky-500/15 active:scale-95 border border-sky-500/25 rounded-2xl py-2.5 px-2 min-h-[48px] flex flex-col items-center justify-center transition"
-                  >
-                    <span className="text-xs font-bold text-white tabular-nums">+{btn.ml} ml</span>
-                    <span className="text-[11px] text-sky-400 truncate max-w-full">{btn.label}</span>
-                  </button>
-                ))}
-              </div>
+              {secondaryWaterPresets.length > 0 && (
+                <div
+                  className={`grid gap-2 mb-3 ${
+                    secondaryWaterPresets.length === 1
+                      ? 'grid-cols-1'
+                      : secondaryWaterPresets.length === 2
+                        ? 'grid-cols-2'
+                        : 'grid-cols-3'
+                  }`}
+                >
+                  {secondaryWaterPresets.map((btn, idx) => (
+                    <button
+                      key={`${btn.label}-${idx}`}
+                      type="button"
+                      onClick={() => onAddWater(btn.ml)}
+                      className="bg-slate-950/80 hover:bg-sky-500/15 active:scale-95 border border-sky-500/25 rounded-2xl py-2 px-2 min-h-[44px] flex flex-col items-center justify-center transition"
+                    >
+                      <span className="text-xs font-bold text-white tabular-nums">+{btn.ml} ml</span>
+                      <span className="text-[11px] text-sky-400 truncate max-w-full">{btn.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <form onSubmit={handleCustomWaterSubmit} className="flex gap-2">
                 <input
@@ -1448,7 +1440,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                 />
                 <button
                   type="submit"
-                  className="bg-sky-400 text-slate-950 hover:bg-sky-300 font-bold text-xs px-4 py-2 min-h-[44px] rounded-xl transition shrink-0 whitespace-nowrap"
+                  className="bg-slate-800 hover:bg-slate-700 text-sky-300 border border-slate-700 font-bold text-xs px-4 py-2 min-h-[44px] rounded-xl transition shrink-0 whitespace-nowrap"
                 >
                   Adicionar
                 </button>

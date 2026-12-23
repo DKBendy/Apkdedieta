@@ -20,10 +20,12 @@ import {
   X,
 } from 'lucide-react';
 import { ACTIVITY_OPTIONS, GOAL_CONFIG } from '../data/foods';
-import type { BiologicalSex, FeedbackCallback, GoalKey, UserProfile } from '../types/nutriflow';
+import type { BiologicalSex, BottleSizeMl, FeedbackCallback, GoalKey, UserProfile } from '../types/nutriflow';
 import {
+  BOTTLE_SIZE_OPTIONS,
   calculateNutritionTargets,
   getBmiClassification,
+  normalizeBottleSizeMl,
   type ConsistencyAchievement,
 } from '../utils/calculations';
 import { ApkUpdateCard } from './ApkUpdateCard';
@@ -101,6 +103,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
   const [activity, setActivity] = useState(String(profile.activity));
   const [goal, setGoal] = useState<GoalKey>(profile.goal);
   const [waterTarget, setWaterTarget] = useState(String(profile.waterTarget));
+  const [bottleSizeMl, setBottleSizeMl] = useState<BottleSizeMl>(() => normalizeBottleSizeMl(profile.bottleSizeMl));
   const [manualTargetsEnabled, setManualTargetsEnabled] = useState(Boolean(profile.manualTargetsEnabled));
   const [manualCalories, setManualCalories] = useState(String(profile.manualCalories || ''));
   const [manualProtein, setManualProtein] = useState(String(profile.manualProtein || ''));
@@ -117,6 +120,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
     setActivity(String(src.activity));
     setGoal(src.goal);
     setWaterTarget(String(src.waterTarget || autoCalc.recommendedWater));
+    setBottleSizeMl(normalizeBottleSizeMl(src.bottleSizeMl));
     setManualTargetsEnabled(Boolean(src.manualTargetsEnabled));
     setManualCalories(String(src.manualCalories || autoCalc.targetCalories));
     setManualProtein(String(src.manualProtein || autoCalc.proteinGrams));
@@ -193,6 +197,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
       activity: safeActivity,
       goal,
       waterTarget: safeWaterTarget,
+      bottleSizeMl: normalizeBottleSizeMl(bottleSizeMl),
       manualTargetsEnabled,
     };
 
@@ -302,6 +307,49 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                 <div className="bg-slate-950/70 border border-slate-800 rounded-2xl p-4">
                   <span className="text-[11px] font-medium text-slate-400 block">Objetivo Atual</span>
                   <span className="text-sm font-bold text-emerald-400 mt-1 block">{goalLabel}</span>
+                </div>
+              </div>
+
+              <div className="bg-slate-950/80 border border-sky-500/25 rounded-2xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-bold text-sky-300">Tamanho da minha garrafa</h3>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Usado no atalho +1 garrafa da aba Hoje para estimar sua água.
+                    </p>
+                  </div>
+                  <span className="text-xs font-extrabold text-white tabular-nums">
+                    {normalizeBottleSizeMl(profile.bottleSizeMl)} ml
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Tamanho da minha garrafa"
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {BOTTLE_SIZE_OPTIONS.map((size) => {
+                    const selected = normalizeBottleSizeMl(profile.bottleSizeMl) === size;
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() =>
+                          onSaveProfile({
+                            ...profile,
+                            bottleSizeMl: size,
+                          })
+                        }
+                        className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-extrabold tabular-nums transition ${
+                          selected
+                            ? 'bg-sky-400 text-slate-950 border-sky-300'
+                            : 'bg-slate-900 text-slate-200 border-slate-800 hover:border-slate-600'
+                        }`}
+                      >
+                        {size} ml
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -665,6 +713,35 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                     onChange={(e) => setWaterTarget(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm font-bold text-white tabular-nums focus:ring-2 focus:ring-sky-500 outline-none"
                   />
+                </div>
+                <div>
+                  <span className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    Tamanho da minha garrafa
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Tamanho da minha garrafa"
+                    className="grid grid-cols-3 gap-2"
+                  >
+                    {BOTTLE_SIZE_OPTIONS.map((size) => {
+                      const selected = bottleSizeMl === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          aria-pressed={selected}
+                          onClick={() => setBottleSizeMl(size)}
+                          className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs font-extrabold tabular-nums transition ${
+                            selected
+                              ? 'bg-sky-400 text-slate-950 border-sky-300'
+                              : 'bg-slate-950 text-slate-200 border-slate-800 hover:border-slate-600'
+                          }`}
+                        >
+                          {size} ml
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 

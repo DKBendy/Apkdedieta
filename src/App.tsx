@@ -75,8 +75,10 @@ import {
   getCurrentTimeHHMM,
   getDefaultState,
   getPreviousDateISO,
+  getSupplementAutoWaterMl,
   getTodayISO,
   loadAppState,
+  normalizeBottleSizeMl,
   normalizeParsedAppState,
   normalizeSearchText,
   parseBackupAppState,
@@ -1486,6 +1488,7 @@ export default function App() {
     const wasTaken = existingList.includes(id);
     const supName =
       appStateRef.current.supplements.find((s) => s.id === id)?.name || 'Suplemento';
+    const autoWaterMl = getSupplementAutoWaterMl(supName);
     const timeKey = `${targetDate}::${id}`;
 
     setSuppTimesMap((prev) => {
@@ -1504,12 +1507,20 @@ export default function App() {
       const existing = current.takenSupplements || [];
       const exists = existing.includes(id);
       const nextTaken = exists ? existing.filter((x) => x !== id) : [...existing, id];
+      const currentWater = Number(current.water) || 0;
+      const nextWater =
+        autoWaterMl > 0
+          ? exists
+            ? Math.max(0, currentWater - autoWaterMl)
+            : Math.min(20000, currentWater + autoWaterMl)
+          : currentWater;
       return {
         ...prev,
         days: {
           ...prev.days,
           [targetDate]: {
             ...current,
+            water: nextWater,
             takenSupplements: nextTaken,
           },
         },
@@ -1517,9 +1528,21 @@ export default function App() {
     });
 
     if (wasTaken) {
-      showBanner('Marcação Removida', `"${supName}" desmarcado.`, 'info');
+      showBanner(
+        'Marcação Removida',
+        autoWaterMl > 0
+          ? `"${supName}" desmarcado (-${autoWaterMl} ml de água).`
+          : `"${supName}" desmarcado.`,
+        'info',
+      );
     } else {
-      showBanner('Suplemento Marcado', `"${supName}" marcado como tomado.`, 'success');
+      showBanner(
+        'Suplemento Marcado',
+        autoWaterMl > 0
+          ? `"${supName}" marcado como tomado (+${autoWaterMl} ml de água).`
+          : `"${supName}" marcado como tomado.`,
+        'success',
+      );
     }
   };
 
@@ -2395,6 +2418,7 @@ export default function App() {
             customFoods={appState.customFoods}
             favoriteMeals={appState.favoriteMeals}
             waterPresets={appState.waterPresets}
+            bottleSizeMl={normalizeBottleSizeMl(appState.profile.bottleSizeMl)}
             supplements={appState.supplements}
             supplementTakenTimes={selectedDateSuppTimes}
             lastWaterAddedMl={lastWaterAddedMl}

@@ -61,6 +61,8 @@ export interface ProgressPhotoEntry {
   createdAt: number;
 }
 
+export type BottleSizeMl = 500 | 750 | 1000;
+
 export interface UserProfile {
   name: string;
   sex: BiologicalSex;
@@ -70,6 +72,7 @@ export interface UserProfile {
   activity: number;
   goal: GoalKey;
   waterTarget: number;
+  bottleSizeMl?: BottleSizeMl;
   targetWeight?: number;
   workoutCalorieCredit?: boolean;
   manualTargetsEnabled?: boolean;

@@ -58,6 +58,7 @@ import type {
 import {
   DEFAULT_WATER_PRESETS,
   getTodayISO,
+  normalizeBottleSizeMl,
   normalizeParsedAppState,
   normalizeSearchText,
 } from '../utils/calculations';
@@ -227,6 +228,7 @@ function sanitizeProfileForCloud(profile: UserProfile): Record<string, unknown> 
     activity: clampNum(profile.activity, 1.55, 1.0, 2.5),
     goal,
     waterTarget: Math.round(clampNum(profile.waterTarget, 2450, 300, 15000)),
+    bottleSizeMl: normalizeBottleSizeMl(profile.bottleSizeMl),
     workoutCalorieCredit: Boolean(profile.workoutCalorieCredit),
     manualTargetsEnabled: Boolean(profile.manualTargetsEnabled),
   };

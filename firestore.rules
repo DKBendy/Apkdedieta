@@ -58,7 +58,7 @@ service cloud.firestore {
         && p.keys().hasAll(['name', 'sex', 'age', 'weight', 'height', 'activity', 'goal', 'waterTarget'])
         && p.keys().hasOnly([
           'name', 'sex', 'age', 'weight', 'height', 'activity', 'goal',
-          'waterTarget', 'targetWeight', 'workoutCalorieCredit',
+          'waterTarget', 'bottleSizeMl', 'targetWeight', 'workoutCalorieCredit',
           'manualTargetsEnabled', 'manualCalories', 'manualProtein', 'manualCarbs', 'manualFat'
         ])
         && p.name is string && p.name.size() <= 80
@@ -69,6 +69,7 @@ service cloud.firestore {
         && p.activity is number && p.activity >= 1.0 && p.activity <= 2.5
         && p.goal in ['lose_light', 'lose_intense', 'maintain', 'recomp', 'gain']
         && p.waterTarget is number && p.waterTarget >= 300 && p.waterTarget <= 15000
+        && (!('bottleSizeMl' in p) || p.bottleSizeMl in [500, 750, 1000])
         && (!('targetWeight' in p) || (p.targetWeight is number && p.targetWeight >= 20 && p.targetWeight <= 400))
         && (!('workoutCalorieCredit' in p) || p.workoutCalorieCredit is bool)
         && (!('manualTargetsEnabled' in p) || p.manualTargetsEnabled is bool)

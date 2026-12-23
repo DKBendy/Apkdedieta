@@ -41,7 +41,7 @@
         },
         "profile": {
           "type": "object",
-          "description": "Biometric profile and daily targets map."
+          "description": "Biometric profile, daily targets, and preferred bottleSizeMl (500, 750, or 1000 ml) map."
         },
         "reminder": {
           "type": "object",
