@@ -951,8 +951,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 </span>
               </div>
 
-              <div className="bg-rose-950/30 border border-rose-500/25 rounded-2xl p-4">
-                <span className="text-xs font-bold text-rose-400 block">Proteína Média</span>
+              <div className="bg-fuchsia-950/25 border border-fuchsia-500/25 rounded-2xl p-4">
+                <span className="text-xs font-bold text-fuchsia-300 block">Proteína Média</span>
                 <span className="text-2xl font-black text-white tabular-nums block mt-1">
                   {monthlySummary.foodLoggedDays > 0 ? `${monthlySummary.avgProtein} g` : '--'}
                 </span>
@@ -1087,9 +1087,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-4">
                   <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
                     <span className="font-semibold">Proteína média/dia</span>
-                    <Flame className="w-4 h-4 text-rose-400 shrink-0" />
+                    <Flame className="w-4 h-4 text-fuchsia-300 shrink-0" />
                   </div>
-                  <p className="text-xl font-black text-rose-400 tabular-nums">
+                  <p className="text-xl font-black text-fuchsia-300 tabular-nums">
                     {weeklySummary.avgProtein !== null ? `${weeklySummary.avgProtein} g` : '--'}
                   </p>
                   <p className="text-xs text-slate-400 mt-1 tabular-nums">
@@ -1160,8 +1160,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     curDays: weeklyComparison.current.foodDays,
                     prevDays: weeklyComparison.previous.foodDays,
                     unit: 'g',
-                    accentCls: 'text-rose-400',
-                    borderCls: 'border-rose-500/25',
+                    accentCls: 'text-fuchsia-300',
+                    borderCls: 'border-fuchsia-500/25',
                   },
                   {
                     title: 'Água (média/dia)',

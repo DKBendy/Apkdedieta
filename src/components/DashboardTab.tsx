@@ -167,6 +167,13 @@ const CATEGORY_FILTERS: { id: FoodCategoryFilter; label: string }[] = [
   { id: 'salvos', label: 'Salvos' },
 ];
 
+const formatProteinGramsBR = (value: number): string => {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded)
+    ? String(rounded)
+    : rounded.toFixed(1).replace('.', ',');
+};
+
 export const DashboardTab: React.FC<DashboardTabProps> = ({
   selectedDate,
   todayISO: todayISOProp,
@@ -554,6 +561,33 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const calDiff = effectiveCalorieTarget - totals.kcal;
   const calPct = Math.min(100, Math.round((totals.kcal / Math.max(1, effectiveCalorieTarget)) * 100));
+
+  const proteinTarget = Number(targets.proteinGrams) || 0;
+  const proteinDiff = Math.round((proteinTarget - totals.prot) * 10) / 10;
+  const proteinHeroState = useMemo(() => {
+    if (proteinTarget <= 0) return null;
+    const consumedLabel = formatProteinGramsBR(totals.prot);
+    const targetLabel = formatProteinGramsBR(proteinTarget);
+    if (proteinDiff > 0) {
+      return {
+        achieved: false,
+        primaryText: `Faltam ${formatProteinGramsBR(proteinDiff)} g de proteína`,
+        subText: `${consumedLabel} de ${targetLabel} g`,
+      };
+    }
+    if (proteinDiff === 0) {
+      return {
+        achieved: true,
+        primaryText: 'Proteína do dia alcançada ✓',
+        subText: `${consumedLabel} de ${targetLabel} g`,
+      };
+    }
+    return {
+      achieved: true,
+      primaryText: `Proteína do dia alcançada ✓ (+${formatProteinGramsBR(Math.abs(proteinDiff))} g)`,
+      subText: `${consumedLabel} de ${targetLabel} g`,
+    };
+  }, [proteinTarget, totals.prot, proteinDiff]);
 
   const water = Number(dayData.water) || 0;
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
@@ -1131,35 +1165,59 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               <>
                 <div className="space-y-3 my-4">
                   <div
-                    className={`rounded-2xl p-4 sm:p-5 border flex flex-wrap items-center justify-between gap-3 ${
+                    className={`rounded-2xl p-4 sm:p-5 border space-y-3 ${
                       calDiff >= 0
                         ? 'bg-slate-950/85 border-emerald-500/35'
                         : 'bg-amber-500/10 border-amber-500/40'
                     }`}
                   >
-                    <div>
-                      <span className="text-xs font-semibold text-slate-300 block">
-                        {calDiff >= 0 ? 'Restantes hoje' : 'Excedente hoje'}
-                      </span>
-                      <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
-                        <span
-                          className={`text-3xl sm:text-4xl font-black tracking-tight ${
-                            calDiff >= 0 ? 'text-white' : 'text-amber-300'
-                          }`}
-                        >
-                          {Math.abs(calDiff)}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <span className="text-xs font-semibold text-slate-300 block">
+                          {calDiff >= 0 ? 'Restantes hoje' : 'Excedente hoje'}
                         </span>
-                        <span className="text-sm font-bold text-slate-400">kcal</span>
+                        <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
+                          <span
+                            className={`text-3xl sm:text-4xl font-black tracking-tight ${
+                              calDiff >= 0 ? 'text-white' : 'text-amber-300'
+                            }`}
+                          >
+                            {Math.abs(calDiff)}
+                          </span>
+                          <span className="text-sm font-bold text-slate-400">kcal</span>
+                        </div>
+                      </div>
+                      <div className="text-right tabular-nums shrink-0">
+                        <span className="text-xs font-bold text-emerald-400 block">{calPct}% da meta</span>
+                        <span className="text-[11px] text-slate-400 block mt-0.5">
+                          {burnedKcal > 0 && workoutCalorieCredit
+                            ? `${targets.targetCalories} + ${burnedKcal} treino`
+                            : 'Meta diária'}
+                        </span>
                       </div>
                     </div>
-                    <div className="text-right tabular-nums">
-                      <span className="text-xs font-bold text-emerald-400 block">{calPct}% da meta</span>
-                      <span className="text-[11px] text-slate-400 block mt-0.5">
-                        {burnedKcal > 0 && workoutCalorieCredit
-                          ? `${targets.targetCalories} + ${burnedKcal} treino`
-                          : 'Meta diária'}
-                      </span>
-                    </div>
+
+                    {proteinHeroState && (
+                      <div
+                        data-testid="protein-hero-badge"
+                        className={`rounded-xl px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
+                          proteinHeroState.achieved
+                            ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
+                            : 'bg-fuchsia-500/12 border-fuchsia-400/35 text-fuchsia-200'
+                        }`}
+                      >
+                        <span
+                          className={`text-[13px] sm:text-sm font-bold leading-snug tabular-nums ${
+                            proteinHeroState.achieved ? 'text-emerald-300' : 'text-fuchsia-300'
+                          }`}
+                        >
+                          {proteinHeroState.primaryText}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-300 tabular-nums whitespace-nowrap">
+                          {proteinHeroState.subText}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
@@ -1216,8 +1274,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     val: totals.prot,
                     target: targets.proteinGrams,
                     wrapCls: 'bg-slate-950/75 border-slate-800',
-                    valTextCls: 'text-rose-400',
-                    barCls: 'bg-rose-400',
+                    valTextCls: 'text-fuchsia-300',
+                    barCls: 'bg-fuchsia-400',
+                    isProtein: true,
                   },
                   {
                     label: 'Carboidratos',
@@ -1226,6 +1285,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     wrapCls: 'bg-slate-950/75 border-slate-800',
                     valTextCls: 'text-amber-400',
                     barCls: 'bg-amber-400',
+                    isProtein: false,
                   },
                   {
                     label: 'Gorduras',
@@ -1234,17 +1294,28 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     wrapCls: 'bg-slate-950/75 border-slate-800',
                     valTextCls: 'text-teal-400',
                     barCls: 'bg-teal-400',
+                    isProtein: false,
                   },
                 ].map((m) => {
                   const safeTarget = Math.max(1, m.target);
                   const pct = Math.min(100, Math.round((m.val / safeTarget) * 100));
                   const diff = Math.round((m.target - m.val) * 10) / 10;
-                  const statusText =
-                    diff > 0
+                  const statusText = m.isProtein
+                    ? diff > 0
+                      ? `Faltam ${formatProteinGramsBR(diff)} g`
+                      : diff === 0
+                        ? 'Meta atingida ✓'
+                        : `+${formatProteinGramsBR(Math.abs(diff))} g acima`
+                    : diff > 0
                       ? `Faltam ${diff}g`
                       : diff === 0
                         ? 'Meta atingida!'
                         : `+${Math.abs(diff)}g acima`;
+                  const statusCls = m.isProtein
+                    ? diff > 0
+                      ? 'text-fuchsia-300/90'
+                      : 'text-emerald-300'
+                    : 'text-slate-400';
                   return (
                     <div key={m.label} className={`border p-3 rounded-2xl space-y-1.5 ${m.wrapCls}`}>
                       <div className="flex items-center justify-between gap-1">
@@ -1260,7 +1331,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <p className="text-[11px] text-slate-400 tabular-nums">{statusText}</p>
+                      <p className={`text-[11px] tabular-nums ${statusCls}`}>{statusText}</p>
                     </div>
                   );
                 })}
@@ -2166,7 +2237,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <div className="min-w-0">
                     <span className="text-[11px] font-bold text-slate-400 block">Cálculo Automático do Item</span>
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-1 text-xs font-semibold text-slate-200 tabular-nums">
-                      <span className="text-rose-300">Prot: {previewProt}g</span>
+                      <span className="text-fuchsia-300">Prot: {previewProt}g</span>
                       <span className="text-slate-600">·</span>
                       <span className="text-amber-300">Carb: {previewCarb}g</span>
                       <span className="text-slate-600">·</span>
@@ -2340,7 +2411,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                                   {item.time && <span className="text-slate-400">{item.time} ·</span>}
                                   <span className="font-semibold text-slate-200">{qtyLabel}</span>
                                   <span className="text-slate-600">·</span>
-                                  <span className="text-rose-300 font-semibold">P {item.protein}g</span>
+                                  <span className="text-fuchsia-300 font-semibold">P {item.protein}g</span>
                                   <span className="text-amber-300 font-semibold">C {item.carbs}g</span>
                                   <span className="text-teal-300 font-semibold">G {item.fat}g</span>
                                 </p>

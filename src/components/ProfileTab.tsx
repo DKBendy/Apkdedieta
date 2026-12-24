@@ -383,7 +383,7 @@ export const ProfileTab: React.FC<ProfileTabProps> = ({
                   </div>
                   <div className="bg-slate-900 border border-slate-800 rounded-xl p-2.5">
                     <span className="text-[11px] text-slate-400 block">Proteínas</span>
-                    <span className="text-base font-extrabold text-rose-400 tabular-nums">
+                    <span className="text-base font-extrabold text-fuchsia-300 tabular-nums">
                       {currentTargets.proteinGrams}g
                     </span>
                   </div>

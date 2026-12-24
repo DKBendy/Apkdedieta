@@ -11,6 +11,7 @@ import type { FeedbackCallback } from '../types/nutriflow';
 import {
   APK_LATEST_DOWNLOAD_URL,
   checkLatestApkRelease,
+  compareVersions,
   downloadAndLaunchAndroidInstaller,
   getInstalledAppVersionInfo,
   getWebBuildVersionInfo,
@@ -133,9 +134,14 @@ export const ApkUpdateCard: React.FC<ApkUpdateCardProps> = ({
     );
   };
 
+  const effectiveWebVersion =
+    publishedVersion && compareVersions(publishedVersion, localInfo.version) > 0
+      ? publishedVersion
+      : localInfo.version;
+
   const versionText = localInfo.isNative
     ? `Versão instalada: v${localInfo.version}`
-    : `Versão atual: v${publishedVersion || localInfo.version}`;
+    : `Versão atual: v${effectiveWebVersion}`;
 
   const isCompact = variant === 'compact';
 
