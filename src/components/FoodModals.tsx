@@ -33,6 +33,7 @@ import {
   formatDateBR,
   getOffsetDateISO,
   getPreviousDateISO,
+  isWheySupplementName,
 } from '../utils/calculations';
 import { ThemedDatePicker, ThemedSelect } from './ThemedPickers';
 import { useBodyScrollLock } from '../utils/useBodyScrollLock';
@@ -1555,7 +1556,9 @@ export const SupplementsModal: React.FC<SupplementsModalProps> = ({
                   <div className="min-w-0">
                     <p className="text-xs font-bold text-white truncate">{sup.name}</p>
                     <p className="text-[11px] text-slate-400 truncate">
-                      {sup.dose}{sup.timeHint ? ` · ${sup.timeHint}` : ''}
+                      {isWheySupplementName(sup.name)
+                        ? '2 doses/dia · 125 kcal, 21g prot e +300 ml cada'
+                        : `${sup.dose}${sup.timeHint ? ` · ${sup.timeHint}` : ''}`}
                     </p>
                   </div>
                   <button

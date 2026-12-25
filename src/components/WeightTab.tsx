@@ -46,6 +46,7 @@ import {
   computeWeeklySummary,
   formatDateBR,
   getBmiClassification,
+  getDayWheySupplementExtras,
   getOffsetDateISO,
   getOffsetMonthKey,
   getTodayISO,
@@ -280,8 +281,9 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     const recentDates = getRecentDatesISO(periodDays, activeTodayISO);
     return recentDates.map((iso) => {
       const day = days[iso];
-      let kcal = 0;
-      let prot = 0;
+      const wheyExtras = getDayWheySupplementExtras(day, supplements);
+      let kcal = wheyExtras.calories;
+      let prot = wheyExtras.protein;
       let carb = 0;
       let fat = 0;
       const water = Math.round(Number(day?.water) || 0);
@@ -301,10 +303,10 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         carb: Math.round(carb * 10) / 10,
         fat: Math.round(fat * 10) / 10,
         water,
-        hasEntries: Boolean(day && (day.foods.length > 0 || water > 0)),
+        hasEntries: Boolean(day && (day.foods.length > 0 || water > 0 || wheyExtras.extraDoses > 0)),
       };
     });
-  }, [days, periodDays, activeTodayISO]);
+  }, [days, periodDays, activeTodayISO, supplements]);
 
   const weeklyComparison = useMemo(() => {
     const today = activeTodayISO;
@@ -319,11 +321,17 @@ export const WeightTab: React.FC<WeightTabProps> = ({
         const iso = getOffsetDateISO(today, d);
         const day = days[iso];
         if (!day) continue;
-        if (Array.isArray(day.foods) && day.foods.length > 0) {
+        const wheyExtras = getDayWheySupplementExtras(day, supplements);
+        const hasFoods = Array.isArray(day.foods) && day.foods.length > 0;
+        if (hasFoods || wheyExtras.extraDoses > 0) {
           foodDays += 1;
-          for (const f of day.foods) {
-            kcalSum += Number(f.calories) || 0;
-            protSum += Number(f.protein) || 0;
+          kcalSum += wheyExtras.calories;
+          protSum += wheyExtras.protein;
+          if (hasFoods) {
+            for (const f of day.foods) {
+              kcalSum += Number(f.calories) || 0;
+              protSum += Number(f.protein) || 0;
+            }
           }
         }
         const w = Number(day.water) || 0;
@@ -345,11 +353,11 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     const current = calcWindow(-6, 0);
     const previous = calcWindow(-13, -7);
     return { current, previous };
-  }, [days, activeTodayISO]);
+  }, [days, activeTodayISO, supplements]);
 
   const weeklySummary = useMemo(
-    () => computeWeeklySummary(days, weightLogs, activeTodayISO),
-    [days, weightLogs, activeTodayISO],
+    () => computeWeeklySummary(days, weightLogs, activeTodayISO, supplements),
+    [days, weightLogs, activeTodayISO, supplements],
   );
 
   const recentWorkouts = useMemo(() => {

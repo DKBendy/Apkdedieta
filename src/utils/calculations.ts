@@ -9,6 +9,7 @@ import type {
   FoodCatalogItem,
   FoodCategoryFilter,
   FoodUnit,
+  LoggedFoodItem,
   MealCategory,
   NutritionTargets,
   ShoppingCategory,
@@ -34,11 +35,144 @@ export function normalizeBottleSizeMl(val: unknown): BottleSizeMl {
   return 500;
 }
 
+export const WHEY_DOSE_CALORIES = 125;
+export const WHEY_DOSE_PROTEIN_G = 21;
+export const WHEY_DOSE_WATER_ML = 300;
+export const CREATINE_DOSE_WATER_ML = 200;
+
+export function isWheySupplementName(name: string): boolean {
+  return normalizeSearchText(name).includes('whey');
+}
+
+export function getSupplementSecondDoseId(baseId: string): string {
+  return `${baseId.slice(0, 124)}__d2`;
+}
+
 export function getSupplementAutoWaterMl(supplementName: string): number {
   const norm = normalizeSearchText(supplementName);
-  if (norm.includes('whey')) return 300;
-  if (norm.includes('creatina')) return 200;
+  if (norm.includes('whey')) return WHEY_DOSE_WATER_ML;
+  if (norm.includes('creatina')) return CREATINE_DOSE_WATER_ML;
   return 0;
+}
+
+export interface SupplementChecklistEntry {
+  doseId: string;
+  baseId: string;
+  name: string;
+  displayName: string;
+  dose: string;
+  timeHint?: string;
+  isWhey: boolean;
+  doseNumber: 1 | 2 | null;
+  autoWaterMl: number;
+  autoCalories: number;
+  autoProteinG: number;
+}
+
+export function expandSupplementChecklist(
+  supplements: SupplementItem[],
+): SupplementChecklistEntry[] {
+  const entries: SupplementChecklistEntry[] = [];
+  for (const sup of supplements) {
+    if (isWheySupplementName(sup.name)) {
+      const wheySubtitle = '125 kcal · 21g prot · +300 ml';
+      entries.push(
+        {
+          doseId: sup.id,
+          baseId: sup.id,
+          name: sup.name,
+          displayName: `${sup.name} — Dose 1`,
+          dose: wheySubtitle,
+          timeHint: sup.timeHint,
+          isWhey: true,
+          doseNumber: 1,
+          autoWaterMl: WHEY_DOSE_WATER_ML,
+          autoCalories: WHEY_DOSE_CALORIES,
+          autoProteinG: WHEY_DOSE_PROTEIN_G,
+        },
+        {
+          doseId: getSupplementSecondDoseId(sup.id),
+          baseId: sup.id,
+          name: sup.name,
+          displayName: `${sup.name} — Dose 2`,
+          dose: wheySubtitle,
+          timeHint: sup.timeHint,
+          isWhey: true,
+          doseNumber: 2,
+          autoWaterMl: WHEY_DOSE_WATER_ML,
+          autoCalories: WHEY_DOSE_CALORIES,
+          autoProteinG: WHEY_DOSE_PROTEIN_G,
+        },
+      );
+    } else {
+      entries.push({
+        doseId: sup.id,
+        baseId: sup.id,
+        name: sup.name,
+        displayName: sup.name,
+        dose: sup.dose,
+        timeHint: sup.timeHint,
+        isWhey: false,
+        doseNumber: null,
+        autoWaterMl: getSupplementAutoWaterMl(sup.name),
+        autoCalories: 0,
+        autoProteinG: 0,
+      });
+    }
+  }
+  return entries;
+}
+
+export function countWheyFoodDoses(foods: LoggedFoodItem[]): number {
+  let count = 0;
+  for (const f of foods) {
+    if (!isWheySupplementName(f?.name || '')) continue;
+    if (f.unit === 'un') {
+      count += Math.max(1, Math.round(Number(f.quantity) || 1));
+    } else if (f.unit === 'g') {
+      const q = Number(f.quantity) || 30;
+      count += Math.max(1, Math.round(q / 30));
+    } else {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function getCheckedWheyDosesCount(
+  takenSupplements: string[] | undefined,
+  supplements: SupplementItem[],
+): number {
+  const takenSet = new Set(Array.isArray(takenSupplements) ? takenSupplements : []);
+  let dosesCount = 0;
+  for (const sup of supplements) {
+    if (!isWheySupplementName(sup.name)) continue;
+    if (takenSet.has(sup.id)) dosesCount += 1;
+    if (takenSet.has(getSupplementSecondDoseId(sup.id))) dosesCount += 1;
+  }
+  return dosesCount;
+}
+
+export function getDayWheySupplementExtras(
+  day: DayData | undefined,
+  supplements: SupplementItem[],
+): { dosesCount: number; extraDoses: number; calories: number; protein: number } {
+  if (!day) {
+    return { dosesCount: 0, extraDoses: 0, calories: 0, protein: 0 };
+  }
+  const dosesCount = getCheckedWheyDosesCount(day.takenSupplements, supplements);
+  if (dosesCount === 0) {
+    return { dosesCount: 0, extraDoses: 0, calories: 0, protein: 0 };
+  }
+  const foods = Array.isArray(day.foods) ? day.foods : [];
+  const foodWheyCount = countWheyFoodDoses(foods);
+  const extraDoses = Math.max(0, dosesCount - foodWheyCount);
+  return {
+    dosesCount,
+    extraDoses,
+    calories: extraDoses * WHEY_DOSE_CALORIES,
+    protein: extraDoses * WHEY_DOSE_PROTEIN_G,
+  };
 }
 
 export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
@@ -966,22 +1100,26 @@ export function computeMonthlySummary(
   let supplementCompleteDays = 0;
 
   const prefix = `${year}-${String(month).padStart(2, '0')}-`;
-  const activeSupIds = new Set(supplements.map((s) => s.id));
+  const activeDoseIds = new Set(
+    expandSupplementChecklist(supplements).map((entry) => entry.doseId),
+  );
 
   for (const [iso, day] of Object.entries(days)) {
     if (!iso.startsWith(prefix) || !day) continue;
     const foods = Array.isArray(day.foods) ? day.foods : [];
     const water = Math.max(0, Number(day.water) || 0);
     const taken = Array.isArray(day.takenSupplements)
-      ? day.takenSupplements.filter((id) => activeSupIds.has(id))
+      ? day.takenSupplements.filter((id) => activeDoseIds.has(id))
       : [];
+    const wheyExtras = getDayWheySupplementExtras(day, supplements);
+    const hasNutrition = foods.length > 0 || wheyExtras.extraDoses > 0;
 
-    if (foods.length > 0 || water > 0 || taken.length > 0) {
+    if (hasNutrition || water > 0 || taken.length > 0) {
       activeDays += 1;
     }
 
-    let dayKcal = 0;
-    let dayProt = 0;
+    let dayKcal = wheyExtras.calories;
+    let dayProt = wheyExtras.protein;
     let dayCarb = 0;
     let dayFat = 0;
     for (const f of foods) {
@@ -991,7 +1129,7 @@ export function computeMonthlySummary(
       dayFat += Number(f.fat) || 0;
     }
 
-    if (foods.length > 0) {
+    if (hasNutrition) {
       foodLoggedDays += 1;
       kcalSum += dayKcal;
       protSum += dayProt;
@@ -1016,7 +1154,7 @@ export function computeMonthlySummary(
     if (waterHit) waterHitDays += 1;
     if (calHit && protHit && waterHit) perfectDays += 1;
 
-    if (activeSupIds.size > 0 && taken.length >= activeSupIds.size) {
+    if (activeDoseIds.size > 0 && taken.length >= activeDoseIds.size) {
       supplementCompleteDays += 1;
     }
   }
@@ -1123,15 +1261,16 @@ export function computeConsistencyAchievements(state: AppState): ConsistencyAchi
     const foods = Array.isArray(day.foods) ? day.foods : [];
     const workouts = Array.isArray(day.workouts) ? day.workouts : [];
     const water = Math.max(0, Number(day.water) || 0);
+    const wheyExtras = getDayWheySupplementExtras(day, state.supplements || []);
 
-    let dayKcal = 0;
-    let dayProt = 0;
+    let dayKcal = wheyExtras.calories;
+    let dayProt = wheyExtras.protein;
     for (const f of foods) {
       dayKcal += Number(f.calories) || 0;
       dayProt += Number(f.protein) || 0;
     }
 
-    if (foods.length > 0) {
+    if (foods.length > 0 || wheyExtras.extraDoses > 0) {
       foodDatesSet.add(iso);
     }
 
@@ -1287,13 +1426,15 @@ export function computeActiveStreaks(
   days: Record<string, DayData>,
   waterTarget: number,
   referenceTodayISO: string = getTodayISO(),
+  supplements: SupplementItem[] = [],
 ): ActiveStreaksSummary {
   const foodDateSet = new Set<string>();
   const waterHitSet = new Set<string>();
 
   for (const [iso, day] of Object.entries(days)) {
     if (!day || iso > referenceTodayISO) continue;
-    if (Array.isArray(day.foods) && day.foods.length > 0) {
+    const wheyExtras = getDayWheySupplementExtras(day, supplements);
+    if ((Array.isArray(day.foods) && day.foods.length > 0) || wheyExtras.extraDoses > 0) {
       foodDateSet.add(iso);
     }
     if (waterTarget > 0 && (Number(day.water) || 0) >= waterTarget) {
@@ -1916,6 +2057,7 @@ export function computeWeeklySummary(
   days: Record<string, DayData>,
   weightLogs: WeightLog[],
   endDateISO: string = getTodayISO(),
+  supplements: SupplementItem[] = [],
 ): WeeklySummaryMetrics {
   const startDateISO = getOffsetDateISO(endDateISO, -6);
 
@@ -1949,8 +2091,9 @@ export function computeWeeklySummary(
     const foods = Array.isArray(day.foods) ? day.foods : [];
     const workouts = Array.isArray(day.workouts) ? day.workouts : [];
     const water = Math.max(0, Number(day.water) || 0);
+    const wheyExtras = getDayWheySupplementExtras(day, supplements);
 
-    const hasFood = foods.length > 0;
+    const hasFood = foods.length > 0 || wheyExtras.extraDoses > 0;
     const hasWater = water > 0;
     const hasWorkout = workouts.length > 0;
 
@@ -1959,6 +2102,8 @@ export function computeWeeklySummary(
     }
     if (hasFood) {
       foodDaysCount += 1;
+      totalProtein += wheyExtras.protein;
+      totalCalories += wheyExtras.calories;
       for (const f of foods) {
         totalProtein += Number(f.protein) || 0;
         totalCalories += Number(f.calories) || 0;

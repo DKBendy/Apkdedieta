@@ -54,8 +54,10 @@ import type {
 import {
   computeActiveStreaks,
   computeSimpleRemainingFoodSuggestions,
+  expandSupplementChecklist,
   formatDateBR,
   getCurrentTimeHHMM,
+  getDayWheySupplementExtras,
   getDeduplicatedPortionChips,
   getDefaultMealByLocalHour,
   getFoodCatalogCategory,
@@ -533,8 +535,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const previewFat = Math.round(activeTemplate.fatPer100 * factor * 10) / 10;
 
   const totals = useMemo(() => {
-    let kcal = 0;
-    let prot = 0;
+    const wheyExtras = getDayWheySupplementExtras(dayData, supplements);
+    let kcal = wheyExtras.calories;
+    let prot = wheyExtras.protein;
     let carb = 0;
     let fat = 0;
     for (const f of dayData.foods) {
@@ -549,7 +552,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       carb: Math.round(carb * 10) / 10,
       fat: Math.round(fat * 10) / 10,
     };
-  }, [dayData.foods]);
+  }, [dayData, supplements]);
 
   const dayWorkouts = useMemo(() => dayData.workouts || [], [dayData.workouts]);
   const burnedKcal = useMemo(
@@ -630,8 +633,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   );
 
   const streaks = useMemo(
-    () => computeActiveStreaks(days, targets.waterTarget, activeTodayISO),
-    [days, targets.waterTarget, activeTodayISO],
+    () => computeActiveStreaks(days, targets.waterTarget, activeTodayISO, supplements),
+    [days, targets.waterTarget, activeTodayISO, supplements],
   );
 
   const daysSinceLastWeighIn = useMemo(() => {
@@ -1522,7 +1525,8 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
           {/* Checklist Diário de Suplementos e Vitaminas */}
           {(() => {
             const takenSet = new Set(dayData.takenSupplements || []);
-            const takenCount = supplements.filter((s) => takenSet.has(s.id)).length;
+            const checklistEntries = expandSupplementChecklist(supplements);
+            const takenCount = checklistEntries.filter((entry) => takenSet.has(entry.doseId)).length;
             return (
               <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-3 flex-1 flex flex-col justify-between min-w-0">
                 <div>
@@ -1533,9 +1537,9 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                         <span>Suplementos & Vitaminas</span>
                       </h2>
                       <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                        {supplements.length === 0
-                          ? 'Creatina, vitaminas ou remédios diários'
-                          : `${takenCount} de ${supplements.length} tomados em ${formatDateBR(selectedDate)}`}
+                        {checklistEntries.length === 0
+                          ? 'Creatina, whey ou vitaminas diárias'
+                          : `${takenCount} de ${checklistEntries.length} tomados em ${formatDateBR(selectedDate)}`}
                       </p>
                     </div>
                     <button
@@ -1547,17 +1551,18 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     </button>
                   </div>
 
-                  {supplements.length > 0 && (
-                    <div className="mt-3 space-y-2 max-h-56 overflow-y-auto pr-0.5">
-                      {supplements.map((sup) => {
-                        const taken = takenSet.has(sup.id);
-                        const takenTime = supplementTakenTimes[sup.id];
+                  {checklistEntries.length > 0 && (
+                    <div className="mt-3 space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                      {checklistEntries.map((entry) => {
+                        const taken = takenSet.has(entry.doseId);
+                        const takenTime = supplementTakenTimes[entry.doseId];
                         return (
                           <button
-                            key={sup.id}
+                            key={entry.doseId}
                             type="button"
                             aria-pressed={taken}
-                            onClick={() => onToggleSupplementTaken(sup.id)}
+                            aria-label={`${taken ? 'Desmarcar' : 'Marcar'} ${entry.displayName}`}
+                            onClick={() => onToggleSupplementTaken(entry.doseId)}
                             className={`w-full flex items-center justify-between gap-2.5 sm:gap-3 px-3 sm:px-3.5 py-2.5 min-h-[50px] rounded-2xl border text-left transition ${
                               taken
                                 ? 'bg-emerald-500/20 border-emerald-400/60 shadow-sm shadow-emerald-500/10'
@@ -1580,10 +1585,10 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                                     taken ? 'text-white' : 'text-slate-100'
                                   }`}
                                 >
-                                  {sup.name}
+                                  {entry.displayName}
                                 </p>
                                 <p className="text-[11px] text-slate-300 truncate tabular-nums">
-                                  {sup.dose}{sup.timeHint ? ` · ${sup.timeHint}` : ''}
+                                  {entry.dose}{!entry.isWhey && entry.timeHint ? ` · ${entry.timeHint}` : ''}
                                 </p>
                               </div>
                             </div>
