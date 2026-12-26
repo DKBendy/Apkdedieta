@@ -1919,7 +1919,8 @@ export default function App() {
     sourceMeal: MealCategory,
     targetMeal: MealCategory,
   ) => {
-    const sourceFoods = (appState.days[sourceDate]?.foods || []).filter(
+    const targetDate = appStateRef.current.selectedDate;
+    const sourceFoods = (appStateRef.current.days[sourceDate]?.foods || []).filter(
       (f) => f.meal === sourceMeal,
     );
     if (sourceFoods.length === 0) {
@@ -1936,14 +1937,15 @@ export default function App() {
       meal: targetMeal,
       id: `food_copy_meal_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
     }));
+    const addedIds = new Set(copiedItems.map((i) => i.id));
 
     setAppState((prev) => {
-      const current = prev.days[prev.selectedDate] || { water: 0, foods: [] };
+      const current = prev.days[targetDate] || { water: 0, foods: [] };
       return {
         ...prev,
         days: {
           ...prev.days,
-          [prev.selectedDate]: {
+          [targetDate]: {
             ...current,
             foods: [...current.foods, ...copiedItems],
           },
@@ -1955,6 +1957,28 @@ export default function App() {
       'Refeição Copiada',
       `${sourceMeal} (${copiedItems.length} ${copiedItems.length === 1 ? 'item' : 'itens'}) de ${formatDateBR(sourceDate)} copiada para ${targetMeal}.`,
       'success',
+      {
+        undoLabel: 'Desfazer',
+        durationMs: 6000,
+        onUndo: () => {
+          setAppState((prev) => {
+            const current = prev.days[targetDate];
+            if (!current) return prev;
+            const nextFoods = current.foods.filter((f) => !addedIds.has(f.id));
+            if (nextFoods.length === current.foods.length) return prev;
+            return {
+              ...prev,
+              days: {
+                ...prev.days,
+                [targetDate]: {
+                  ...current,
+                  foods: nextFoods,
+                },
+              },
+            };
+          });
+        },
+      },
     );
   };
 

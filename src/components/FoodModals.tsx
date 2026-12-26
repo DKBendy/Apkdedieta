@@ -31,6 +31,7 @@ import type {
 import {
   DEFAULT_WATER_PRESETS,
   formatDateBR,
+  getDefaultMealByLocalHour,
   getOffsetDateISO,
   getPreviousDateISO,
   isWheySupplementName,
@@ -628,8 +629,12 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
   const twoDaysAgo = getOffsetDateISO(selectedDate, -2);
 
   const [sourceDate, setSourceDate] = useState(yesterday);
-  const [sourceMeal, setSourceMeal] = useState<MealCategory>(initialMeal || 'Almoço');
-  const [targetMeal, setTargetMeal] = useState<MealCategory>(initialMeal || 'Almoço');
+  const [sourceMeal, setSourceMeal] = useState<MealCategory>(
+    () => initialMeal || getDefaultMealByLocalHour(),
+  );
+  const [targetMeal, setTargetMeal] = useState<MealCategory>(
+    () => initialMeal || getDefaultMealByLocalHour(),
+  );
 
   const recentDatesWithFoods = useMemo(() => {
     return Object.entries(days)
@@ -641,14 +646,11 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    const desiredMeal = initialMeal || 'Almoço';
+    const desiredMeal = initialMeal || getDefaultMealByLocalHour();
+    setSourceDate(yesterday);
     setSourceMeal(desiredMeal);
     setTargetMeal(desiredMeal);
-    const matchingRecent = recentDatesWithFoods.find((iso) =>
-      days[iso]?.foods?.some((f) => f.meal === desiredMeal),
-    );
-    setSourceDate(matchingRecent || recentDatesWithFoods[0] || yesterday);
-  }, [open, initialMeal, yesterday, days, recentDatesWithFoods]);
+  }, [open, initialMeal, yesterday]);
 
   useBodyScrollLock(open);
 
@@ -693,7 +695,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="text-slate-400 hover:text-white p-1.5 rounded-lg"
+            className="text-slate-400 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
           >
             <X className="w-4 h-4" />
           </button>
@@ -714,7 +716,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
                   key={iso}
                   type="button"
                   onClick={() => setSourceDate(iso)}
-                  className={`text-xs font-semibold px-2.5 py-1.5 rounded-xl border transition tabular-nums ${
+                  className={`text-xs font-semibold px-3 py-2 min-h-[44px] rounded-xl border transition tabular-nums ${
                     sourceDate === iso
                       ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
                       : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
@@ -735,7 +737,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
                 Object.keys(days).filter((iso) => (days[iso]?.foods?.length || 0) > 0),
               )
             }
-            className="min-h-[42px] text-xs"
+            className="min-h-[44px] text-xs"
           />
         </div>
 
@@ -759,7 +761,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
                   badge: `${count} ${count === 1 ? 'item' : 'itens'}`,
                 };
               })}
-              className="px-3 py-2 min-h-[42px] text-xs"
+              className="px-3 py-2 min-h-[44px] text-xs"
             />
           </div>
           <div>
@@ -773,7 +775,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
                 value: m.value,
                 label: m.label,
               }))}
-              className="px-3 py-2 min-h-[42px] text-xs"
+              className="px-3 py-2 min-h-[44px] text-xs"
             />
           </div>
         </div>
@@ -810,14 +812,14 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition"
+            className="px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={itemsInMeal.length === 0}
-            className="px-4 py-2.5 min-h-[42px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white transition"
+            className="px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white transition"
           >
             Copiar Refeição
           </button>

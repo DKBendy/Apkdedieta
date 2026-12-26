@@ -61,6 +61,7 @@ import {
   getDeduplicatedPortionChips,
   getDefaultMealByLocalHour,
   getFoodCatalogCategory,
+  getPreviousDateISO,
   getTodayISO,
   normalizeSearchText,
 } from '../utils/calculations';
@@ -2301,7 +2302,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setCopyMealState({ open: true, initialMeal: null })}
+                onClick={() => setCopyMealState({ open: true, initialMeal: mealCategory })}
                 className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-300 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-3 min-h-[44px] rounded-xl transition"
               >
                 <Copy className="w-3.5 h-3.5" />
@@ -2352,14 +2353,51 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             </div>
           </div>
 
-          {dayData.foods.length === 0 ? (
-            <div className="text-center py-8 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl">
-              <p className="text-sm font-semibold text-slate-200">Nenhum alimento registrado neste dia</p>
-              <p className="text-xs text-slate-400 mt-1">
-                Use o formulário ao lado, Favoritos ou Copiar refeição para preencher o dia.
-              </p>
-            </div>
-          ) : (
+          {dayData.foods.length === 0 ? (() => {
+            const yesterdayISO = getPreviousDateISO(selectedDate);
+            const currentHourMeal = getDefaultMealByLocalHour();
+            const yesterdayMealItems = (days[yesterdayISO]?.foods || []).filter(
+              (f) => f.meal === currentHourMeal,
+            );
+            const yesterdayMealKcal = Math.round(
+              yesterdayMealItems.reduce((acc, item) => acc + (Number(item.calories) || 0), 0),
+            );
+            const yesterdayMealProtein = formatProteinGramsBR(
+              yesterdayMealItems.reduce((acc, item) => acc + (Number(item.protein) || 0), 0),
+            );
+
+            return (
+              <div className="text-center py-8 px-4 bg-slate-950/50 border border-dashed border-slate-800 rounded-2xl space-y-4">
+                <div>
+                  <p className="text-sm font-semibold text-slate-200">Nenhum alimento registrado neste dia</p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Use o formulário ao lado, Favoritos ou Copiar refeição para preencher o dia.
+                  </p>
+                </div>
+                {yesterdayMealItems.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onCopyMealFromDate(yesterdayISO, currentHourMeal, currentHourMeal)}
+                    className="w-full max-w-sm mx-auto flex items-center gap-3 px-4 py-3 min-h-[52px] rounded-2xl bg-emerald-500/15 hover:bg-emerald-500/25 active:scale-[0.99] border border-emerald-500/40 text-left transition shadow-sm shadow-emerald-500/10"
+                  >
+                    <span className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+                      <Copy className="w-4 h-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-extrabold text-white leading-snug">
+                        Repetir {currentHourMeal} de ontem
+                      </span>
+                      <span className="block text-xs font-medium text-emerald-200/90 tabular-nums mt-0.5">
+                        {yesterdayMealItems.length}{' '}
+                        {yesterdayMealItems.length === 1 ? 'item' : 'itens'} · {yesterdayMealKcal} kcal ·{' '}
+                        {yesterdayMealProtein} g proteína
+                      </span>
+                    </span>
+                  </button>
+                )}
+              </div>
+            );
+          })() : (
             <div className="space-y-4">
               {MEAL_CATEGORIES.map(({ value: mealName }) => {
                 const items = dayData.foods.filter((f) => f.meal === mealName);
