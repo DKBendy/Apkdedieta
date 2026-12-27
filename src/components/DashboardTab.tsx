@@ -61,6 +61,7 @@ import {
   getDeduplicatedPortionChips,
   getDefaultMealByLocalHour,
   getFoodCatalogCategory,
+  getPendingWheySummary,
   getPreviousDateISO,
   getTodayISO,
   normalizeSearchText,
@@ -568,15 +569,36 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
 
   const proteinTarget = Number(targets.proteinGrams) || 0;
   const proteinDiff = Math.round((proteinTarget - totals.prot) * 10) / 10;
+  const pendingWhey = useMemo(
+    () => getPendingWheySummary(dayData, supplements),
+    [dayData, supplements],
+  );
   const proteinHeroState = useMemo(() => {
     if (proteinTarget <= 0) return null;
     const consumedLabel = formatProteinGramsBR(totals.prot);
     const targetLabel = formatProteinGramsBR(proteinTarget);
     if (proteinDiff > 0) {
+      let wheyPendingLine: string | null = null;
+      if (pendingWhey.dosesCount > 0 && pendingWhey.proteinG > 0) {
+        const doseLabel =
+          pendingWhey.dosesCount === 1
+            ? '1 dose pendente'
+            : `${pendingWhey.dosesCount} doses pendentes`;
+        const pendingProtLabel = formatProteinGramsBR(pendingWhey.proteinG);
+        const remainingAfterWhey = Math.max(
+          0,
+          Math.round((proteinDiff - pendingWhey.proteinG) * 10) / 10,
+        );
+        wheyPendingLine =
+          remainingAfterWhey <= 0
+            ? `Whey de hoje: ${doseLabel} (${pendingProtLabel} g) · cobre o que falta`
+            : `Whey de hoje: ${doseLabel} (${pendingProtLabel} g) · depois dele faltam ${formatProteinGramsBR(remainingAfterWhey)} g`;
+      }
       return {
         achieved: false,
         primaryText: `Faltam ${formatProteinGramsBR(proteinDiff)} g de proteína`,
         subText: `${consumedLabel} de ${targetLabel} g`,
+        wheyPendingLine,
       };
     }
     if (proteinDiff === 0) {
@@ -584,14 +606,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         achieved: true,
         primaryText: 'Proteína do dia alcançada ✓',
         subText: `${consumedLabel} de ${targetLabel} g`,
+        wheyPendingLine: null as string | null,
       };
     }
     return {
       achieved: true,
       primaryText: `Proteína do dia alcançada ✓ (+${formatProteinGramsBR(Math.abs(proteinDiff))} g)`,
       subText: `${consumedLabel} de ${targetLabel} g`,
+      wheyPendingLine: null as string | null,
     };
-  }, [proteinTarget, totals.prot, proteinDiff]);
+  }, [proteinTarget, totals.prot, proteinDiff, pendingWhey]);
 
   const water = Number(dayData.water) || 0;
   const waterPct = Math.min(100, Math.round((water / Math.max(1, targets.waterTarget)) * 100));
@@ -1204,22 +1228,32 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     {proteinHeroState && (
                       <div
                         data-testid="protein-hero-badge"
-                        className={`rounded-xl px-3.5 py-2.5 border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 ${
+                        className={`rounded-xl px-3.5 py-2.5 border flex flex-col gap-1 ${
                           proteinHeroState.achieved
                             ? 'bg-emerald-500/12 border-emerald-400/35 text-emerald-200'
                             : 'bg-fuchsia-500/12 border-fuchsia-400/35 text-fuchsia-200'
                         }`}
                       >
-                        <span
-                          className={`text-[13px] sm:text-sm font-bold leading-snug tabular-nums ${
-                            proteinHeroState.achieved ? 'text-emerald-300' : 'text-fuchsia-300'
-                          }`}
-                        >
-                          {proteinHeroState.primaryText}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-300 tabular-nums whitespace-nowrap">
-                          {proteinHeroState.subText}
-                        </span>
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                          <span
+                            className={`text-[13px] sm:text-sm font-bold leading-snug tabular-nums ${
+                              proteinHeroState.achieved ? 'text-emerald-300' : 'text-fuchsia-300'
+                            }`}
+                          >
+                            {proteinHeroState.primaryText}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-300 tabular-nums whitespace-nowrap">
+                            {proteinHeroState.subText}
+                          </span>
+                        </div>
+                        {proteinHeroState.wheyPendingLine && (
+                          <p
+                            data-testid="protein-hero-whey-hint"
+                            className="text-[11px] sm:text-xs font-medium text-fuchsia-200/85 leading-snug tabular-nums"
+                          >
+                            {proteinHeroState.wheyPendingLine}
+                          </p>
+                        )}
                       </div>
                     )}
                   </div>

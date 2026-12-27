@@ -175,6 +175,38 @@ export function getDayWheySupplementExtras(
   };
 }
 
+export function getPendingWheySummary(
+  day: DayData | undefined,
+  supplements: SupplementItem[],
+): { dosesCount: number; proteinG: number } {
+  const wheyEntries = expandSupplementChecklist(supplements).filter((entry) => entry.isWhey);
+  if (wheyEntries.length === 0) {
+    return { dosesCount: 0, proteinG: 0 };
+  }
+  const takenSet = new Set(Array.isArray(day?.takenSupplements) ? day.takenSupplements : []);
+  const pendingEntries = wheyEntries.filter((entry) => !takenSet.has(entry.doseId));
+  if (pendingEntries.length === 0) {
+    return { dosesCount: 0, proteinG: 0 };
+  }
+  const checkedCount = wheyEntries.length - pendingEntries.length;
+  const foods = Array.isArray(day?.foods) ? day.foods : [];
+  const foodWheyCount = countWheyFoodDoses(foods);
+  const alreadyCoveredPending = Math.max(0, foodWheyCount - checkedCount);
+  const effectivePending = pendingEntries.slice(alreadyCoveredPending);
+  if (effectivePending.length === 0) {
+    return { dosesCount: 0, proteinG: 0 };
+  }
+  const proteinG = effectivePending.reduce(
+    (sum, entry) =>
+      sum + (Number(entry.autoProteinG) > 0 ? Number(entry.autoProteinG) : WHEY_DOSE_PROTEIN_G),
+    0,
+  );
+  return {
+    dosesCount: effectivePending.length,
+    proteinG: Math.round(proteinG * 10) / 10,
+  };
+}
+
 export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
   { ml: 200, label: 'Copo' },
   { ml: 300, label: 'Caneca' },
