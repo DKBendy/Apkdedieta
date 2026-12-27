@@ -592,7 +592,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         wheyPendingLine =
           remainingAfterWhey <= 0
             ? `Whey de hoje: ${doseLabel} (${pendingProtLabel} g) · cobre o que falta`
-            : `Whey de hoje: ${doseLabel} (${pendingProtLabel} g) · depois dele faltam ${formatProteinGramsBR(remainingAfterWhey)} g`;
+            : `Whey de hoje: ${doseLabel} (${pendingProtLabel} g) · depois dele faltam ${remainingAfterWhey.toFixed(1).replace('.', ',')} g`;
       }
       return {
         achieved: false,
