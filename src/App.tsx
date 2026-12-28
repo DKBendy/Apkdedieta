@@ -2058,13 +2058,38 @@ export default function App() {
     });
   };
 
-  const handleAddWeightLog = (rawLog: WeightLog) => {
+  const sanitizeBodyMeasurementEntry = (entry: BodyMeasurementLog): BodyMeasurementLog => {
+    const clean: BodyMeasurementLog = {
+      id: entry.id,
+      date: entry.date,
+      note: typeof entry.note === 'string' ? entry.note.trim().slice(0, 160) : '',
+    };
+    const cmFields = ['waistCm', 'abdomenCm', 'hipCm', 'chestCm', 'armCm', 'thighCm'] as const;
+    for (const field of cmFields) {
+      const val = entry[field];
+      if (typeof val === 'number' && Number.isFinite(val) && val >= 15 && val <= 280) {
+        clean[field] = Math.round(val * 10) / 10;
+      }
+    }
+    return clean;
+  };
+
+  const handleAddWeightLog = (rawLog: WeightLog, options?: { waistCm?: number }) => {
     const clampedWeight = Math.round(Math.min(400, Math.max(20, Number(rawLog.weight) || 70)) * 10) / 10;
     const log: WeightLog = {
       date: rawLog.date || getTodayISO(),
       weight: clampedWeight,
       note: String(rawLog.note || '').trim().slice(0, 160),
     };
+    const rawWaist = options?.waistCm;
+    const validWaist =
+      typeof rawWaist === 'number' &&
+      Number.isFinite(rawWaist) &&
+      rawWaist >= 40 &&
+      rawWaist <= 200
+        ? Math.round(rawWaist * 10) / 10
+        : undefined;
+
     const oldWeight = Number(appState.profile.weight) || log.weight;
     const oldTargets = calculateNutritionTargets(appState.profile);
     const simulatedNextProfile: UserProfile = {
@@ -2081,10 +2106,43 @@ export default function App() {
         weight: log.weight,
         waterTarget: nextTargets.recommendedWater,
       };
+
+      let nextBodyMeasurements = prev.bodyMeasurements;
+      if (validWaist !== undefined) {
+        let targetIdx = -1;
+        for (let i = prev.bodyMeasurements.length - 1; i >= 0; i--) {
+          if (prev.bodyMeasurements[i]?.date === log.date) {
+            targetIdx = i;
+            break;
+          }
+        }
+        if (targetIdx >= 0) {
+          const existing = prev.bodyMeasurements[targetIdx];
+          const updatedEntry = sanitizeBodyMeasurementEntry({
+            ...existing,
+            waistCm: validWaist,
+          });
+          nextBodyMeasurements = prev.bodyMeasurements
+            .map((m, idx) => (idx === targetIdx ? updatedEntry : m))
+            .sort((a, b) => a.date.localeCompare(b.date));
+        } else {
+          const newEntry = sanitizeBodyMeasurementEntry({
+            id: `meas_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            date: log.date,
+            note: '',
+            waistCm: validWaist,
+          });
+          nextBodyMeasurements = [...prev.bodyMeasurements, newEntry].sort((a, b) =>
+            a.date.localeCompare(b.date),
+          );
+        }
+      }
+
       return {
         ...prev,
         profile: nextProfile,
         weightLogs: nextLogs,
+        bodyMeasurements: nextBodyMeasurements,
       };
     });
 
@@ -2092,6 +2150,8 @@ export default function App() {
     const kcalDelta = nextTargets.targetCalories - oldTargets.targetCalories;
     const protDelta = nextTargets.proteinGrams - oldTargets.proteinGrams;
     const waterDelta = nextTargets.recommendedWater - oldTargets.waterTarget;
+    const waistSuffix =
+      validWaist !== undefined ? ` · Cintura: ${validWaist.toFixed(1).replace('.', ',')} cm` : '';
 
     const fmtSigned = (v: number, unit: string) =>
       v > 0 ? `+${v}${unit}` : `${v}${unit}`;
@@ -2100,13 +2160,13 @@ export default function App() {
       const wLabel = wDelta !== 0 ? ` (${wDelta > 0 ? `+${wDelta.toFixed(1)}` : wDelta.toFixed(1)} kg)` : '';
       showBanner(
         'Metabolismo Recalculado',
-        `Novo peso: ${log.weight.toFixed(1)} kg${wLabel} · Meta ajustada: ${fmtSigned(kcalDelta, ' kcal')}, ${fmtSigned(protDelta, 'g')} prot. e ${fmtSigned(waterDelta, ' ml')} água.`,
+        `Novo peso: ${log.weight.toFixed(1)} kg${wLabel}${waistSuffix} · Meta ajustada: ${fmtSigned(kcalDelta, ' kcal')}, ${fmtSigned(protDelta, 'g')} prot. e ${fmtSigned(waterDelta, ' ml')} água.`,
         'success',
       );
     } else {
       showBanner(
-        'Peso Registrado',
-        `Peso atualizado para ${log.weight.toFixed(1)} kg · Meta mantida em ${nextTargets.targetCalories} kcal e ${nextTargets.recommendedWater} ml de água.`,
+        validWaist !== undefined ? 'Peso e Cintura Registrados' : 'Peso Registrado',
+        `Peso atualizado para ${log.weight.toFixed(1)} kg${waistSuffix} · Meta mantida em ${nextTargets.targetCalories} kcal e ${nextTargets.recommendedWater} ml de água.`,
         'success',
       );
     }
@@ -2151,14 +2211,40 @@ export default function App() {
     showBanner('Pesagem Excluída', 'O registro de peso foi removido do histórico.', 'success');
   };
 
-  const handleAddBodyMeasurement = (entry: BodyMeasurementLog) => {
-    setAppState((prev) => ({
-      ...prev,
-      bodyMeasurements: [...prev.bodyMeasurements, entry].sort((a, b) =>
-        a.date.localeCompare(b.date),
-      ),
-    }));
-    showBanner('Medidas Salvas', `Registro de ${formatDateBR(entry.date)} salvo com sucesso.`, 'success');
+  const handleAddBodyMeasurement = (rawEntry: BodyMeasurementLog) => {
+    setAppState((prev) => {
+      let targetIdx = -1;
+      for (let i = prev.bodyMeasurements.length - 1; i >= 0; i--) {
+        if (prev.bodyMeasurements[i]?.date === rawEntry.date) {
+          targetIdx = i;
+          break;
+        }
+      }
+      if (targetIdx >= 0) {
+        const existing = prev.bodyMeasurements[targetIdx];
+        const merged = sanitizeBodyMeasurementEntry({
+          ...existing,
+          ...rawEntry,
+          id: existing.id,
+          date: existing.date,
+          note: rawEntry.note?.trim() ? rawEntry.note : existing.note,
+        });
+        return {
+          ...prev,
+          bodyMeasurements: prev.bodyMeasurements
+            .map((m, idx) => (idx === targetIdx ? merged : m))
+            .sort((a, b) => a.date.localeCompare(b.date)),
+        };
+      }
+      const clean = sanitizeBodyMeasurementEntry(rawEntry);
+      return {
+        ...prev,
+        bodyMeasurements: [...prev.bodyMeasurements, clean].sort((a, b) =>
+          a.date.localeCompare(b.date),
+        ),
+      };
+    });
+    showBanner('Medidas Salvas', `Registro de ${formatDateBR(rawEntry.date)} salvo com sucesso.`, 'success');
   };
 
   const handleDeleteBodyMeasurement = (id: string) => {

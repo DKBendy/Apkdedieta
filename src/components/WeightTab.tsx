@@ -85,7 +85,7 @@ interface WeightTabProps {
   onSyncPhotoUpload?: (entry: ProgressPhotoEntry) => Promise<void>;
   onSyncPhotoDelete?: (id: string) => Promise<void>;
   onUpdateTargetWeight: (nextTarget?: number) => void;
-  onAddWeightLog: (log: WeightLog) => void;
+  onAddWeightLog: (log: WeightLog, options?: { waistCm?: number }) => void;
   onEditWeightLog: (index: number, updated: WeightLog) => void;
   onDeleteWeightLog: (index: number) => void;
   onAddBodyMeasurement: (entry: BodyMeasurementLog) => void;
@@ -200,6 +200,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
 
   const [date, setDate] = useState(activeTodayISO);
   const [weight, setWeight] = useState('');
+  const [waistWeightInput, setWaistWeightInput] = useState('');
+  const [waistWeightError, setWaistWeightError] = useState<string | null>(null);
   const [note, setNote] = useState('');
   const [editingWeightIdx, setEditingWeightIdx] = useState<number | null>(null);
   const [editWeightDate, setEditWeightDate] = useState('');
@@ -516,6 +518,25 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     [bodyMeasurements],
   );
 
+  const existingWaistForSelectedDate = useMemo(() => {
+    for (let i = sortedMeasurements.length - 1; i >= 0; i--) {
+      const entry = sortedMeasurements[i];
+      if (entry?.date === date && typeof entry.waistCm === 'number') {
+        return Math.round(entry.waistCm * 10) / 10;
+      }
+    }
+    return undefined;
+  }, [sortedMeasurements, date]);
+
+  useEffect(() => {
+    setWaistWeightError(null);
+    if (existingWaistForSelectedDate !== undefined) {
+      setWaistWeightInput(existingWaistForSelectedDate.toFixed(1).replace('.', ','));
+    } else {
+      setWaistWeightInput('');
+    }
+  }, [date, existingWaistForSelectedDate]);
+
   const waistSeries = useMemo(
     () => sortedMeasurements.filter((m) => typeof m.waistCm === 'number'),
     [sortedMeasurements],
@@ -634,11 +655,34 @@ export const WeightTab: React.FC<WeightTabProps> = ({
       return;
     }
 
-    onAddWeightLog({
-      date: date || getTodayISO(),
-      weight: Math.round(numericWeight * 10) / 10,
-      note: note.trim().slice(0, 160),
-    });
+    const trimmedWaist = waistWeightInput.trim();
+    let parsedWaist: number | undefined;
+    if (trimmedWaist !== '') {
+      const normalizedWaistStr = trimmedWaist.replace(/\s+/g, '').replace(',', '.');
+      const numericWaist = Number(normalizedWaistStr);
+      if (
+        !Number.isFinite(numericWaist) ||
+        !/^\d+([.,]\d+)?$/.test(trimmedWaist) ||
+        numericWaist < 40 ||
+        numericWaist > 200
+      ) {
+        const msg = 'Informe uma cintura válida entre 40 e 200 cm (ou deixe em branco).';
+        setWaistWeightError(msg);
+        onFeedback('Cintura inválida', msg, 'info');
+        return;
+      }
+      parsedWaist = Math.round(numericWaist * 10) / 10;
+    }
+
+    setWaistWeightError(null);
+    onAddWeightLog(
+      {
+        date: date || getTodayISO(),
+        weight: Math.round(numericWeight * 10) / 10,
+        note: note.trim().slice(0, 160),
+      },
+      parsedWaist !== undefined ? { waistCm: parsedWaist } : undefined,
+    );
     setWeight('');
     setNote('');
   };
@@ -1376,6 +1420,38 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     placeholder="Ex: 74.5"
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white tabular-nums focus:ring-2 focus:ring-emerald-500 outline-none"
                   />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="weighin-waist-input"
+                    className="block text-xs font-semibold text-slate-300 mb-1"
+                  >
+                    Cintura (cm) — opcional
+                  </label>
+                  <input
+                    id="weighin-waist-input"
+                    type="text"
+                    inputMode="decimal"
+                    value={waistWeightInput}
+                    onChange={(e) => {
+                      setWaistWeightInput(e.target.value);
+                      if (waistWeightError) setWaistWeightError(null);
+                    }}
+                    placeholder="Ex: 86,5"
+                    className={`w-full bg-slate-950 border rounded-xl px-3.5 py-2.5 min-h-[44px] text-sm text-white placeholder-slate-500 tabular-nums focus:ring-2 outline-none ${
+                      waistWeightError
+                        ? 'border-amber-500/60 focus:ring-amber-500'
+                        : 'border-slate-800 focus:ring-emerald-500'
+                    }`}
+                  />
+                  <p className="text-[11px] text-slate-400 mt-1 leading-snug">
+                    {waistWeightError ? (
+                      <span className="text-amber-300 font-medium">{waistWeightError}</span>
+                    ) : (
+                      'Se mediu em jejum, registre junto; pode deixar em branco.'
+                    )}
+                  </p>
                 </div>
 
                 <div>

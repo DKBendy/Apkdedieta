@@ -1,7 +1,7 @@
 {
   "name": "nutriflow-app",
   "private": true,
-  "version": "1.0.25",
+  "version": "1.0.27",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
