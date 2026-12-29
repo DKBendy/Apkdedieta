@@ -44,14 +44,17 @@ export function isWheySupplementName(name: string): boolean {
   return normalizeSearchText(name).includes('whey');
 }
 
+export function isCreatineSupplementName(name: string): boolean {
+  return normalizeSearchText(name).includes('creatina');
+}
+
 export function getSupplementSecondDoseId(baseId: string): string {
   return `${baseId.slice(0, 124)}__d2`;
 }
 
 export function getSupplementAutoWaterMl(supplementName: string): number {
-  const norm = normalizeSearchText(supplementName);
-  if (norm.includes('whey')) return WHEY_DOSE_WATER_ML;
-  if (norm.includes('creatina')) return CREATINE_DOSE_WATER_ML;
+  if (isWheySupplementName(supplementName)) return WHEY_DOSE_WATER_ML;
+  if (isCreatineSupplementName(supplementName)) return CREATINE_DOSE_WATER_ML;
   return 0;
 }
 

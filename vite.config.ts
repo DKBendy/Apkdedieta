@@ -7,8 +7,8 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   const pkgPath = path.resolve(__dirname, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { version?: string };
-  const appVersion = (process.env.VITE_APP_VERSION || pkg.version || '1.0.27').replace(/^v/i, '');
-  const appBuild = process.env.VITE_APP_BUILD || '127';
+  const appVersion = (process.env.VITE_APP_VERSION || pkg.version || '1.0.28').replace(/^v/i, '');
+  const appBuild = process.env.VITE_APP_BUILD || '128';
 
   return {
     define: {

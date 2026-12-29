@@ -87,6 +87,9 @@ import {
   parseBackupAppState,
   saveAppState,
   STORAGE_KEY,
+  WHEY_DOSE_CALORIES,
+  WHEY_DOSE_PROTEIN_G,
+  WHEY_DOSE_WATER_ML,
 } from './utils/calculations';
 import { FOOD_CATALOG } from './data/foods';
 import {
@@ -1485,11 +1488,144 @@ export default function App() {
     }));
   };
 
+  const applyMarkSupplements = (rawDoseIds: string[]) => {
+    const targetDate = appStateRef.current.selectedDate;
+    const targetDay = appStateRef.current.days[targetDate];
+    const existingList = targetDay?.takenSupplements || [];
+    const existingSet = new Set(existingList);
+    const checklist = expandSupplementChecklist(appStateRef.current.supplements);
+    const entryById = new Map(checklist.map((item) => [item.doseId, item]));
+
+    const seenIds = new Set<string>();
+    const pendingEntries = rawDoseIds
+      .filter((id) => {
+        if (!id || seenIds.has(id) || existingSet.has(id)) return false;
+        seenIds.add(id);
+        return true;
+      })
+      .map(
+        (id) =>
+          entryById.get(id) ?? {
+            doseId: id,
+            baseId: id,
+            name: 'Suplemento',
+            displayName: 'Suplemento',
+            dose: '',
+            isWhey: false,
+            doseNumber: null,
+            autoWaterMl: 0,
+            autoCalories: 0,
+            autoProteinG: 0,
+          },
+      );
+
+    if (pendingEntries.length === 0) return;
+
+    const newIds = pendingEntries.map((item) => item.doseId);
+    const addedWaterMl = pendingEntries.reduce((sum, item) => sum + item.autoWaterMl, 0);
+    const wheyMarkedCount = pendingEntries.filter((item) => item.isWhey).length;
+    const foodWheyCount = wheyMarkedCount > 0 ? countWheyFoodDoses(targetDay?.foods || []) : 0;
+    const prevWheyDoses =
+      wheyMarkedCount > 0
+        ? getCheckedWheyDosesCount(existingList, appStateRef.current.supplements)
+        : 0;
+    const nextWheyDoses =
+      wheyMarkedCount > 0
+        ? getCheckedWheyDosesCount([...existingList, ...newIds], appStateRef.current.supplements)
+        : 0;
+    const addedWheyNutritionDoses = Math.max(
+      0,
+      Math.max(0, nextWheyDoses - foodWheyCount) - Math.max(0, prevWheyDoses - foodWheyCount),
+    );
+    const addedCalories = addedWheyNutritionDoses * WHEY_DOSE_CALORIES;
+    const addedProteinG = addedWheyNutritionDoses * WHEY_DOSE_PROTEIN_G;
+
+    const timeNow = getCurrentTimeHHMM();
+    setSuppTimesMap((prev) => {
+      const next = { ...prev };
+      for (const id of newIds) {
+        next[`${targetDate}::${id}`] = timeNow;
+      }
+      saveSupplementTimesMap(next);
+      return next;
+    });
+
+    setAppState((prev) => {
+      const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
+      const existing = current.takenSupplements || [];
+      const idsToAdd = newIds.filter((id) => !existing.includes(id));
+      if (idsToAdd.length === 0) return prev;
+      const actualWaterDelta = idsToAdd.reduce(
+        (sum, id) => sum + (entryById.get(id)?.autoWaterMl || 0),
+        0,
+      );
+      const currentWater = Number(current.water) || 0;
+      const nextWater =
+        actualWaterDelta > 0
+          ? Math.min(20000, currentWater + actualWaterDelta)
+          : currentWater;
+      return {
+        ...prev,
+        days: {
+          ...prev.days,
+          [targetDate]: {
+            ...current,
+            water: nextWater,
+            takenSupplements: [...existing, ...idsToAdd],
+          },
+        },
+      };
+    });
+
+    if (pendingEntries.length === 1) {
+      const [single] = pendingEntries;
+      showBanner(
+        single.isWhey ? 'Dose Registrada' : 'Suplemento Marcado',
+        single.isWhey
+          ? addedWheyNutritionDoses > 0
+            ? `"${single.displayName}" marcada (+${addedCalories} kcal, +${addedProteinG} g prot, +${single.autoWaterMl} ml água).`
+            : `"${single.displayName}" marcada (+${single.autoWaterMl} ml água; proteína já lançada nos alimentos).`
+          : single.autoWaterMl > 0
+            ? `"${single.displayName}" marcado como tomado (+${single.autoWaterMl} ml de água).`
+            : `"${single.displayName}" marcado como tomado.`,
+        'success',
+      );
+      return;
+    }
+
+    const summaryParts: string[] = [];
+    if (addedCalories > 0) summaryParts.push(`+${addedCalories} kcal`);
+    if (addedProteinG > 0) summaryParts.push(`+${addedProteinG} g prot`);
+    if (addedWaterMl > 0) summaryParts.push(`+${addedWaterMl} ml água`);
+    const namesLabel = pendingEntries.map((item) => item.displayName).join(' e ');
+    const wheyAlreadyInFoods = wheyMarkedCount > 0 && addedWheyNutritionDoses === 0;
+    const detailsText =
+      summaryParts.length > 0
+        ? wheyAlreadyInFoods
+          ? `${summaryParts.join(', ')}; proteína já lançada nos alimentos`
+          : summaryParts.join(', ')
+        : '';
+
+    showBanner(
+      'Whey + Creatina Registrados',
+      detailsText
+        ? `${namesLabel} marcados (${detailsText}).`
+        : `${namesLabel} marcados como tomados.`,
+      'success',
+    );
+  };
+
   const handleToggleSupplementTaken = (doseId: string) => {
     const targetDate = appStateRef.current.selectedDate;
     const targetDay = appStateRef.current.days[targetDate];
     const existingList = targetDay?.takenSupplements || [];
     const wasTaken = existingList.includes(doseId);
+
+    if (!wasTaken) {
+      applyMarkSupplements([doseId]);
+      return;
+    }
+
     const checklist = expandSupplementChecklist(appStateRef.current.supplements);
     const entry = checklist.find((item) => item.doseId === doseId);
     const displayName = entry?.displayName || 'Suplemento';
@@ -1499,9 +1635,7 @@ export default function App() {
     const prevWheyDoses = isWhey
       ? getCheckedWheyDosesCount(existingList, appStateRef.current.supplements)
       : 0;
-    const nextTakenPreview = wasTaken
-      ? existingList.filter((x) => x !== doseId)
-      : [...existingList, doseId];
+    const nextTakenPreview = existingList.filter((x) => x !== doseId);
     const nextWheyDoses = isWhey
       ? getCheckedWheyDosesCount(nextTakenPreview, appStateRef.current.supplements)
       : 0;
@@ -1513,11 +1647,7 @@ export default function App() {
 
     setSuppTimesMap((prev) => {
       const next = { ...prev };
-      if (wasTaken) {
-        delete next[timeKey];
-      } else {
-        next[timeKey] = getCurrentTimeHHMM();
-      }
+      delete next[timeKey];
       saveSupplementTimesMap(next);
       return next;
     });
@@ -1525,15 +1655,11 @@ export default function App() {
     setAppState((prev) => {
       const current = prev.days[targetDate] || { water: 0, foods: [], takenSupplements: [] };
       const existing = current.takenSupplements || [];
-      const exists = existing.includes(doseId);
-      const nextTaken = exists ? existing.filter((x) => x !== doseId) : [...existing, doseId];
+      if (!existing.includes(doseId)) return prev;
+      const nextTaken = existing.filter((x) => x !== doseId);
       const currentWater = Number(current.water) || 0;
       const nextWater =
-        autoWaterMl > 0
-          ? exists
-            ? Math.max(0, currentWater - autoWaterMl)
-            : Math.min(20000, currentWater + autoWaterMl)
-          : currentWater;
+        autoWaterMl > 0 ? Math.max(0, currentWater - autoWaterMl) : currentWater;
       return {
         ...prev,
         days: {
@@ -1547,31 +1673,17 @@ export default function App() {
       };
     });
 
-    if (wasTaken) {
-      showBanner(
-        'Marcação Removida',
-        isWhey
-          ? nutritionDeltaChanged
-            ? `"${displayName}" desmarcada (-125 kcal, -21 g prot, -300 ml água).`
-            : `"${displayName}" desmarcada (-300 ml água).`
-          : autoWaterMl > 0
-            ? `"${displayName}" desmarcado (-${autoWaterMl} ml de água).`
-            : `"${displayName}" desmarcado.`,
-        'info',
-      );
-    } else {
-      showBanner(
-        isWhey ? 'Dose Registrada' : 'Suplemento Marcado',
-        isWhey
-          ? nutritionDeltaChanged
-            ? `"${displayName}" marcada (+125 kcal, +21 g prot, +300 ml água).`
-            : `"${displayName}" marcada (+300 ml água; proteína já lançada nos alimentos).`
-          : autoWaterMl > 0
-            ? `"${displayName}" marcado como tomado (+${autoWaterMl} ml de água).`
-            : `"${displayName}" marcado como tomado.`,
-        'success',
-      );
-    }
+    showBanner(
+      'Marcação Removida',
+      isWhey
+        ? nutritionDeltaChanged
+          ? `"${displayName}" desmarcada (-${WHEY_DOSE_CALORIES} kcal, -${WHEY_DOSE_PROTEIN_G} g prot, -${WHEY_DOSE_WATER_ML} ml água).`
+          : `"${displayName}" desmarcada (-${WHEY_DOSE_WATER_ML} ml água).`
+        : autoWaterMl > 0
+          ? `"${displayName}" desmarcado (-${autoWaterMl} ml de água).`
+          : `"${displayName}" desmarcado.`,
+      'info',
+    );
   };
 
   const handlePendingFoodSelectionConsumed = useCallback(() => {
@@ -2593,6 +2705,7 @@ export default function App() {
             onAddSupplement={handleAddSupplement}
             onRemoveSupplement={handleRemoveSupplement}
             onToggleSupplementTaken={handleToggleSupplementTaken}
+            onMarkSupplementsCombo={applyMarkSupplements}
             onToggleReminder={handleToggleReminder}
             onChangeReminderInterval={handleChangeReminderInterval}
             onUpdateQuietHours={handleUpdateQuietHours}

@@ -64,6 +64,7 @@ import {
   getPendingWheySummary,
   getPreviousDateISO,
   getTodayISO,
+  isCreatineSupplementName,
   normalizeSearchText,
 } from '../utils/calculations';
 import { searchFoodWithAI } from '../utils/foodSearch';
@@ -140,6 +141,7 @@ interface DashboardTabProps {
   onAddSupplement: (item: Omit<SupplementItem, 'id'>) => void;
   onRemoveSupplement: (id: string) => void;
   onToggleSupplementTaken: (id: string) => void;
+  onMarkSupplementsCombo: (doseIds: string[]) => void;
   onToggleReminder: (enabled: boolean) => void;
   onChangeReminderInterval: (minutes: number) => void;
   onUpdateQuietHours: (quietHoursEnabled: boolean, startHour: number, endHour: number) => void;
@@ -220,6 +222,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   onAddSupplement,
   onRemoveSupplement,
   onToggleSupplementTaken,
+  onMarkSupplementsCombo,
   onToggleReminder,
   onChangeReminderInterval,
   onUpdateQuietHours,
@@ -1562,6 +1565,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
             const takenSet = new Set(dayData.takenSupplements || []);
             const checklistEntries = expandSupplementChecklist(supplements);
             const takenCount = checklistEntries.filter((entry) => takenSet.has(entry.doseId)).length;
+            const nextPendingWhey = checklistEntries.find(
+              (entry) => entry.isWhey && !takenSet.has(entry.doseId),
+            );
+            const nextPendingCreatine = checklistEntries.find(
+              (entry) =>
+                !entry.isWhey &&
+                isCreatineSupplementName(entry.name) &&
+                !takenSet.has(entry.doseId),
+            );
+            const canQuickMarkWheyAndCreatine = Boolean(nextPendingWhey && nextPendingCreatine);
             return (
               <div className="bg-slate-900 rounded-3xl p-4 sm:p-6 border border-slate-800 space-y-3 flex-1 flex flex-col justify-between min-w-0">
                 <div>
@@ -1585,6 +1598,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                       {supplements.length === 0 ? 'Configurar' : 'Gerenciar'}
                     </button>
                   </div>
+
+                  {canQuickMarkWheyAndCreatine && nextPendingWhey && nextPendingCreatine && (
+                    <button
+                      type="button"
+                      aria-label="Marcar próxima dose de whey e creatina como tomadas"
+                      onClick={() =>
+                        onMarkSupplementsCombo([nextPendingWhey.doseId, nextPendingCreatine.doseId])
+                      }
+                      className="mt-3 w-full flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 min-h-[46px] rounded-2xl border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 active:scale-[0.99] text-left transition"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        <Check className="w-4 h-4 text-emerald-300 shrink-0 stroke-[2.5]" />
+                        <span className="text-xs font-extrabold text-emerald-200">
+                          Tomei whey + creatina
+                        </span>
+                      </span>
+                      <span className="text-[11px] font-semibold text-emerald-300/90 shrink-0 tabular-nums">
+                        {nextPendingWhey.doseNumber ? `Dose ${nextPendingWhey.doseNumber}` : '1 dose'} + creatina
+                      </span>
+                    </button>
+                  )}
 
                   {checklistEntries.length > 0 && (
                     <div className="mt-3 space-y-2 max-h-72 overflow-y-auto pr-0.5">
