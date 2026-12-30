@@ -63,9 +63,11 @@ import {
   getFoodCatalogCategory,
   getPendingWheySummary,
   getPreviousDateISO,
+  getRecentFoodShortcuts,
   getTodayISO,
   isCreatineSupplementName,
   normalizeSearchText,
+  type RecentFoodShortcut,
 } from '../utils/calculations';
 import { searchFoodWithAI } from '../utils/foodSearch';
 import {
@@ -467,6 +469,14 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     }
     return undefined;
   };
+
+  const recentFoodShortcuts = useMemo(() => getRecentFoodShortcuts(days, 6), [days]);
+
+  const targetMealForQuickAdd: MealCategory = MEAL_CATEGORIES.some(
+    (m) => m.value === mealCategory,
+  )
+    ? mealCategory
+    : getDefaultMealByLocalHour();
 
   const filteredCatalog = useMemo(() => {
     const q = normalizeSearchText(searchFilter);
@@ -991,6 +1001,27 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
       setAiQuery('');
       setAiStatus(null);
     }
+  };
+
+  const handleQuickAddRecentFood = (recent: RecentFoodShortcut) => {
+    const validTime = /^\d{2}:\d{2}$/.test(foodTime.trim())
+      ? foodTime.trim()
+      : getCurrentTimeHHMM();
+
+    onAddFood({
+      id: `food_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      meal: targetMealForQuickAdd,
+      name: recent.name,
+      quantity: recent.quantity,
+      unit: recent.unit,
+      calories: recent.calories,
+      protein: recent.protein,
+      carbs: recent.carbs,
+      fat: recent.fat,
+      time: validTime,
+    });
+
+    setFoodTime(getCurrentTimeHHMM());
   };
 
   const handleCustomWaterSubmit = (e: React.FormEvent) => {
@@ -1700,6 +1731,48 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
               {formatDateBR(selectedDate)}
             </span>
           </div>
+
+          {recentFoodShortcuts.length > 0 && (
+            <div className="mb-4 min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 mb-2">
+                <span className="text-[11px] font-bold text-slate-400">
+                  Recentes — toque para adicionar
+                </span>
+                <span className="text-[11px] font-semibold text-emerald-300/85 truncate max-w-full">
+                  → {targetMealForQuickAdd}
+                </span>
+              </div>
+              <div className="flex items-stretch gap-2 overflow-x-auto pb-1 min-w-0 max-w-full">
+                {recentFoodShortcuts.map((recent) => {
+                  const formattedQty = Number.isInteger(recent.quantity)
+                    ? String(recent.quantity)
+                    : String(recent.quantity).replace('.', ',');
+                  const portionLabel =
+                    recent.unit === 'un' ? `${formattedQty} un.` : `${formattedQty} ${recent.unit}`;
+                  const mealPrep =
+                    targetMealForQuickAdd === 'Lanches'
+                      ? `aos ${targetMealForQuickAdd}`
+                      : `ao ${targetMealForQuickAdd}`;
+                  return (
+                    <button
+                      key={recent.key}
+                      type="button"
+                      aria-label={`Adicionar ${recent.name}, ${portionLabel}, ${recent.calories} kcal, ${mealPrep}`}
+                      onClick={() => handleQuickAddRecentFood(recent)}
+                      className="shrink-0 max-w-[180px] min-w-[128px] min-h-[48px] px-3 py-2 rounded-2xl bg-slate-950/90 hover:bg-emerald-500/12 active:scale-[0.98] border border-slate-800 hover:border-emerald-500/40 text-left flex flex-col justify-center transition"
+                    >
+                      <span className="block w-full text-xs font-bold text-slate-100 truncate">
+                        {recent.name}
+                      </span>
+                      <span className="block w-full text-[11px] font-semibold text-emerald-300/90 truncate tabular-nums mt-0.5">
+                        {portionLabel} · {recent.calories} kcal
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <form onSubmit={handleAddFoodSubmit} className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">

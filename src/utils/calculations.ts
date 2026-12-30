@@ -210,6 +210,63 @@ export function getPendingWheySummary(
   };
 }
 
+export interface RecentFoodShortcut {
+  key: string;
+  name: string;
+  quantity: number;
+  unit: FoodUnit;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
+
+export function getRecentFoodShortcuts(
+  days: Record<string, DayData> | undefined,
+  limit = 6,
+): RecentFoodShortcut[] {
+  if (!days || typeof days !== 'object' || limit <= 0) return [];
+  const seen = new Set<string>();
+  const result: RecentFoodShortcut[] = [];
+  const sortedDates = Object.keys(days).sort((a, b) => b.localeCompare(a));
+
+  for (const iso of sortedDates) {
+    const dayFoods = days[iso]?.foods;
+    if (!Array.isArray(dayFoods) || dayFoods.length === 0) continue;
+    for (let i = dayFoods.length - 1; i >= 0; i--) {
+      const food = dayFoods[i];
+      if (!food || typeof food.name !== 'string') continue;
+      const cleanName = food.name.trim();
+      if (!cleanName) continue;
+      const quantity = Number(food.quantity);
+      const calories = Number(food.calories);
+      if (!Number.isFinite(quantity) || quantity <= 0) continue;
+      if (!Number.isFinite(calories) || calories <= 0) continue;
+      const unit: FoodUnit =
+        food.unit === 'un' || food.unit === 'ml' || food.unit === 'g' ? food.unit : 'g';
+      const key = normalizeSearchText(cleanName);
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+
+      const rawProtein = Number(food.protein);
+      const rawCarbs = Number(food.carbs);
+      const rawFat = Number(food.fat);
+      result.push({
+        key,
+        name: cleanName,
+        quantity,
+        unit,
+        calories: Math.round(calories),
+        protein: Number.isFinite(rawProtein) && rawProtein >= 0 ? rawProtein : 0,
+        carbs: Number.isFinite(rawCarbs) && rawCarbs >= 0 ? rawCarbs : 0,
+        fat: Number.isFinite(rawFat) && rawFat >= 0 ? rawFat : 0,
+      });
+      if (result.length >= limit) return result;
+    }
+  }
+  return result;
+}
+
 export const DEFAULT_WATER_PRESETS: WaterPreset[] = [
   { ml: 200, label: 'Copo' },
   { ml: 300, label: 'Caneca' },
