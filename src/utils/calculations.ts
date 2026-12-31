@@ -1,4 +1,4 @@
-import { FOOD_CATALOG, GOAL_CONFIG } from '../data/foods';
+import { FOOD_CATALOG, GOAL_CONFIG, MEAL_CATEGORIES } from '../data/foods';
 import type {
   AppState,
   BodyMeasurementLog,
@@ -265,6 +265,64 @@ export function getRecentFoodShortcuts(
     }
   }
   return result;
+}
+
+export interface SourceMealSummary {
+  meal: MealCategory;
+  label: string;
+  count: number;
+  calories: number;
+}
+
+export function getSourceMealSummaries(
+  dayFoods: LoggedFoodItem[] | undefined,
+): SourceMealSummary[] {
+  const foods = Array.isArray(dayFoods) ? dayFoods : [];
+  return MEAL_CATEGORIES.map((m) => {
+    const items = foods.filter((f) => f && f.meal === m.value);
+    const totalKcal = items.reduce((sum, item) => {
+      const kcal = Number(item.calories);
+      return sum + (Number.isFinite(kcal) && kcal > 0 ? kcal : 0);
+    }, 0);
+    return {
+      meal: m.value,
+      label: m.label,
+      count: items.length,
+      calories: Math.round(totalKcal),
+    };
+  });
+}
+
+export function resolveSmartSourceMeal(
+  dayFoods: LoggedFoodItem[] | undefined,
+  preferredMeal: MealCategory,
+): {
+  selectedMeal: MealCategory;
+  hasAnyItems: boolean;
+  summaries: SourceMealSummary[];
+} {
+  const summaries = getSourceMealSummaries(dayFoods);
+  const preferredSummary = summaries.find((s) => s.meal === preferredMeal && s.count > 0);
+  if (preferredSummary) {
+    return {
+      selectedMeal: preferredSummary.meal,
+      hasAnyItems: true,
+      summaries,
+    };
+  }
+  const firstNonEmpty = summaries.find((s) => s.count > 0);
+  if (firstNonEmpty) {
+    return {
+      selectedMeal: firstNonEmpty.meal,
+      hasAnyItems: true,
+      summaries,
+    };
+  }
+  return {
+    selectedMeal: preferredMeal,
+    hasAnyItems: false,
+    summaries,
+  };
 }
 
 export const DEFAULT_WATER_PRESETS: WaterPreset[] = [

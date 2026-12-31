@@ -40,11 +40,11 @@ export function getWebBuildVersionInfo(): LocalAppVersionInfo {
   const version =
     typeof __APP_VERSION__ === 'string' && __APP_VERSION__.trim()
       ? __APP_VERSION__.trim().replace(/^v/i, '')
-      : '1.0.29';
+      : '1.0.30';
   const build =
     typeof __APP_BUILD__ === 'string' && __APP_BUILD__.trim()
       ? __APP_BUILD__.trim()
-      : '129';
+      : '130';
   return {
     version,
     build,

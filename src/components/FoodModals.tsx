@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   Bell,
@@ -35,6 +35,7 @@ import {
   getOffsetDateISO,
   getPreviousDateISO,
   isWheySupplementName,
+  resolveSmartSourceMeal,
 } from '../utils/calculations';
 import { ThemedDatePicker, ThemedSelect } from './ThemedPickers';
 import { useBodyScrollLock } from '../utils/useBodyScrollLock';
@@ -635,6 +636,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
   const [targetMeal, setTargetMeal] = useState<MealCategory>(
     () => initialMeal || getDefaultMealByLocalHour(),
   );
+  const wasOpenRef = useRef(false);
 
   const recentDatesWithFoods = useMemo(() => {
     return Object.entries(days)
@@ -645,20 +647,33 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
   }, [days, selectedDate]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      wasOpenRef.current = false;
+      return;
+    }
+    if (wasOpenRef.current) return;
+    wasOpenRef.current = true;
     const desiredMeal = initialMeal || getDefaultMealByLocalHour();
+    const resolved = resolveSmartSourceMeal(days[yesterday]?.foods, desiredMeal);
     setSourceDate(yesterday);
-    setSourceMeal(desiredMeal);
-    setTargetMeal(desiredMeal);
-  }, [open, initialMeal, yesterday]);
+    setSourceMeal(resolved.selectedMeal);
+    setTargetMeal(resolved.selectedMeal);
+  }, [open, initialMeal, yesterday, days]);
 
   useBodyScrollLock(open);
 
   if (!open) return null;
 
   const sourceDayFoods = days[sourceDate]?.foods || [];
+  const { summaries: sourceMealSummaries, hasAnyItems: hasAnySourceItems } = resolveSmartSourceMeal(
+    sourceDayFoods,
+    sourceMeal,
+  );
   const itemsInMeal = sourceDayFoods.filter((f) => f.meal === sourceMeal);
-  const mealKcal = Math.round(itemsInMeal.reduce((acc, i) => acc + (Number(i.calories) || 0), 0));
+  const mealKcal = Math.round(
+    itemsInMeal.reduce((acc, i) => acc + (Number(i.calories) || 0), 0),
+  );
+  const formattedMealKcal = mealKcal.toLocaleString('pt-BR');
 
   const quickDateChoices = Array.from(
     new Set([yesterday, twoDaysAgo, ...recentDatesWithFoods]),
@@ -666,25 +681,43 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
     .filter((iso) => iso !== selectedDate)
     .slice(0, 4);
 
+  const handleSelectSourceDate = (nextDate: string) => {
+    const preferredMeal = initialMeal || getDefaultMealByLocalHour();
+    const resolved = resolveSmartSourceMeal(days[nextDate]?.foods, preferredMeal);
+    setSourceDate(nextDate);
+    setSourceMeal(resolved.selectedMeal);
+    setTargetMeal(resolved.selectedMeal);
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (itemsInMeal.length === 0) return;
+    if (!hasAnySourceItems || itemsInMeal.length === 0) return;
     onCopyMeal(sourceDate, sourceMeal, targetMeal);
     onClose();
   };
 
+  const confirmSummary = `${itemsInMeal.length} ${itemsInMeal.length === 1 ? 'item' : 'itens'} · ${formattedMealKcal} kcal`;
+  const confirmButtonText =
+    hasAnySourceItems && itemsInMeal.length > 0
+      ? `Copiar ${sourceMeal} (${confirmSummary})`
+      : 'Copiar Refeição';
+  const confirmAriaLabel =
+    hasAnySourceItems && itemsInMeal.length > 0
+      ? `Copiar ${sourceMeal} (${confirmSummary}) para ${targetMeal}`
+      : 'Nenhuma refeição com alimentos disponível para copiar';
+
   return (
-    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-4 touch-none overscroll-contain">
+    <div className="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto overscroll-contain">
       <form
         onSubmit={handleSubmit}
-        className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4"
+        className="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 my-auto min-w-0"
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="bg-sky-500/15 text-sky-400 p-2 rounded-xl">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="bg-sky-500/15 text-sky-400 p-2 rounded-xl shrink-0">
               <Copy className="w-5 h-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h3 className="text-base font-extrabold text-white">Copiar Só Uma Refeição</h3>
               <p className="text-xs text-slate-400">
                 Repita apenas uma refeição de outro dia para {formatDateBR(selectedDate)}.
@@ -695,7 +728,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Fechar"
-            className="text-slate-400 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl"
+            className="text-slate-400 hover:text-white min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             <X className="w-4 h-4" />
           </button>
@@ -715,8 +748,8 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
                 <button
                   key={iso}
                   type="button"
-                  onClick={() => setSourceDate(iso)}
-                  className={`text-xs font-semibold px-3 py-2 min-h-[44px] rounded-xl border transition tabular-nums ${
+                  onClick={() => handleSelectSourceDate(iso)}
+                  className={`text-xs font-semibold px-3 py-2 min-h-[44px] rounded-xl border transition tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
                     sourceDate === iso
                       ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
                       : 'bg-slate-950/70 border-slate-800 text-slate-300 hover:border-slate-700'
@@ -731,7 +764,7 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
             title="De qual data copiar?"
             ariaLabel="Data de origem"
             value={sourceDate}
-            onChange={setSourceDate}
+            onChange={handleSelectSourceDate}
             markedDates={
               new Set(
                 Object.keys(days).filter((iso) => (days[iso]?.foods?.length || 0) > 0),
@@ -741,87 +774,133 @@ export const CopyMealModal: React.FC<CopyMealModalProps> = ({
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">Refeição de origem</label>
-            <ThemedSelect
-              title="Refeição de Origem"
-              ariaLabel="Refeição de origem"
-              value={sourceMeal}
-              onChange={(val) => {
-                const next = val as MealCategory;
-                setSourceMeal(next);
-                setTargetMeal(next);
-              }}
-              options={MEAL_CATEGORIES.map((m) => {
-                const count = sourceDayFoods.filter((f) => f.meal === m.value).length;
-                return {
-                  value: m.value,
-                  label: m.label,
-                  badge: `${count} ${count === 1 ? 'item' : 'itens'}`,
-                };
-              })}
-              className="px-3 py-2 min-h-[44px] text-xs"
-            />
+        <div className="space-y-2">
+          <label className="block text-xs font-bold text-slate-300">Refeição de origem</label>
+          <div className="grid grid-cols-2 gap-2">
+            {sourceMealSummaries.map((summary) => {
+              const isEmpty = summary.count === 0;
+              const isSelected = !isEmpty && sourceMeal === summary.meal;
+              const formattedKcal = summary.calories.toLocaleString('pt-BR');
+              const countText = `${summary.count} ${summary.count === 1 ? 'item' : 'itens'} · ${formattedKcal} kcal`;
+              const buttonAriaLabel = isEmpty
+                ? `${summary.meal}, vazio, sem alimentos registrados neste dia`
+                : `${summary.meal} · ${countText}`;
+              return (
+                <button
+                  key={summary.meal}
+                  type="button"
+                  disabled={isEmpty}
+                  aria-pressed={isSelected}
+                  aria-label={buttonAriaLabel}
+                  onClick={() => {
+                    if (isEmpty) return;
+                    setSourceMeal(summary.meal);
+                    setTargetMeal(summary.meal);
+                  }}
+                  className={`w-full min-h-[48px] px-3 py-2 rounded-2xl border text-left flex flex-col justify-center gap-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${
+                    isEmpty
+                      ? 'bg-slate-950/40 border-slate-800/70 text-slate-500 opacity-60 cursor-not-allowed'
+                      : isSelected
+                        ? 'bg-sky-500/20 border-sky-400/60 text-white shadow-sm shadow-sky-500/10'
+                        : 'bg-slate-950/80 border-slate-800 text-slate-200 hover:border-slate-600'
+                  }`}
+                >
+                  <span className="text-xs font-extrabold leading-snug break-words">
+                    {summary.meal}
+                  </span>
+                  <span
+                    className={`text-[11px] font-semibold leading-snug tabular-nums break-words ${
+                      isEmpty
+                        ? 'text-slate-500'
+                        : isSelected
+                          ? 'text-sky-200'
+                          : 'text-emerald-300/90'
+                    }`}
+                  >
+                    {isEmpty ? 'vazio' : countText}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-300 mb-1">Lançar em</label>
-            <ThemedSelect
-              title="Refeição de Destino"
-              ariaLabel="Lançar em"
-              value={targetMeal}
-              onChange={(val) => setTargetMeal(val as MealCategory)}
-              options={MEAL_CATEGORIES.map((m) => ({
-                value: m.value,
-                label: m.label,
-              }))}
-              className="px-3 py-2 min-h-[44px] text-xs"
-            />
-          </div>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-300 mb-1">Lançar em</label>
+          <ThemedSelect
+            title="Refeição de Destino"
+            ariaLabel="Lançar em"
+            value={targetMeal}
+            onChange={(val) => setTargetMeal(val as MealCategory)}
+            options={MEAL_CATEGORIES.map((m) => ({
+              value: m.value,
+              label: m.label,
+            }))}
+            className="px-3 py-2 min-h-[44px] text-xs"
+          />
         </div>
 
         <div className="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 space-y-1.5 max-h-40 overflow-y-auto">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-slate-300">Itens encontrados ({itemsInMeal.length})</span>
-            {itemsInMeal.length > 0 && (
-              <span className="font-extrabold text-emerald-400 tabular-nums">{mealKcal} kcal</span>
-            )}
-          </div>
-          {itemsInMeal.length === 0 ? (
-            <p className="text-[11px] text-slate-500">
-              Nenhum alimento registrado em {sourceMeal} no dia {formatDateBR(sourceDate)}.
-            </p>
+          {!hasAnySourceItems ? (
+            <div className="text-center py-1 space-y-1">
+              <p className="text-xs font-bold text-slate-300">
+                Nenhum alimento registrado em {formatDateBR(sourceDate)}
+              </p>
+              <p className="text-[11px] text-slate-400">
+                Escolha outra data acima para copiar uma refeição.
+              </p>
+            </div>
           ) : (
-            <ul className="space-y-1">
-              {itemsInMeal.map((item) => (
-                <li
-                  key={item.id}
-                  className="text-[11px] text-slate-300 flex items-center justify-between gap-2 tabular-nums"
-                >
-                  <span className="truncate">
-                    {item.name} ({item.quantity}{item.unit === 'un' ? ' un.' : item.unit})
+            <>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-slate-300">
+                  Itens encontrados ({itemsInMeal.length})
+                </span>
+                {itemsInMeal.length > 0 && (
+                  <span className="font-extrabold text-emerald-400 tabular-nums">
+                    {formattedMealKcal} kcal
                   </span>
-                  <span className="text-slate-400 shrink-0">{item.calories} kcal</span>
-                </li>
-              ))}
-            </ul>
+                )}
+              </div>
+              {itemsInMeal.length === 0 ? (
+                <p className="text-[11px] text-slate-400">
+                  Nenhum alimento registrado em {sourceMeal} no dia {formatDateBR(sourceDate)}.
+                </p>
+              ) : (
+                <ul className="space-y-1">
+                  {itemsInMeal.map((item) => (
+                    <li
+                      key={item.id}
+                      className="text-[11px] text-slate-300 flex items-center justify-between gap-2 tabular-nums"
+                    >
+                      <span className="truncate">
+                        {item.name} ({item.quantity}
+                        {item.unit === 'un' ? ' un.' : item.unit})
+                      </span>
+                      <span className="text-slate-400 shrink-0">{item.calories} kcal</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-1">
+        <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition"
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-300 bg-slate-800 hover:bg-slate-700 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"
           >
             Cancelar
           </button>
           <button
             type="submit"
-            disabled={itemsInMeal.length === 0}
-            className="px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 text-white transition"
+            disabled={!hasAnySourceItems || itemsInMeal.length === 0}
+            aria-label={confirmAriaLabel}
+            className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-extrabold leading-snug bg-emerald-500 hover:bg-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed text-white transition text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
           >
-            Copiar Refeição
+            {confirmButtonText}
           </button>
         </div>
       </form>
