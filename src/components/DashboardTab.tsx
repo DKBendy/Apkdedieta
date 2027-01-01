@@ -661,8 +661,21 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         remKcal: calDiff,
         remProt: targets.proteinGrams - totals.prot,
         remCarb: targets.carbGrams - totals.carb,
+        remFat: targets.fatGrams - totals.fat,
+        pendingWhey,
+        catalog: fullCatalog,
       }),
-    [calDiff, targets.proteinGrams, totals.prot, targets.carbGrams, totals.carb],
+    [
+      calDiff,
+      targets.proteinGrams,
+      totals.prot,
+      targets.carbGrams,
+      totals.carb,
+      targets.fatGrams,
+      totals.fat,
+      pendingWhey,
+      fullCatalog,
+    ],
   );
 
   const portionChips = useMemo(
@@ -1417,7 +1430,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     type="button"
                     onClick={() => setShowSimpleSuggestions((v) => !v)}
                     aria-expanded={showSimpleSuggestions}
-                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 min-h-[40px] rounded-lg transition text-left"
+                    className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 hover:text-amber-200 min-h-[44px] rounded-lg transition text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                     <span>{showSimpleSuggestions ? 'Ocultar sugestões' : 'Ver sugestões em comida simples'}</span>
@@ -1430,13 +1443,16 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                   <button
                     type="button"
                     onClick={() => setSmartSuggestionsOpen(true)}
-                    className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-3 min-h-[40px] rounded-xl transition whitespace-nowrap"
+                    className="inline-flex items-center gap-1 text-xs font-extrabold bg-amber-400/15 hover:bg-amber-400/25 border border-amber-400/40 text-amber-200 px-3 min-h-[44px] rounded-xl transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Completar meta
                   </button>
                 </div>
                 {showSimpleSuggestions && (
-                  <div className="space-y-1 pt-1 border-t border-slate-800/80">
+                  <div
+                    data-testid="inline-simple-suggestions"
+                    className="space-y-1.5 pt-2 border-t border-slate-800/80"
+                  >
                     {simpleSuggestions.map((line, i) => (
                       <p key={i} className="text-xs text-slate-300 leading-snug tabular-nums">
                         • {line}
@@ -2750,6 +2766,7 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
         remProt={targets.proteinGrams - totals.prot}
         remCarb={targets.carbGrams - totals.carb}
         remFat={targets.fatGrams - totals.fat}
+        pendingWhey={pendingWhey}
         catalog={fullCatalog}
         onClose={() => setSmartSuggestionsOpen(false)}
         onAddItems={(items) =>

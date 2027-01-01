@@ -178,18 +178,24 @@ export function getDayWheySupplementExtras(
   };
 }
 
+export interface PendingWheySummary {
+  dosesCount: number;
+  proteinG: number;
+  calories: number;
+}
+
 export function getPendingWheySummary(
   day: DayData | undefined,
   supplements: SupplementItem[],
-): { dosesCount: number; proteinG: number } {
+): PendingWheySummary {
   const wheyEntries = expandSupplementChecklist(supplements).filter((entry) => entry.isWhey);
   if (wheyEntries.length === 0) {
-    return { dosesCount: 0, proteinG: 0 };
+    return { dosesCount: 0, proteinG: 0, calories: 0 };
   }
   const takenSet = new Set(Array.isArray(day?.takenSupplements) ? day.takenSupplements : []);
   const pendingEntries = wheyEntries.filter((entry) => !takenSet.has(entry.doseId));
   if (pendingEntries.length === 0) {
-    return { dosesCount: 0, proteinG: 0 };
+    return { dosesCount: 0, proteinG: 0, calories: 0 };
   }
   const checkedCount = wheyEntries.length - pendingEntries.length;
   const foods = Array.isArray(day?.foods) ? day.foods : [];
@@ -197,16 +203,22 @@ export function getPendingWheySummary(
   const alreadyCoveredPending = Math.max(0, foodWheyCount - checkedCount);
   const effectivePending = pendingEntries.slice(alreadyCoveredPending);
   if (effectivePending.length === 0) {
-    return { dosesCount: 0, proteinG: 0 };
+    return { dosesCount: 0, proteinG: 0, calories: 0 };
   }
   const proteinG = effectivePending.reduce(
     (sum, entry) =>
       sum + (Number(entry.autoProteinG) > 0 ? Number(entry.autoProteinG) : WHEY_DOSE_PROTEIN_G),
     0,
   );
+  const calories = effectivePending.reduce(
+    (sum, entry) =>
+      sum + (Number(entry.autoCalories) > 0 ? Number(entry.autoCalories) : WHEY_DOSE_CALORIES),
+    0,
+  );
   return {
     dosesCount: effectivePending.length,
     proteinG: Math.round(proteinG * 10) / 10,
+    calories: Math.round(calories),
   };
 }
 
@@ -1626,6 +1638,12 @@ export function computeActiveStreaks(
   };
 }
 
+export interface RemainingAfterSuggestion {
+  kcal: number;
+  protein: number;
+  covered: boolean;
+}
+
 export interface SmartFoodSuggestion {
   id: string;
   name: string;
@@ -1636,6 +1654,7 @@ export interface SmartFoodSuggestion {
   carbs: number;
   fat: number;
   reasonTag: string;
+  remainingAfter: RemainingAfterSuggestion;
 }
 
 export interface SmartComboSuggestion {
@@ -1647,89 +1666,250 @@ export interface SmartComboSuggestion {
   totalProtein: number;
   totalCarbs: number;
   totalFat: number;
+  remainingAfter: RemainingAfterSuggestion;
+}
+
+export interface AdjustedMacroRemaining {
+  remKcal: number;
+  remProt: number;
+  remCarb: number;
+  remFat: number;
+  deductedDoses: number;
+  deductedKcal: number;
+  deductedProt: number;
+  wheyDeductionNotice: string | null;
+}
+
+export const MAX_SUGGESTION_GRAMS_HARD_CAP = 400;
+export const MAX_SUGGESTION_EGGS = 4;
+
+function formatMacroValuePtBR(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return Number.isInteger(rounded)
+    ? rounded.toLocaleString('pt-BR')
+    : rounded.toFixed(1).replace('.', ',');
+}
+
+function computeRemainingAfterTotals(
+  budgetKcal: number,
+  needProt: number,
+  addedKcal: number,
+  addedProt: number,
+): RemainingAfterSuggestion {
+  const remKcal = Math.max(0, Math.round(budgetKcal - addedKcal));
+  const remProt = Math.max(0, Math.round((needProt - addedProt) * 10) / 10);
+  return {
+    kcal: remKcal,
+    protein: remProt,
+    covered: remKcal <= 80 && remProt < 5,
+  };
+}
+
+export function computeAdjustedMacroRemaining(params: {
+  remKcal: number;
+  remProt: number;
+  remCarb: number;
+  remFat?: number;
+  pendingWhey?: Partial<PendingWheySummary>;
+}): AdjustedMacroRemaining {
+  const rawKcal = Math.round(Number(params.remKcal) || 0);
+  const rawProt = Math.round((Number(params.remProt) || 0) * 10) / 10;
+  const rawCarb = Math.round((Number(params.remCarb) || 0) * 10) / 10;
+  const rawFat = Math.round((Number(params.remFat) || 0) * 10) / 10;
+
+  const cappedDoses = Math.min(2, Math.max(0, Math.floor(Number(params.pendingWhey?.dosesCount) || 0)));
+  const hasRemainingNeed = rawKcal > 0 || rawProt > 0;
+  const deductedDoses = hasRemainingNeed ? cappedDoses : 0;
+  const rawPendingKcal = Number(params.pendingWhey?.calories);
+  const rawPendingProt = Number(params.pendingWhey?.proteinG);
+
+  const deductedKcal =
+    deductedDoses > 0
+      ? Math.min(
+          deductedDoses * WHEY_DOSE_CALORIES,
+          Math.max(
+            0,
+            Math.round(
+              Number.isFinite(rawPendingKcal) && rawPendingKcal > 0
+                ? rawPendingKcal
+                : deductedDoses * WHEY_DOSE_CALORIES,
+            ),
+          ),
+        )
+      : 0;
+
+  const deductedProt =
+    deductedDoses > 0
+      ? Math.min(
+          deductedDoses * WHEY_DOSE_PROTEIN_G,
+          Math.max(
+            0,
+            Math.round(
+              (Number.isFinite(rawPendingProt) && rawPendingProt > 0
+                ? rawPendingProt
+                : deductedDoses * WHEY_DOSE_PROTEIN_G) * 10,
+            ) / 10,
+          ),
+        )
+      : 0;
+
+  const remKcal = rawKcal > 0 ? Math.max(0, Math.round(rawKcal - deductedKcal)) : rawKcal;
+  const remProt =
+    rawProt > 0 ? Math.max(0, Math.round((rawProt - deductedProt) * 10) / 10) : rawProt;
+
+  const wheyDeductionNotice =
+    deductedDoses > 0
+      ? `Descontando ${
+          deductedDoses === 1 ? '1 dose de whey pendente' : `${deductedDoses} doses de whey pendentes`
+        } (−${deductedKcal} kcal · −${formatMacroValuePtBR(deductedProt)} g de proteína)`
+      : null;
+
+  return {
+    remKcal,
+    remProt,
+    remCarb: rawCarb,
+    remFat: rawFat,
+    deductedDoses,
+    deductedKcal,
+    deductedProt,
+    wheyDeductionNotice,
+  };
 }
 
 function buildSmartFoodEntry(
   item: FoodCatalogItem,
   quantity: number,
   reasonTag: string,
+  budgetKcal = 0,
+  needProt = 0,
 ): SmartFoodSuggestion {
   const factor = item.unit === 'un' ? quantity : quantity / 100;
+  const calories = Math.round(item.calPer100 * factor);
+  const protein = Math.round(item.protPer100 * factor * 10) / 10;
   return {
     id: item.id,
     name: item.name,
     quantity,
     unit: item.unit,
-    calories: Math.round(item.calPer100 * factor),
-    protein: Math.round(item.protPer100 * factor * 10) / 10,
+    calories,
+    protein,
     carbs: Math.round(item.carbPer100 * factor * 10) / 10,
     fat: Math.round(item.fatPer100 * factor * 10) / 10,
     reasonTag,
+    remainingAfter: computeRemainingAfterTotals(budgetKcal, needProt, calories, protein),
   };
 }
 
-function clampSuggestionQty(item: FoodCatalogItem, rawQty: number): number {
-  if (item.unit === 'un') {
-    return Math.max(1, Math.min(3, Math.round(rawQty)));
+export function clampSuggestionQty(
+  item: FoodCatalogItem,
+  rawQty: number,
+  pendingWheyDoses = 0,
+): number {
+  const safeRaw = Number.isFinite(rawQty) ? rawQty : item.unit === 'un' ? 1 : 100;
+  const cappedWheyDoses = Math.min(2, Math.max(0, Math.floor(pendingWheyDoses)));
+
+  if (isWheySupplementName(item.name)) {
+    if (cappedWheyDoses <= 0) return 0;
+    if (item.unit === 'un') {
+      return Math.max(1, Math.min(cappedWheyDoses, Math.round(safeRaw)));
+    }
+    if (item.unit === 'ml') {
+      const maxMl = cappedWheyDoses * WHEY_DOSE_WATER_ML;
+      return Math.max(150, Math.min(maxMl, Math.round(safeRaw / 50) * 50));
+    }
+    const maxGrams = cappedWheyDoses * 30;
+    return Math.max(30, Math.min(maxGrams, Math.round(safeRaw / 30) * 30));
   }
+
+  if (item.unit === 'un') {
+    const isEgg = normalizeSearchText(item.name).includes('ovo');
+    const maxUnits = isEgg ? MAX_SUGGESTION_EGGS : 3;
+    return Math.max(1, Math.min(maxUnits, Math.round(safeRaw)));
+  }
+
   if (item.unit === 'ml') {
     const step = 50;
-    return Math.max(100, Math.min(350, Math.round(rawQty / step) * step));
+    return Math.max(100, Math.min(350, Math.round(safeRaw / step) * step));
   }
-  const step = item.calPer100 > 350 ? 10 : 25;
-  return Math.max(step, Math.min(180, Math.round(rawQty / step) * step));
+
+  const step = 10;
+  if (item.calPer100 >= 450) {
+    return Math.max(10, Math.min(40, Math.round(safeRaw / step) * step));
+  }
+  if (item.calPer100 >= 300) {
+    return Math.max(20, Math.min(100, Math.round(safeRaw / step) * step));
+  }
+  const preferredMax = 250;
+  return Math.max(50, Math.min(MAX_SUGGESTION_GRAMS_HARD_CAP, Math.min(preferredMax, Math.round(safeRaw / step) * step)));
 }
 
 export function computeSimpleRemainingFoodSuggestions(params: {
   remKcal: number;
   remProt: number;
   remCarb: number;
+  remFat?: number;
+  pendingWhey?: Partial<PendingWheySummary>;
+  catalog?: FoodCatalogItem[];
 }): string[] {
-  const protRem = Math.round(params.remProt * 10) / 10;
-  const carbRem = Math.round(params.remCarb * 10) / 10;
-  const calDiff = Math.round(params.remKcal);
+  const plan = computeMacroCompletionSuggestions(
+    params.remKcal,
+    params.remProt,
+    params.remCarb,
+    params.remFat ?? 0,
+    params.catalog ?? FOOD_CATALOG,
+    params.pendingWhey,
+  );
+  const { adjusted, honestRemainingNote } = plan;
+  const protRem = Math.round(adjusted.remProt * 10) / 10;
+  const carbRem = Math.round(adjusted.remCarb * 10) / 10;
+  const calDiff = Math.round(adjusted.remKcal);
   const suggestions: string[] = [];
 
   if (protRem >= 6) {
-    const mealProtTarget = Math.min(protRem, 36);
+    const mealProtTarget = Math.min(protRem, 42);
     const chickenG = Math.min(
-      150,
-      Math.max(40, Math.round(((mealProtTarget / 32) * 100) / 10) * 10),
+      200,
+      Math.max(50, Math.round(((mealProtTarget / 32) * 100) / 10) * 10),
     );
-    const eggs = Math.min(3, Math.max(1, Math.round(mealProtTarget / 6.3)));
-    const soyG = Math.min(60, Math.max(25, Math.round(((mealProtTarget / 50) * 100) / 5) * 5));
+    const eggs = Math.min(
+      MAX_SUGGESTION_EGGS,
+      Math.max(1, Math.round(mealProtTarget / 6.3)),
+    );
+    const soyG = Math.min(60, Math.max(20, Math.round(((mealProtTarget / 50) * 100) / 10) * 10));
+    const protLabel = `${formatMacroValuePtBR(protRem)} g`;
 
     if (protRem >= 24) {
       suggestions.push(
-        `Proteína (faltam ${protRem}g — porção por refeição): ${chickenG}g de frango, 1 lata de sardinha (125g), ${soyG}g de proteína de soja ou ${eggs} ovos`,
+        `Proteína (faltam ${protLabel}${adjusted.deductedDoses > 0 ? ' após whey' : ''} — porção por refeição): ${chickenG}g de frango, 1 lata de sardinha (125g), ${soyG}g de proteína de soja ou ${eggs} ovos`,
       );
     } else if (protRem >= 12) {
       suggestions.push(
-        `Proteína (${protRem}g): ${chickenG}g de frango, ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'} + 250 ml de leite ou 1 lata de sardinha`,
+        `Proteína (${protLabel}${adjusted.deductedDoses > 0 ? ' após whey' : ''}): ${chickenG}g de frango, ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'} + 250 ml de leite ou 1 lata de sardinha`,
       );
     } else {
       suggestions.push(
-        `Proteína (${protRem}g): ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'}, 250 ml de leite ou ${chickenG}g de frango`,
+        `Proteína (${protLabel}${adjusted.deductedDoses > 0 ? ' após whey' : ''}): ${eggs} ${eggs === 1 ? 'ovo' : 'ovos'}, 250 ml de leite ou ${chickenG}g de frango`,
       );
     }
   }
 
   if (carbRem >= 15 && calDiff > 60) {
-    const mealCarbTarget = Math.min(carbRem, 45);
+    const mealCarbTarget = Math.min(carbRem, 55);
     const riceG = Math.min(
-      150,
+      200,
       Math.max(50, Math.round(((mealCarbTarget / 28) * 100) / 10) * 10),
     );
-    const riceSpoons = Math.min(6, Math.max(2, Math.round(riceG / 25)));
+    const riceSpoons = Math.min(8, Math.max(2, Math.round(riceG / 25)));
     const bananas = Math.min(2, Math.max(1, Math.round(mealCarbTarget / 17)));
+    const carbLabel = `${formatMacroValuePtBR(carbRem)} g`;
 
     if (carbRem > 45) {
       suggestions.push(
-        `Carbo (faltam ${carbRem}g — porção prática): ${riceSpoons} col. sopa de arroz (${riceG}g), 1 pão francês ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
+        `Carbo (faltam ${carbLabel} — porção prática): ${riceSpoons} col. sopa de arroz (${riceG}g), 1 pão francês ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
       );
     } else {
       suggestions.push(
-        `Carbo (${carbRem}g): ${riceSpoons} col. sopa de arroz (${riceG}g) ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
+        `Carbo (${carbLabel}): ${riceSpoons} col. sopa de arroz (${riceG}g) ou ${bananas} ${bananas === 1 ? 'banana' : 'bananas'}`,
       );
     }
   }
@@ -1737,15 +1917,24 @@ export function computeSimpleRemainingFoodSuggestions(params: {
   if (suggestions.length === 0 && calDiff >= 120) {
     suggestions.push(
       calDiff <= 220
-        ? `Ainda cabem ${calDiff} kcal: 1 pão francês com ovo ou 1 banana com 200 ml de leite`
-        : `Ainda cabem ${calDiff} kcal: 1 pão com 2 ovos (~280 kcal) ou 1 banana com aveia e leite`,
+        ? `Ainda cabem ${calDiff.toLocaleString('pt-BR')} kcal: 1 pão francês com ovo ou 1 banana com 200 ml de leite`
+        : `Ainda cabem ${calDiff.toLocaleString('pt-BR')} kcal: 1 pão com 2 ovos (~280 kcal) ou 1 banana com aveia e leite`,
     );
   }
 
   if (suggestions.length === 0 && calDiff < -120) {
     suggestions.push(
-      `Você passou ${Math.abs(calDiff)} kcal da meta; priorize água e saladas leves até o fim do dia.`,
+      `Você passou ${Math.abs(calDiff).toLocaleString('pt-BR')} kcal da meta; priorize água e saladas leves até o fim do dia.`,
     );
+    return suggestions;
+  }
+
+  if (suggestions.length > 0 && adjusted.wheyDeductionNotice) {
+    suggestions.unshift(adjusted.wheyDeductionNotice);
+  }
+
+  if (suggestions.length > 0 && honestRemainingNote) {
+    suggestions.push(honestRemainingNote);
   }
 
   return suggestions;
@@ -1757,40 +1946,60 @@ export function computeMacroCompletionSuggestions(
   remCarb: number,
   remFat: number,
   catalog: FoodCatalogItem[],
+  pendingWhey?: Partial<PendingWheySummary>,
 ): {
+  adjusted: AdjustedMacroRemaining;
   combos: SmartComboSuggestion[];
   singles: SmartFoodSuggestion[];
   headline: string;
+  honestRemainingNote: string | null;
 } {
   const safeCatalog = catalog.length > 0 ? catalog : FOOD_CATALOG;
-  const budgetKcal = Math.max(0, Math.round(remKcal));
-  const needProt = Math.max(0, Math.round(remProt * 10) / 10);
-  const needCarb = Math.max(0, Math.round(remCarb * 10) / 10);
-  const needFat = Math.max(0, Math.round(remFat * 10) / 10);
+  const adjusted = computeAdjustedMacroRemaining({
+    remKcal,
+    remProt,
+    remCarb,
+    remFat,
+    pendingWhey,
+  });
+
+  const budgetKcal = Math.max(0, Math.round(adjusted.remKcal));
+  const needProt = Math.max(0, Math.round(adjusted.remProt * 10) / 10);
+  const needCarb = Math.max(0, Math.round(adjusted.remCarb * 10) / 10);
+  const needFat = Math.max(0, Math.round(adjusted.remFat * 10) / 10);
 
   if (budgetKcal <= 60 && needProt < 8) {
     const lightSalada = safeCatalog.find((f) => f.id === 'alface_tomate') || safeCatalog[0];
     return {
+      adjusted,
       headline:
-        remKcal < -80
-          ? `Você já passou ${Math.abs(Math.round(remKcal))} kcal hoje. Se sentir fome, priorize opções bem leves:`
-          : 'Sua meta de calorias do dia está praticamente fechada!',
+        adjusted.remKcal < -80
+          ? `Você já passou ${Math.abs(Math.round(adjusted.remKcal)).toLocaleString('pt-BR')} kcal hoje. Se sentir fome, priorize opções bem leves:`
+          : adjusted.deductedDoses > 0
+            ? 'Com o whey pendente de hoje, sua meta já fica praticamente fechada!'
+            : 'Sua meta do dia está praticamente fechada!',
       combos: [],
-      singles: [buildSmartFoodEntry(lightSalada, 120, 'Leve e saciante')],
+      singles: [buildSmartFoodEntry(lightSalada, 120, 'Leve e saciante', budgetKcal, needProt)],
+      honestRemainingNote: null,
     };
   }
 
-  let headline = `Faltam ${budgetKcal} kcal`;
+  const isLargeRemaining = budgetKcal > 600 || needProt > 45;
+  let headline = `Faltam ${budgetKcal.toLocaleString('pt-BR')} kcal`;
   if (needProt >= 12 && needCarb >= 20) {
-    headline += ` · foco em ${needProt}g de proteína e ${needCarb}g de carboidrato`;
+    headline += ` · ${formatMacroValuePtBR(needProt)} g de proteína · ${formatMacroValuePtBR(needCarb)} g de carbo`;
   } else if (needProt >= 10) {
-    headline += ` · foco principal em +${needProt}g de proteína`;
+    headline += ` · ${formatMacroValuePtBR(needProt)} g de proteína`;
   } else if (needCarb >= 18) {
-    headline += ` · energia limpa (+${needCarb}g de carboidrato)`;
+    headline += ` · ${formatMacroValuePtBR(needCarb)} g de carboidrato`;
+  }
+  if (isLargeRemaining) {
+    headline += ' (porções realistas para uma refeição)';
   }
 
   const scored = safeCatalog
     .filter((item) => item.calPer100 > 10)
+    .filter((item) => !(isWheySupplementName(item.name) && adjusted.deductedDoses <= 0))
     .map((item) => {
       const unitScale = item.unit === 'un' ? 1 : 100;
       const kcalPerStep = item.calPer100 || 1;
@@ -1805,29 +2014,40 @@ export function computeMacroCompletionSuggestions(
       if (needProt >= 15 && item.protPer100 / unitScale >= (item.unit === 'un' ? 5 : 15)) {
         const targetByProt = (needProt / Math.max(1, item.protPer100)) * unitScale;
         const maxByKcal = ((budgetKcal * 0.85) / kcalPerStep) * unitScale;
-        idealQty = clampSuggestionQty(item, Math.min(targetByProt, maxByKcal));
+        idealQty = clampSuggestionQty(
+          item,
+          Math.min(targetByProt, maxByKcal),
+          adjusted.deductedDoses,
+        );
         reasonTag = 'Alto em proteína';
         score = protDensity * 100 + 25;
       } else if (needCarb >= 20 && item.carbPer100 >= 14) {
         const targetByCarb = (needCarb / Math.max(1, item.carbPer100)) * unitScale;
         const maxByKcal = ((budgetKcal * 0.75) / kcalPerStep) * unitScale;
-        idealQty = clampSuggestionQty(item, Math.min(targetByCarb, maxByKcal));
+        idealQty = clampSuggestionQty(
+          item,
+          Math.min(targetByCarb, maxByKcal),
+          adjusted.deductedDoses,
+        );
         reasonTag = 'Fonte de energia';
         score = carbDensity * 80 + 15;
       } else {
         const maxByKcal = ((budgetKcal * 0.65) / kcalPerStep) * unitScale;
-        idealQty = clampSuggestionQty(item, maxByKcal);
+        idealQty = clampSuggestionQty(item, maxByKcal, adjusted.deductedDoses);
         reasonTag = item.protPer100 >= 6 ? 'Bom equilíbrio' : 'Lanche prático';
         score = protDensity * 45 + carbDensity * 35 + (needFat > 8 ? fatDensity * 20 : 0);
       }
 
-      const entry = buildSmartFoodEntry(item, idealQty, reasonTag);
+      if (idealQty <= 0) return null;
+
+      const entry = buildSmartFoodEntry(item, idealQty, reasonTag, budgetKcal, needProt);
       const fitPenalty = entry.calories > budgetKcal + 80 ? (entry.calories - budgetKcal) * 0.25 : 0;
       return {
         entry,
         score: score - fitPenalty + (entry.calories > 30 ? 5 : -20),
       };
     })
+    .filter((s): s is { entry: SmartFoodSuggestion; score: number } => Boolean(s))
     .filter((s) => s.entry.calories >= 25 && s.entry.calories <= budgetKcal + 120)
     .sort((a, b) => b.score - a.score);
 
@@ -1850,28 +2070,38 @@ export function computeMacroCompletionSuggestions(
     title: string,
     subtitle: string,
     items: SmartFoodSuggestion[],
-  ): SmartComboSuggestion => ({
-    id,
-    title,
-    subtitle,
-    items,
-    totalCalories: Math.round(items.reduce((acc, i) => acc + i.calories, 0)),
-    totalProtein: Math.round(items.reduce((acc, i) => acc + i.protein, 0) * 10) / 10,
-    totalCarbs: Math.round(items.reduce((acc, i) => acc + i.carbs, 0) * 10) / 10,
-    totalFat: Math.round(items.reduce((acc, i) => acc + i.fat, 0) * 10) / 10,
-  });
+  ): SmartComboSuggestion => {
+    const totalCalories = Math.round(items.reduce((acc, i) => acc + i.calories, 0));
+    const totalProtein = Math.round(items.reduce((acc, i) => acc + i.protein, 0) * 10) / 10;
+    return {
+      id,
+      title,
+      subtitle,
+      items,
+      totalCalories,
+      totalProtein,
+      totalCarbs: Math.round(items.reduce((acc, i) => acc + i.carbs, 0) * 10) / 10,
+      totalFat: Math.round(items.reduce((acc, i) => acc + i.fat, 0) * 10) / 10,
+      remainingAfter: computeRemainingAfterTotals(
+        budgetKcal,
+        needProt,
+        totalCalories,
+        totalProtein,
+      ),
+    };
+  };
 
   if (budgetKcal >= 320 && chicken && rice && beans) {
-    const chickenQty = needProt >= 25 ? 150 : 100;
-    const riceQty = needCarb >= 35 ? 150 : 100;
+    const chickenQty = needProt >= 30 ? 150 : 100;
+    const riceQty = needCarb >= 45 ? 180 : needCarb >= 30 ? 150 : 100;
     const combo1 = summarizeCombo(
       'combo_prato_br',
-      'Prato Caseiro Completo',
-      'Ótimo para fechar proteína e energia no almoço ou jantar',
+      'Prato Caseiro Equilibrado',
+      'Porção realista para ajudar na proteína e energia desta refeição',
       [
-        buildSmartFoodEntry(chicken, chickenQty, 'Proteína magra'),
-        buildSmartFoodEntry(rice, riceQty, 'Carbo base'),
-        buildSmartFoodEntry(beans, 100, 'Fibras + ferro'),
+        buildSmartFoodEntry(chicken, chickenQty, 'Proteína magra', budgetKcal, needProt),
+        buildSmartFoodEntry(rice, riceQty, 'Carbo base', budgetKcal, needProt),
+        buildSmartFoodEntry(beans, 100, 'Fibras + ferro', budgetKcal, needProt),
       ],
     );
     if (combo1.totalCalories <= budgetKcal + 120) {
@@ -1880,14 +2110,14 @@ export function computeMacroCompletionSuggestions(
   }
 
   if (budgetKcal >= 200 && bread && egg) {
-    const eggQty = needProt >= 15 ? 2 : 1;
+    const eggQty = needProt >= 35 ? 3 : needProt >= 15 ? 2 : 1;
     const combo2 = summarizeCombo(
       'combo_pao_ovo',
       'Lanche / Café Proteico',
-      'Simples, barato e rico em proteína',
+      'Simples, acessível e com boa proteína',
       [
-        buildSmartFoodEntry(bread, 1, 'Carbo prático'),
-        buildSmartFoodEntry(egg, eggQty, 'Proteína completa'),
+        buildSmartFoodEntry(bread, 1, 'Carbo prático', budgetKcal, needProt),
+        buildSmartFoodEntry(egg, eggQty, 'Proteína completa', budgetKcal, needProt),
       ],
     );
     if (combo2.totalCalories <= budgetKcal + 90) {
@@ -1899,11 +2129,11 @@ export function computeMacroCompletionSuggestions(
     const combo3 = summarizeCombo(
       'combo_banana_aveia',
       'Banana com Aveia & Leite',
-      'Lanche doce natural com fibras e saciedade',
+      'Lanche prático com fibras e saciedade',
       [
-        buildSmartFoodEntry(banana, 1, 'Fruta'),
-        buildSmartFoodEntry(oats, 30, 'Fibras'),
-        buildSmartFoodEntry(milk, 200, 'Cálcio + proteína'),
+        buildSmartFoodEntry(banana, 1, 'Fruta', budgetKcal, needProt),
+        buildSmartFoodEntry(oats, 30, 'Fibras', budgetKcal, needProt),
+        buildSmartFoodEntry(milk, 200, 'Cálcio + proteína', budgetKcal, needProt),
       ],
     );
     if (combo3.totalCalories <= budgetKcal + 90) {
@@ -1911,7 +2141,26 @@ export function computeMacroCompletionSuggestions(
     }
   }
 
-  return { headline, combos, singles };
+  const referenceRemaining = combos[0]?.remainingAfter ?? singles[0]?.remainingAfter ?? null;
+  let honestRemainingNote: string | null = null;
+  if (
+    referenceRemaining &&
+    !referenceRemaining.covered &&
+    (referenceRemaining.kcal > 80 || referenceRemaining.protein >= 5)
+  ) {
+    const remParts: string[] = [];
+    if (referenceRemaining.kcal > 50) {
+      remParts.push(`${referenceRemaining.kcal.toLocaleString('pt-BR')} kcal`);
+    }
+    if (referenceRemaining.protein >= 3) {
+      remParts.push(`${formatMacroValuePtBR(referenceRemaining.protein)} g de proteína`);
+    }
+    if (remParts.length > 0) {
+      honestRemainingNote = `Depois destas opções ainda faltariam cerca de ${remParts.join(' e ')} — sem pressa, dá para completar nas próximas refeições.`;
+    }
+  }
+
+  return { adjusted, combos, singles, headline, honestRemainingNote };
 }
 
 export function categorizeShoppingName(rawName: string): ShoppingCategory {
