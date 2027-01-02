@@ -286,6 +286,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
     setNativeUpdateNotice(null);
   };
   const activeTodayISO = todayISOProp || getTodayISO();
+  const isSelectedToday = selectedDate === activeTodayISO;
+  const selectedShortDateBR = useMemo(() => {
+    const parts = selectedDate.split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}` : formatDateBR(selectedDate);
+  }, [selectedDate]);
   const [dismissedWeighInDate, setDismissedWeighInDate] = useState<string>(() => {
     try {
       return localStorage.getItem('nutriflow_dismissed_weighin_chip_v1') || '';
@@ -583,8 +588,11 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
   const proteinTarget = Number(targets.proteinGrams) || 0;
   const proteinDiff = Math.round((proteinTarget - totals.prot) * 10) / 10;
   const pendingWhey = useMemo(
-    () => getPendingWheySummary(dayData, supplements),
-    [dayData, supplements],
+    () =>
+      isSelectedToday
+        ? getPendingWheySummary(dayData, supplements)
+        : { dosesCount: 0, proteinG: 0, calories: 0 },
+    [isSelectedToday, dayData, supplements],
   );
   const proteinHeroState = useMemo(() => {
     if (proteinTarget <= 0) return null;
@@ -1249,7 +1257,13 @@ export const DashboardTab: React.FC<DashboardTabProps> = ({
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
                         <span className="text-xs font-semibold text-slate-300 block">
-                          {calDiff >= 0 ? 'Restantes hoje' : 'Excedente hoje'}
+                          {isSelectedToday
+                            ? calDiff >= 0
+                              ? 'Restantes hoje'
+                              : 'Excedente hoje'
+                            : calDiff >= 0
+                              ? `Restantes em ${selectedShortDateBR}`
+                              : `Excedente em ${selectedShortDateBR}`}
                         </span>
                         <div className="flex items-baseline gap-1.5 mt-0.5 tabular-nums">
                           <span

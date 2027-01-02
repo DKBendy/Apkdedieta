@@ -41,16 +41,20 @@ import type {
 } from '../types/nutriflow';
 import {
   calculateNutritionTargets,
+  classifyDayCompleteness,
   compute7DayMovingAverage,
   computeMonthlySummary,
   computeWeeklySummary,
+  computeWeeklyWindowNutritionMetrics,
   formatDateBR,
+  formatWeeklyBreakdownText,
   getBmiClassification,
   getDayWheySupplementExtras,
   getOffsetDateISO,
   getOffsetMonthKey,
   getTodayISO,
   type ConsistencyAchievement,
+  type DayCompletenessStatus,
 } from '../utils/calculations';
 import {
   exportMonthlyReportPng,
@@ -297,69 +301,53 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           fat += Number(f.fat) || 0;
         }
       }
+      const safeKcal = Math.round(kcal);
+      const status: DayCompletenessStatus = classifyDayCompleteness(
+        safeKcal,
+        targets.targetCalories,
+      );
       return {
         date: iso,
         shortLabel: formatShortDateBR(iso),
-        kcal: Math.round(kcal),
+        kcal: safeKcal,
         prot: Math.round(prot * 10) / 10,
         carb: Math.round(carb * 10) / 10,
         fat: Math.round(fat * 10) / 10,
         water,
+        status,
         hasEntries: Boolean(day && (day.foods.length > 0 || water > 0 || wheyExtras.extraDoses > 0)),
       };
     });
-  }, [days, periodDays, activeTodayISO, supplements]);
+  }, [days, periodDays, activeTodayISO, supplements, targets.targetCalories]);
 
   const weeklyComparison = useMemo(() => {
     const today = activeTodayISO;
-    const calcWindow = (startOffset: number, endOffset: number) => {
-      let kcalSum = 0;
-      let protSum = 0;
-      let foodDays = 0;
-      let waterSum = 0;
-      let waterDays = 0;
-
-      for (let d = startOffset; d <= endOffset; d++) {
-        const iso = getOffsetDateISO(today, d);
-        const day = days[iso];
-        if (!day) continue;
-        const wheyExtras = getDayWheySupplementExtras(day, supplements);
-        const hasFoods = Array.isArray(day.foods) && day.foods.length > 0;
-        if (hasFoods || wheyExtras.extraDoses > 0) {
-          foodDays += 1;
-          kcalSum += wheyExtras.calories;
-          protSum += wheyExtras.protein;
-          if (hasFoods) {
-            for (const f of day.foods) {
-              kcalSum += Number(f.calories) || 0;
-              protSum += Number(f.protein) || 0;
-            }
-          }
-        }
-        const w = Number(day.water) || 0;
-        if (w > 0) {
-          waterDays += 1;
-          waterSum += w;
-        }
-      }
-
-      return {
-        foodDays,
-        waterDays,
-        avgKcal: foodDays > 0 ? Math.round(kcalSum / foodDays) : null,
-        avgProt: foodDays > 0 ? Math.round((protSum / foodDays) * 10) / 10 : null,
-        avgWater: waterDays > 0 ? Math.round(waterSum / waterDays) : null,
-      };
-    };
-
-    const current = calcWindow(-6, 0);
-    const previous = calcWindow(-13, -7);
+    const prevEndISO = getOffsetDateISO(today, -7);
+    const current = computeWeeklyWindowNutritionMetrics(
+      days,
+      today,
+      supplements,
+      targets.targetCalories,
+    );
+    const previous = computeWeeklyWindowNutritionMetrics(
+      days,
+      prevEndISO,
+      supplements,
+      targets.targetCalories,
+    );
     return { current, previous };
-  }, [days, activeTodayISO, supplements]);
+  }, [days, activeTodayISO, supplements, targets.targetCalories]);
 
   const weeklySummary = useMemo(
-    () => computeWeeklySummary(days, weightLogs, activeTodayISO, supplements),
-    [days, weightLogs, activeTodayISO, supplements],
+    () =>
+      computeWeeklySummary(
+        days,
+        weightLogs,
+        activeTodayISO,
+        supplements,
+        targets.targetCalories,
+      ),
+    [days, weightLogs, activeTodayISO, supplements, targets.targetCalories],
   );
 
   const recentWorkouts = useMemo(() => {
@@ -470,6 +458,20 @@ export const WeightTab: React.FC<WeightTabProps> = ({
     }
 
     const meta = METRIC_META[selectedMetric];
+    const barBackgrounds = dailySummaryList.map((d) =>
+      d.status === 'complete'
+        ? meta.bg
+        : d.status === 'partial'
+          ? 'rgba(245, 158, 11, 0.38)'
+          : 'rgba(100, 116, 139, 0.22)',
+    );
+    const barBorders = dailySummaryList.map((d) =>
+      d.status === 'complete'
+        ? meta.color
+        : d.status === 'partial'
+          ? 'rgba(245, 158, 11, 0.8)'
+          : 'rgba(100, 116, 139, 0.45)',
+    );
     nutritionChartRef.current = new Chart(canvas, {
       type: 'bar',
       data: {
@@ -478,8 +480,8 @@ export const WeightTab: React.FC<WeightTabProps> = ({
           {
             label: `${meta.label} (${meta.unit})`,
             data: dailySummaryList.map((d) => d[selectedMetric]),
-            backgroundColor: meta.bg,
-            borderColor: meta.color,
+            backgroundColor: barBackgrounds,
+            borderColor: barBorders,
             borderWidth: 1,
             borderRadius: 6,
           },
@@ -1141,11 +1143,17 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     <span className="font-semibold">Proteína média/dia</span>
                     <Flame className="w-4 h-4 text-fuchsia-300 shrink-0" />
                   </div>
-                  <p className="text-xl font-black text-fuchsia-300 tabular-nums">
-                    {weeklySummary.avgProtein !== null ? `${weeklySummary.avgProtein} g` : '--'}
-                  </p>
+                  {weeklySummary.avgProtein !== null ? (
+                    <p className="text-xl font-black text-fuchsia-300 tabular-nums">
+                      {weeklySummary.avgProtein} g
+                    </p>
+                  ) : (
+                    <p className="text-xs font-bold text-slate-300 leading-snug py-0.5">
+                      Sem dias completos nesta semana
+                    </p>
+                  )}
                   <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                    Meta: {targets.proteinGrams}g · {weeklySummary.foodDaysCount}/7 dias
+                    Meta: {targets.proteinGrams}g · {weeklySummary.completeDaysCount}/7 completos
                   </p>
                 </div>
 
@@ -1169,13 +1177,38 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     <span className="font-semibold">Água média/dia</span>
                     <Droplets className="w-4 h-4 text-sky-400 shrink-0" />
                   </div>
-                  <p className="text-xl font-black text-sky-400 tabular-nums">
-                    {weeklySummary.avgWater !== null ? `${weeklySummary.avgWater} ml` : '--'}
-                  </p>
+                  {weeklySummary.avgWater !== null ? (
+                    <p className="text-xl font-black text-sky-400 tabular-nums">
+                      {weeklySummary.avgWater} ml
+                    </p>
+                  ) : (
+                    <p className="text-xs font-bold text-slate-300 leading-snug py-0.5">
+                      Sem dias completos nesta semana
+                    </p>
+                  )}
                   <p className="text-xs text-slate-400 mt-1 tabular-nums">
-                    Meta: {targets.waterTarget} ml · {weeklySummary.waterDaysCount}/7 dias
+                    Meta: {targets.waterTarget} ml · {weeklySummary.completeDaysCount}/7 completos
                   </p>
                 </div>
+              </div>
+
+              <div className="pt-1 space-y-1">
+                <p
+                  data-testid="weekly-breakdown-text"
+                  className="text-xs font-semibold text-slate-300 tabular-nums"
+                >
+                  {formatWeeklyBreakdownText(
+                    weeklySummary.completeDaysCount,
+                    weeklySummary.partialDaysCount,
+                    weeklySummary.emptyDaysCount,
+                  )}
+                </p>
+                <p
+                  data-testid="weekly-criterion-note"
+                  className="text-[11px] text-slate-400 leading-snug"
+                >
+                  Dia completo: pelo menos metade da meta de kcal registrada; dias parciais ficam fora da média para não distorcer.
+                </p>
               </div>
             </div>
 
@@ -1185,7 +1218,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 <div>
                   <h2 className="text-base font-bold text-white">Esta Semana vs Semana Passada</h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Média diária considerando apenas os dias em que você registrou alimentos ou água.
+                    Média calculada somente sobre os dias completos (pelo menos 50% da meta de kcal).
                   </p>
                 </div>
                 <span className="text-xs font-semibold text-slate-400 tabular-nums">
@@ -1197,20 +1230,16 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 {[
                   {
                     title: 'Calorias (média/dia)',
-                    cur: weeklyComparison.current.avgKcal,
-                    prev: weeklyComparison.previous.avgKcal,
-                    curDays: weeklyComparison.current.foodDays,
-                    prevDays: weeklyComparison.previous.foodDays,
+                    cur: weeklyComparison.current.avgCalories,
+                    prev: weeklyComparison.previous.avgCalories,
                     unit: 'kcal',
                     accentCls: 'text-emerald-400',
                     borderCls: 'border-emerald-500/25',
                   },
                   {
                     title: 'Proteínas (média/dia)',
-                    cur: weeklyComparison.current.avgProt,
-                    prev: weeklyComparison.previous.avgProt,
-                    curDays: weeklyComparison.current.foodDays,
-                    prevDays: weeklyComparison.previous.foodDays,
+                    cur: weeklyComparison.current.avgProtein,
+                    prev: weeklyComparison.previous.avgProtein,
                     unit: 'g',
                     accentCls: 'text-fuchsia-300',
                     borderCls: 'border-fuchsia-500/25',
@@ -1219,8 +1248,6 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                     title: 'Água (média/dia)',
                     cur: weeklyComparison.current.avgWater,
                     prev: weeklyComparison.previous.avgWater,
-                    curDays: weeklyComparison.current.waterDays,
-                    prevDays: weeklyComparison.previous.waterDays,
                     unit: 'ml',
                     accentCls: 'text-sky-400',
                     borderCls: 'border-sky-500/25',
@@ -1228,6 +1255,13 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 ].map((card) => {
                   const hasBoth = card.cur !== null && card.prev !== null;
                   const delta = hasBoth ? Math.round(((card.cur as number) - (card.prev as number)) * 10) / 10 : null;
+                  const curSummaryLine = formatWeeklyBreakdownText(
+                    weeklyComparison.current.completeDaysCount,
+                    weeklyComparison.current.partialDaysCount,
+                    weeklyComparison.current.emptyDaysCount,
+                  );
+                  const prevComplete = weeklyComparison.previous.completeDaysCount;
+                  const prevPartial = weeklyComparison.previous.partialDaysCount;
                   return (
                     <div
                       key={card.title}
@@ -1253,21 +1287,28 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                         )}
                       </div>
 
-                      <div className="flex items-baseline justify-between gap-2">
-                        <div>
-                          <span className={`text-xl font-extrabold tabular-nums ${card.accentCls}`}>
-                            {card.cur !== null ? `${card.cur} ${card.unit}` : '--'}
-                          </span>
-                          <span className="block text-[11px] text-slate-400 tabular-nums">
-                            Esta semana ({card.curDays}/7 dias)
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div className="min-w-0">
+                          {card.cur !== null ? (
+                            <span className={`text-xl font-extrabold tabular-nums ${card.accentCls}`}>
+                              {card.cur} {card.unit}
+                            </span>
+                          ) : (
+                            <span className="text-xs font-bold text-slate-300 block leading-snug">
+                              Sem dias completos nesta semana
+                            </span>
+                          )}
+                          <span className="block text-[11px] text-slate-400 tabular-nums mt-0.5 leading-snug">
+                            {curSummaryLine}
                           </span>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <span className="text-sm font-bold text-slate-300 tabular-nums">
-                            {card.prev !== null ? `${card.prev} ${card.unit}` : '--'}
+                            {card.prev !== null ? `${card.prev} ${card.unit}` : 'Sem completos'}
                           </span>
-                          <span className="block text-[11px] text-slate-400 tabular-nums">
-                            Anterior ({card.prevDays}/7 dias)
+                          <span className="block text-[11px] text-slate-400 tabular-nums mt-0.5">
+                            Anterior: {prevComplete} {prevComplete === 1 ? 'completo' : 'completos'}
+                            {prevPartial > 0 ? ` · ${prevPartial} ${prevPartial === 1 ? 'parcial' : 'parciais'}` : ''}
                           </span>
                         </div>
                       </div>
@@ -1296,7 +1337,7 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                       key={daysCount}
                       type="button"
                       onClick={() => setPeriodDays(daysCount)}
-                      className={`text-xs font-bold px-3 py-2 min-h-[40px] rounded-xl border transition tabular-nums ${
+                      className={`text-xs font-bold px-3 py-2 min-h-[44px] rounded-xl border transition tabular-nums ${
                         periodDays === daysCount
                           ? 'bg-slate-800 text-white border-slate-600'
                           : 'bg-slate-950/60 text-slate-400 border-slate-800 hover:text-slate-200'
@@ -1329,6 +1370,45 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                 })}
               </div>
 
+              <div
+                data-testid="chart-status-legend"
+                className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-slate-300"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-2.5 h-2.5 rounded-sm shrink-0 border"
+                    style={{
+                      backgroundColor: METRIC_META[selectedMetric].bg,
+                      borderColor: METRIC_META[selectedMetric].color,
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>Completo (≥ 50% kcal)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-2.5 h-2.5 rounded-sm shrink-0 border"
+                    style={{
+                      backgroundColor: 'rgba(245, 158, 11, 0.38)',
+                      borderColor: 'rgba(245, 158, 11, 0.8)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>Parcial (fora da média)</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span
+                    className="w-2.5 h-2.5 rounded-sm shrink-0 border"
+                    style={{
+                      backgroundColor: 'rgba(100, 116, 139, 0.22)',
+                      borderColor: 'rgba(100, 116, 139, 0.45)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  <span>Sem registro</span>
+                </span>
+              </div>
+
               <div className="h-56 w-full">
                 <canvas ref={nutritionCanvasRef} />
               </div>
@@ -1346,37 +1426,60 @@ export const WeightTab: React.FC<WeightTabProps> = ({
                   {dailySummaryList
                     .slice()
                     .reverse()
-                    .map((day) => (
-                      <button
-                        key={day.date}
-                        type="button"
-                        onClick={() => onOpenDay(day.date)}
-                        className={`rounded-xl p-2.5 min-h-[68px] border text-left transition hover:border-emerald-500/50 hover:bg-slate-900 active:scale-[0.98] ${
-                          day.hasEntries
-                            ? 'bg-slate-950/90 border-slate-700/80'
-                            : 'bg-slate-950/35 border-slate-800/50 opacity-80'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-xs font-bold text-slate-300 tabular-nums">
-                            {day.shortLabel}
-                          </span>
-                          <span
-                            className={`text-xs font-extrabold tabular-nums ${
-                              day.kcal > 0 ? 'text-emerald-400' : 'text-slate-400'
-                            }`}
-                          >
-                            {day.kcal} kcal
-                          </span>
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-1 tabular-nums leading-tight">
-                          P:{day.prot}g · C:{day.carb}g · G:{day.fat}g
-                        </p>
-                        <p className="text-[11px] text-sky-400/90 mt-0.5 tabular-nums leading-tight">
-                          Água: {day.water} ml
-                        </p>
-                      </button>
-                    ))}
+                    .map((day) => {
+                      const statusLabel =
+                        day.status === 'complete'
+                          ? 'completo'
+                          : day.status === 'partial'
+                            ? 'parcial'
+                            : 'sem registro';
+                      return (
+                        <button
+                          key={day.date}
+                          type="button"
+                          onClick={() => onOpenDay(day.date)}
+                          aria-label={`Abrir ${day.shortLabel}: ${day.kcal} kcal (${statusLabel})`}
+                          className={`rounded-xl p-2.5 min-h-[68px] border text-left transition hover:border-emerald-500/50 hover:bg-slate-900 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${
+                            day.status === 'complete'
+                              ? 'bg-slate-950/90 border-slate-700/80'
+                              : day.status === 'partial'
+                                ? 'bg-slate-950/75 border-amber-500/30'
+                                : 'bg-slate-950/35 border-slate-800/50 opacity-80'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-bold text-slate-300 tabular-nums">
+                              {day.shortLabel}
+                            </span>
+                            <span
+                              className={`text-xs font-extrabold tabular-nums ${
+                                day.status === 'complete'
+                                  ? 'text-emerald-400'
+                                  : day.status === 'partial'
+                                    ? 'text-amber-300'
+                                    : 'text-slate-400'
+                              }`}
+                            >
+                              {day.kcal} kcal
+                            </span>
+                          </div>
+                          {day.status === 'partial' && (
+                            <span
+                              data-testid="day-partial-badge"
+                              className="inline-block mt-1 text-[10px] font-semibold bg-amber-500/12 text-amber-300 border border-amber-500/25 px-1.5 py-0.5 rounded"
+                            >
+                              parcial
+                            </span>
+                          )}
+                          <p className="text-[11px] text-slate-400 mt-1 tabular-nums leading-tight">
+                            P:{day.prot}g · C:{day.carb}g · G:{day.fat}g
+                          </p>
+                          <p className="text-[11px] text-sky-400/90 mt-0.5 tabular-nums leading-tight">
+                            Água: {day.water} ml
+                          </p>
+                        </button>
+                      );
+                    })}
                 </div>
               </div>
             </div>

@@ -2436,6 +2436,126 @@ export function compute7DayMovingAverage(logs: WeightLog[]): (number | null)[] {
   });
 }
 
+export type DayCompletenessStatus = 'complete' | 'partial' | 'empty';
+
+export const WEEKLY_COMPLETE_DAY_KCAL_RATIO = 0.5;
+
+export function classifyDayCompleteness(
+  dayKcal: number,
+  kcalTarget: number,
+): DayCompletenessStatus {
+  const safeKcal = Math.max(0, Number(dayKcal) || 0);
+  if (safeKcal <= 0) return 'empty';
+  const safeTarget = Math.max(0, Number(kcalTarget) || 0);
+  if (safeTarget <= 0) return 'complete';
+  return safeKcal >= safeTarget * WEEKLY_COMPLETE_DAY_KCAL_RATIO ? 'complete' : 'partial';
+}
+
+export function formatWeeklyBreakdownText(
+  completeDays: number,
+  partialDays: number,
+  emptyDays: number,
+): string {
+  const parts: string[] = [];
+  const completeUnit = completeDays === 1 ? 'dia completo' : 'dias completos';
+  parts.push(
+    completeDays > 0
+      ? `Média de ${completeDays} ${completeUnit}`
+      : `0 ${completeUnit}`,
+  );
+  if (partialDays > 0) {
+    parts.push(
+      `${partialDays} ${partialDays === 1 ? 'dia parcial fora da média' : 'dias parciais fora da média'}`,
+    );
+  }
+  if (emptyDays > 0) {
+    parts.push(`${emptyDays} sem registro`);
+  }
+  return parts.join(' · ');
+}
+
+export interface WeeklyWindowNutritionMetrics {
+  startDateISO: string;
+  endDateISO: string;
+  completeDaysCount: number;
+  partialDaysCount: number;
+  emptyDaysCount: number;
+  foodDaysCount: number;
+  waterDaysCount: number;
+  avgCalories: number | null;
+  avgProtein: number | null;
+  avgWater: number | null;
+}
+
+export function computeWeeklyWindowNutritionMetrics(
+  days: Record<string, DayData>,
+  endDateISO: string = getTodayISO(),
+  supplements: SupplementItem[] = [],
+  targetCalories: number = 0,
+): WeeklyWindowNutritionMetrics {
+  const startDateISO = getOffsetDateISO(endDateISO, -6);
+  let completeDaysCount = 0;
+  let partialDaysCount = 0;
+  let emptyDaysCount = 0;
+  let foodDaysCount = 0;
+  let waterDaysCount = 0;
+  let completeKcalSum = 0;
+  let completeProtSum = 0;
+  let completeWaterSum = 0;
+
+  for (let i = 0; i < 7; i++) {
+    const dateISO = getOffsetDateISO(startDateISO, i);
+    const day = days[dateISO];
+    const foods = Array.isArray(day?.foods) ? day.foods : [];
+    const water = Math.max(0, Number(day?.water) || 0);
+    const wheyExtras = getDayWheySupplementExtras(day, supplements);
+
+    let dayKcal = wheyExtras.calories;
+    let dayProt = wheyExtras.protein;
+    for (const f of foods) {
+      dayKcal += Number(f.calories) || 0;
+      dayProt += Number(f.protein) || 0;
+    }
+
+    if (dayKcal > 0 || foods.length > 0 || wheyExtras.extraDoses > 0) {
+      foodDaysCount += 1;
+    }
+    if (water > 0) {
+      waterDaysCount += 1;
+    }
+
+    const status = classifyDayCompleteness(dayKcal, targetCalories);
+    if (status === 'complete') {
+      completeDaysCount += 1;
+      completeKcalSum += dayKcal;
+      completeProtSum += dayProt;
+      completeWaterSum += water;
+    } else if (status === 'partial') {
+      partialDaysCount += 1;
+    } else {
+      emptyDaysCount += 1;
+    }
+  }
+
+  return {
+    startDateISO,
+    endDateISO,
+    completeDaysCount,
+    partialDaysCount,
+    emptyDaysCount,
+    foodDaysCount,
+    waterDaysCount,
+    avgCalories:
+      completeDaysCount > 0 ? Math.round(completeKcalSum / completeDaysCount) : null,
+    avgProtein:
+      completeDaysCount > 0
+        ? Math.round((completeProtSum / completeDaysCount) * 10) / 10
+        : null,
+    avgWater:
+      completeDaysCount > 0 ? Math.round(completeWaterSum / completeDaysCount) : null,
+  };
+}
+
 export interface WeeklySummaryMetrics {
   startDateISO: string;
   endDateISO: string;
@@ -2443,6 +2563,9 @@ export interface WeeklySummaryMetrics {
   weightLogsCount: number;
   avgProtein: number | null;
   avgCalories: number | null;
+  completeDaysCount: number;
+  partialDaysCount: number;
+  emptyDaysCount: number;
   foodDaysCount: number;
   workoutsCount: number;
   totalWorkoutMin: number;
@@ -2457,6 +2580,7 @@ export function computeWeeklySummary(
   weightLogs: WeightLog[],
   endDateISO: string = getTodayISO(),
   supplements: SupplementItem[] = [],
+  targetCalories: number = 0,
 ): WeeklySummaryMetrics {
   const startDateISO = getOffsetDateISO(endDateISO, -6);
 
@@ -2472,11 +2596,13 @@ export function computeWeeklySummary(
         ) / 10
       : null;
 
-  let totalProtein = 0;
-  let totalCalories = 0;
-  let foodDaysCount = 0;
-  let totalWater = 0;
-  let waterDaysCount = 0;
+  const windowMetrics = computeWeeklyWindowNutritionMetrics(
+    days,
+    endDateISO,
+    supplements,
+    targetCalories,
+  );
+
   let workoutsCount = 0;
   let totalWorkoutMin = 0;
   let totalWorkoutKcal = 0;
@@ -2499,19 +2625,6 @@ export function computeWeeklySummary(
     if (hasFood || hasWater || hasWorkout) {
       activeDaysCount += 1;
     }
-    if (hasFood) {
-      foodDaysCount += 1;
-      totalProtein += wheyExtras.protein;
-      totalCalories += wheyExtras.calories;
-      for (const f of foods) {
-        totalProtein += Number(f.protein) || 0;
-        totalCalories += Number(f.calories) || 0;
-      }
-    }
-    if (hasWater) {
-      waterDaysCount += 1;
-      totalWater += water;
-    }
     if (hasWorkout) {
       workoutsCount += workouts.length;
       for (const w of workouts) {
@@ -2526,16 +2639,20 @@ export function computeWeeklySummary(
     endDateISO,
     avgWeight,
     weightLogsCount: periodWeights.length,
-    avgProtein: foodDaysCount > 0 ? Math.round((totalProtein / foodDaysCount) * 10) / 10 : null,
-    avgCalories: foodDaysCount > 0 ? Math.round(totalCalories / foodDaysCount) : null,
-    foodDaysCount,
+    avgProtein: windowMetrics.avgProtein,
+    avgCalories: windowMetrics.avgCalories,
+    completeDaysCount: windowMetrics.completeDaysCount,
+    partialDaysCount: windowMetrics.partialDaysCount,
+    emptyDaysCount: windowMetrics.emptyDaysCount,
+    foodDaysCount: windowMetrics.foodDaysCount,
     workoutsCount,
     totalWorkoutMin,
     totalWorkoutKcal,
-    avgWater: waterDaysCount > 0 ? Math.round(totalWater / waterDaysCount) : null,
-    waterDaysCount,
+    avgWater: windowMetrics.avgWater,
+    waterDaysCount: windowMetrics.waterDaysCount,
     activeDaysCount,
   };
 }
+
 
 
